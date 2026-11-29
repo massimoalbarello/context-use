@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
+import { remarkEmailSignatures } from '#backend/models/markdown/email-signature.ts';
+import { remarkTables } from '#backend/models/markdown/tables.ts';
 import { internalLink } from '../../lib/internal-link';
 import { AssetMarkdownEmbed, AssetMarkdownLink } from '../assets/asset-markdown';
 import { markdownBodyComponents } from '../markdown/markdown-body';
+import { markdownTableComponents } from '../markdown/markdown-table';
 
 export function externalRecordUrl(url: string): string {
   try {
@@ -36,13 +39,17 @@ function ContextRecordLink({ href, children }: { href?: string; children: ReactN
 
 export function ContextRecordMarkdown({ markdown, label }: { markdown: string; label: string }) {
   return (
-    <article className="py-3 md:py-5" aria-label={label}>
+    <article className="[&_blockquote]:wrap-anywhere py-3 md:py-5" aria-label={label}>
       <ReactMarkdown
-        remarkPlugins={[remarkAssetLayout]}
+        remarkPlugins={[remarkTables, remarkAssetLayout, remarkEmailSignatures]}
         skipHtml
         urlTransform={(url) => (internalLink(url)?.kind === 'asset' ? url : externalRecordUrl(url))}
         components={{
           ...markdownBodyComponents,
+          ...markdownTableComponents,
+          small: ({ children }) => (
+            <small className="my-4 block text-muted-foreground text-sm leading-5">{children}</small>
+          ),
           a: ({ href, children }) => <ContextRecordLink href={href}>{children}</ContextRecordLink>,
           img: ({ src, alt, className, node }) => {
             const asset = src ? internalLink(src) : null;
@@ -57,6 +64,9 @@ export function ContextRecordMarkdown({ markdown, label }: { markdown: string; l
               <span className="text-muted-foreground text-sm">Image: {alt}</span>
             ) : null;
           },
+          hr: () => (
+            <hr className="has-[+hr]:hidden [hr+&]:my-8 [hr+&]:h-2.5 [hr+&]:border-foreground/65 [hr+&]:border-y-2" />
+          ),
           h1: ({ children, node }) =>
             node?.position?.start.line === 1 && children === label ? null : (
               <h2 className="mb-7 font-semibold text-2xl tracking-tight">{children}</h2>

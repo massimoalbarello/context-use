@@ -1,3 +1,4 @@
+import { remarkEmailSignatures } from '#backend/models/markdown/email-signature.ts';
 import { publicDocument } from './document.tsx';
 import { PublicMarkdown } from './markdown.tsx';
 
@@ -23,6 +24,7 @@ export function publicRecordHtml({
         <PublicMarkdown
           origin={origin}
           markdown={markdown}
+          remarkPlugins={[remarkEmailSignatures]}
           assetMedia={assetMedia}
           components={{
             h1: ({ children, node }) =>
