@@ -219,6 +219,10 @@ test('Gmail downloads attached files and visible images while skipping signature
     '<p><span><a href="https://facebook.com/example/"><img src="cid:fb" alt="Facebook Example Company"></a></span><a href="https://youtube.com/watch?v=intro"><img src="cid:video" alt="YouTube Example Company"></a></p>',
     '<p><a href="https://youtube.com/watch?v=results"><img src="cid:results" alt="YouTube Revenue Breakdown"></a></p>',
     '<blockquote>Original payment terms.</blockquote>',
+    '<p>Attendo conferma entro venerdì e porgo cordiali saluti.</p>',
+    '<p>Office Team</p><p>Tel. 123 456</p>',
+    '<p><img src="cid:badge" alt="Visualizza immagine di origine"><img src="cid:seal" alt="Professional accreditation"></p>',
+    '<p>P.S. See the attached photo.</p>',
   ].join('');
   source.thread = {
     ...source.thread,
@@ -246,6 +250,8 @@ test('Gmail downloads attached files and visible images while skipping signature
               'results',
               'banner',
               'orphan',
+              'badge',
+              'seal',
             ].map((cid) => image({ cid })),
             image({ cid: 'attached', disposition: 'attachment' }),
             {
@@ -256,7 +262,6 @@ test('Gmail downloads attached files and visible images while skipping signature
             {
               ...image({ cid: 'photo', disposition: 'attachment' }),
               filename: 'image001.png',
-              headers: [{ name: 'Content-Disposition', value: 'attachment' }],
             },
           ],
         },
@@ -277,6 +282,9 @@ test('Gmail downloads attached files and visible images while skipping signature
       '[YouTube Revenue Breakdown](https://youtube.com/watch?v=results)',
     );
     expect(record.content?.body).toContain('Original payment terms.');
+    expect(record.content?.body).toContain('Attendo conferma entro venerdì');
+    expect(record.content?.body).toContain('P.S. See the attached photo.');
+    expect(record.content?.body).not.toContain('Office Team');
     expect(record.content?.body).not.toMatch(
       /Sales team|logo.png|tile.png|pixel.png|instagram|brand.png/i,
     );

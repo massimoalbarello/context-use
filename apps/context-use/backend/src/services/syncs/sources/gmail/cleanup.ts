@@ -146,7 +146,7 @@ const nextSection =
 const shortSignOff =
   /(?:^|\n)[ \t]*(?:[Bb]est [Rr]egards|[Kk]ind [Rr]egards|[Rr]egards|[Bb]est [Ww]ishes|[Cc]heers|[Cc]ordiali [Ss]aluti|[Ss]aluti|[Cc]ordialmente|[Gg]razie|[Tt]hanks|[Tt]hank you)[,!]?[ \t]*(?:\n\s*|[ \t]+)(?:[Ll]o staff|\p{Lu}[\p{L}’'-]*(?:[ \t]+\p{Lu}[\p{L}’'-]*){0,3})[.!]?\s*$/u;
 const closing =
-  /^(?:a presto|cordialmente|cordiali saluti|distinti saluti|saluti|kind regards|best regards|regards|best wishes|cheers)[\s!,.]*$/i;
+  /(?:^(?:a presto|cordialmente|saluti|regards|cheers)|\b(?:cordiali saluti|distinti saluti|kind regards|best regards|best wishes))[\s!,.]*$/i;
 const contact =
   /^(?:(?:tel(?:ephone)?|telefono|mobile|mob\d*|cell|fax)[. :]+\+?\d|(?:https?:\/\/|<?www\.)|[\w.+-]+@[\w.-]+\.\w+)/i;
 const disclaimer =
@@ -160,8 +160,10 @@ function withoutBusinessFooter(section: string) {
   let footer = end;
   const maxContactLineLength = 90;
   for (const [index, line] of text.slice(0, end).entries()) {
-    if (closing.test(line)) {
-      footer = Math.min(index, footer);
+    const signOff = closing.exec(line);
+    if (signOff) {
+      // Keep a final sentence that includes both a request and a sign-off.
+      footer = Math.min(footer, signOff.index === 0 ? index : index + 1);
     } else if (footer < end && contact.test(line)) {
       return lines.slice(0, footer).join('\n');
     } else if (line.length > maxContactLineLength || /[.?]$/.test(line)) {

@@ -98,8 +98,7 @@ export async function messageContent(input: {
       const orphanInlineImage =
         part.mimeType.startsWith('image/') &&
         bodies['text/html'].length > 0 &&
-        (/^inline\b/i.test(header({ part, name: 'content-disposition' })) ||
-          (asset.contentId && /^(?:image\d+|outlook-[\w-]+)\.[a-z\d]+$/i.test(part.filename)));
+        /^inline\b/i.test(header({ part, name: 'content-disposition' }).trim());
       if (!bodyLabel && (readable.referencedContentIds.has(asset.contentId) || orphanInlineImage)) {
         continue;
       }
