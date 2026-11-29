@@ -20,7 +20,11 @@ function linkLabels(markdown: string) {
 }
 type PreviousBody = { markdown: string; text: string };
 
-const attribution = /^(?:Forwarded from .+ · .+|On .+ wrote:|Il giorno .+ ha scritto:)$/im;
+export const forwardedMessage = '---------- Forwarded message ----------';
+const attribution = new RegExp(
+  `^(?:${forwardedMessage}|On .+ wrote:|Il giorno .+ ha scritto:)$`,
+  'im',
+);
 const historySection = new RegExp(`(?=${attribution.source})`, attribution.flags);
 const envelopeField = /^(?:From|Da|To|A|Cc|Sent|Inviato|Subject|Oggetto):\s/i;
 const quotedLine = /^[ \t]*>/;

@@ -127,6 +127,8 @@ function removeHidden(document: EmailDocument) {
   }
 }
 
+export const outlookReplyHeader = '#divRplyFwdMsg,#x_divRplyFwdMsg';
+
 export function cleanEmailHtml(document: EmailDocument) {
   const referencedContentIds = inlineContentIds(document);
   removeHidden(document);
@@ -134,15 +136,14 @@ export function cleanEmailHtml(document: EmailDocument) {
   removeDecorativeImages(document);
   const signatures: string[] = [];
   const authored: string[] = [];
-  const replyHeader = '#divRplyFwdMsg,#x_divRplyFwdMsg';
   let pastReplyHeader = false;
   for (const element of document.querySelectorAll<HTMLElement>(
-    `${signatureSelector},${replyHeader}`,
+    `${signatureSelector},${outlookReplyHeader}`,
   )) {
     if (!document.body.contains(element)) {
       continue;
     }
-    if (element.matches(replyHeader)) {
+    if (element.matches(outlookReplyHeader)) {
       pastReplyHeader = true;
       continue;
     }

@@ -3,8 +3,14 @@ import { parseHTML } from 'linkedom';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import TurndownService from 'turndown';
 import { markdownLinks } from '#backend/models/markdown/links.ts';
-import { cidReference, cleanEmailHtml, splitPlainSignature, withoutSignature } from './cleanup.ts';
-import { quoteKey, withoutThreadHistory } from './quotes.ts';
+import {
+  cidReference,
+  cleanEmailHtml,
+  outlookReplyHeader,
+  splitPlainSignature,
+  withoutSignature,
+} from './cleanup.ts';
+import { forwardedMessage, quoteKey, withoutThreadHistory } from './quotes.ts';
 
 export type Attachment = { name: string; file: string; contentId: string };
 
@@ -109,6 +115,18 @@ function htmlMarkdown(input: { html: string; attachments: Attachment[] }) {
   rewriteLinks({ document, byCid });
   const converter = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
   converter.use(tables);
+  converter.addRule('outlookReplyHeader', {
+    filter: (node) => node.matches(outlookReplyHeader),
+    replacement: (content) => {
+      // Some Outlook wrappers also contain the message. Strip only the leading routing paragraph.
+      const [header = '', ...body] = content.trim().split(/\n\s*\n/);
+      const fields = header.split('\n');
+      const routing =
+        fields.length >= 2 &&
+        fields.every((line) => /^\*\*[^*:：]+(?:[:：]\*\*|\*\*\s*[:：])/.test(line.trim()));
+      return `\n\n${forwardedMessage}\n\n${routing ? body.join('\n\n') : content}\n\n`;
+    },
+  });
   converter.addRule('messageHeadings', {
     filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     // biome-ignore lint/complexity/useMaxParams: Turndown supplies the content and DOM node.
@@ -120,9 +138,9 @@ function htmlMarkdown(input: { html: string; attachments: Attachment[] }) {
     ...cleaned,
   };
 }
-// Outlook embeds these envelope fields as prose in forwarded messages.
+// Without an HTML marker, recognize only a complete routing block copied into the body.
 function forwardedField(labels: string) {
-  return String.raw`(?:\*\*)?(?:${labels})(?:\*\*)?:(?:\*\*)?[ \t]*([^\n]+)`;
+  return String.raw`(?:\*\*)?(?:${labels})(?:\*\*)?:(?:\*\*)?[ \t]*[^\n]+`;
 }
 const forwardedEnvelope = new RegExp(
   '^' +
@@ -191,15 +209,11 @@ export function readableBody(input: {
         return prefix + markdownText(line.slice(prefix.length));
       })
       .join('\n');
-  const envelopes = Array.from(
-    converted.matchAll(forwardedEnvelope),
-    (match) => `Forwarded from ${match[1]} · ${match[5]}`,
-  );
-  const original = converted.replace(forwardedEnvelope, 'Forwarded from $1 · $5');
+  const original = converted.replace(forwardedEnvelope, forwardedMessage);
   const unique = withoutThreadHistory({ markdown: original, previous: input.previous });
   const cleaned = withoutSignature(unique)
     .split('\n')
-    .filter((line) => !envelopes.includes(line.trim()))
+    .filter((line) => line.replace(/^(?:\s*>\s*)+/, '').trim() !== forwardedMessage)
     .join('\n');
   const referencedContentIds = html?.referencedContentIds ?? new Set<string>();
   const { body, bodyAssets } = extractBodyAssets({

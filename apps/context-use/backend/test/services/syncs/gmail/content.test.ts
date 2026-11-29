@@ -149,17 +149,17 @@ test('unmarked newsletter layout tables read as paragraphs, including their nest
   );
 });
 
-test('a forwarded message keeps the original prose without repeating the routing envelope', () => {
-  const result = readableBody({
+test('unmarked inline forwards lose only a complete copied routing block', () => {
+  const input = { attachments: [], previous: [] };
+  const italian = readableBody({
+    ...input,
     html: '<p>Buona giornata!</p><p><b>Da:</b> Office<br><b>Inviato:</b> martedì alle 09:43<br><b>A:</b> Team<br><b>Oggetto:</b> Fattura</p><p>In allegato la fattura.</p>',
     plain: '',
-    attachments: [],
-    previous: [],
   });
-  expect(result.body).toContain('Buona giornata!');
-  expect(result.body).not.toMatch(/Forwarded from|Office|Oggetto|Inviato/);
-  expect(result.body).toContain('In allegato la fattura.');
-  expect(result.body).not.toContain('Inviato:');
+  expect(italian.body).toBe('Buona giornata!\n\nIn allegato la fattura.');
+  const plain =
+    'From: Office\nSent: Monday\nTo: Team\nCc: Alex\nSubject: Invoice\n\nSubject: keep this line.';
+  expect(readableBody({ ...input, html: '', plain }).body).toBe('Subject: keep this line.');
 });
 
 test('a delimited signature can precede a postscript or a forwarded email', () => {
@@ -259,6 +259,21 @@ test('unprefixed Outlook history is removed while standalone replies and new for
   expect(render('<p>Our appointment is Friday.</p>')).toBe(previous[0]!);
   expect(render(`<p>Confirmed.</p>${envelope}<p>The door code is 456.</p>`)).toContain(
     'The door code is 456.',
+  );
+});
+
+test('a marked Outlook reply header works across languages and preserves unfamiliar prose', () => {
+  const fields =
+    '<b>De :</b> Bureau<br><b>Envoyé :</b> lundi<br><b>À :</b> Alex<br><b>Objet :</b> Rendez-vous';
+  const render = (html: string) =>
+    readableBody({ html, plain: '', attachments: [], previous: ['The venue is available.'] }).body;
+  expect(
+    render(
+      `<p>Confirmed.</p><div id="x_divRplyFwdMsg">${fields}</div><p>The venue is available.</p><p>Deposit: €250.</p>`,
+    ),
+  ).toBe('Confirmed.\n\nDeposit: €250.');
+  expect(render(`<div id="divRplyFwdMsg">${fields}<p><b>Deposit:</b> €250.</p></div>`)).toBe(
+    '**Deposit:** €250.',
   );
 });
 
