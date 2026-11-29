@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
+import { remarkEmailSignatures } from '#backend/models/markdown/email-signature.ts';
 import { remarkTables } from '#backend/models/markdown/tables.ts';
 import { internalLink } from '../../lib/internal-link';
 import { AssetMarkdownEmbed, AssetMarkdownLink } from '../assets/asset-markdown';
@@ -40,12 +41,15 @@ export function ContextRecordMarkdown({ markdown, label }: { markdown: string; l
   return (
     <article className="[&_blockquote]:wrap-anywhere py-3 md:py-5" aria-label={label}>
       <ReactMarkdown
-        remarkPlugins={[remarkTables, remarkAssetLayout]}
+        remarkPlugins={[remarkTables, remarkAssetLayout, remarkEmailSignatures]}
         skipHtml
         urlTransform={(url) => (internalLink(url)?.kind === 'asset' ? url : externalRecordUrl(url))}
         components={{
           ...markdownBodyComponents,
           ...markdownTableComponents,
+          small: ({ children }) => (
+            <small className="my-4 block text-muted-foreground text-sm leading-5">{children}</small>
+          ),
           a: ({ href, children }) => <ContextRecordLink href={href}>{children}</ContextRecordLink>,
           img: ({ src, alt, className, node }) => {
             const asset = src ? internalLink(src) : null;

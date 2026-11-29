@@ -285,8 +285,9 @@ test('Gmail downloads attached files and visible images while skipping signature
     expect(record.content?.body).toContain('Attendo conferma entro venerdì');
     expect(record.content?.body).toContain('P.S. See the attached photo.');
     expect(record.content?.body).not.toContain('Office Team');
+    expect(record.content?.body).toMatch(/> \*\*Signature\*\*\\\n> Sales team/);
     expect(record.content?.body).not.toMatch(
-      /Sales team|logo.png|tile.png|pixel.png|instagram|brand.png/i,
+      /Contact card|logo.png|tile.png|pixel.png|instagram|brand.png/i,
     );
     expect(f.deliveries[0]!.assets.map((asset) => asset.name).toSorted()).toEqual([
       'chart.png',

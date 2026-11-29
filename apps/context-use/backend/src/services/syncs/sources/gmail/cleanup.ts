@@ -110,7 +110,7 @@ function removeDecorativeImages(document: EmailDocument) {
 
 function removeHidden(document: EmailDocument) {
   for (const element of document.querySelectorAll(
-    'script,style,head,meta,link,title,iframe,object,form,svg,.gmail_attr',
+    'script,style,head,meta,link,title,iframe,object,form,svg,.gmail_attr,.gmail_signature_prefix',
   )) {
     element.remove();
   }
@@ -129,20 +129,60 @@ function removeHidden(document: EmailDocument) {
 
 export function cleanEmailHtml(document: EmailDocument) {
   const referencedContentIds = inlineContentIds(document);
-  const signatures = [...document.querySelectorAll<HTMLElement>(signatureSelector)];
-  const signatureText = signatures.map((signature) => signature.innerText).join(' ');
-  for (const signature of signatures) {
-    signature.remove();
-  }
   removeHidden(document);
   removeSocialIconRows(document);
   removeDecorativeImages(document);
-  return { referencedContentIds, signatureText };
+  const signatures: string[] = [];
+  const authored: string[] = [];
+  const replyHeader = '#divRplyFwdMsg,#x_divRplyFwdMsg';
+  let pastReplyHeader = false;
+  for (const element of document.querySelectorAll<HTMLElement>(
+    `${signatureSelector},${replyHeader}`,
+  )) {
+    if (!document.body.contains(element)) {
+      continue;
+    }
+    if (element.matches(replyHeader)) {
+      pastReplyHeader = true;
+      continue;
+    }
+    for (const link of element.querySelectorAll('a[href]')) {
+      if (cidReference(link.getAttribute('href'))) {
+        link.remove();
+      }
+    }
+    const text = element.innerText.trim();
+    signatures.push(text);
+    if (
+      !pastReplyHeader &&
+      !element.closest('blockquote,.gmail_quote,.yahoo_quoted,.protonmail_quote')
+    ) {
+      authored.push(text);
+    }
+    element.remove();
+  }
+  return {
+    referencedContentIds,
+    signatureText: signatures.join(' '),
+    signature: authored.join('\n'),
+  };
 }
 
 // A conventional signature can precede a reply, forward or postscript in the same MIME part.
 const nextSection =
-  /(\n)(?=^(?:[ \t]*>|On .+ wrote:|From:|Da:|Forwarded from |[- ]*(?:Forwarded message|Original Message|Messaggio inoltrato)[ -]*$|P\.?S\.?[:\s]))/im;
+  /(\n)(?=^(?:[ \t]*>|On .+ wrote:|Il giorno .+ ha scritto:|From:|Da:|Forwarded from |[- ]*(?:Forwarded message|Original Message|Messaggio inoltrato)[ -]*$|P\.?S\.?[:\s]))/im;
+
+export function splitPlainSignature(text: string) {
+  const end = nextSection.exec(`\n${text}`)?.index ?? text.length;
+  const authored = text.slice(0, end);
+  const delimiter = /^-- $/m.exec(authored);
+  return delimiter
+    ? {
+        body: text.slice(0, delimiter.index) + text.slice(end),
+        signature: authored.slice(delimiter.index + delimiter[0].length).trim(),
+      }
+    : { body: text, signature: '' };
+}
 const shortSignOff =
   /(?:^|\n)[ \t]*(?:[Bb]est [Rr]egards|[Kk]ind [Rr]egards|[Rr]egards|[Bb]est [Ww]ishes|[Cc]heers|[Cc]ordiali [Ss]aluti|[Ss]aluti|[Cc]ordialmente|[Gg]razie|[Tt]hanks|[Tt]hank you)[,!]?[ \t]*(?:\n\s*|[ \t]+)(?:[Ll]o staff|\p{Lu}[\p{L}’'-]*(?:[ \t]+\p{Lu}[\p{L}’'-]*){0,3})[.!]?\s*$/u;
 const closing =

@@ -1,7 +1,7 @@
 import { InlineEntity } from '@repo/ui/inline-entity';
 import { ReadingLink } from '@repo/ui/reading-link';
 import type { ReactNode } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import { isVideoAssetMedia } from '#backend/models/assets/presentation.ts';
 import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
 import { remarkTables } from '#backend/models/markdown/tables.ts';
@@ -18,6 +18,7 @@ const headings: Components = Object.fromEntries(
 export function PublicMarkdown({
   markdown,
   components,
+  remarkPlugins = [],
   assetMedia = {},
   mentions = {},
   origin,
@@ -25,6 +26,7 @@ export function PublicMarkdown({
 }: {
   markdown: string;
   components?: Components;
+  remarkPlugins?: NonNullable<Options['remarkPlugins']>;
   assetMedia?: Record<string, string>;
   mentions?: Record<string, { name: string; imageUrl: string | null }>;
   origin?: string;
@@ -33,7 +35,7 @@ export function PublicMarkdown({
   return (
     <ReactMarkdown
       skipHtml
-      remarkPlugins={[remarkTables, remarkAssetLayout]}
+      remarkPlugins={[remarkTables, remarkAssetLayout, ...remarkPlugins]}
       components={{
         ...markdownTableComponents,
         ...headings,

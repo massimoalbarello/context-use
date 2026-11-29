@@ -3,7 +3,7 @@ import { parseHTML } from 'linkedom';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import TurndownService from 'turndown';
 import { markdownLinks } from '#backend/models/markdown/links.ts';
-import { cidReference, cleanEmailHtml, withoutSignature } from './cleanup.ts';
+import { cidReference, cleanEmailHtml, splitPlainSignature, withoutSignature } from './cleanup.ts';
 import { quoteKey, withoutThreadHistory } from './quotes.ts';
 
 export type Attachment = { name: string; file: string; contentId: string };
@@ -95,7 +95,7 @@ function rewriteLinks(input: { document: EmailDocument; byCid: Map<string, Attac
 }
 function htmlMarkdown(input: { html: string; attachments: Attachment[] }) {
   const { document } = parseHTML(`<html><body>${input.html}</body></html>`);
-  const { referencedContentIds, signatureText } = cleanEmailHtml(document);
+  const cleaned = cleanEmailHtml(document);
   flattenLayoutTables(document);
   for (const quote of document.querySelectorAll('.gmail_quote,.yahoo_quoted,.protonmail_quote')) {
     const block = document.createElement('blockquote');
@@ -117,8 +117,7 @@ function htmlMarkdown(input: { html: string; attachments: Attachment[] }) {
   });
   return {
     markdown: converter.turndown(document.body.innerHTML),
-    referencedContentIds,
-    signatureText,
+    ...cleaned,
   };
 }
 // Outlook embeds these envelope fields as prose in forwarded messages.
@@ -162,6 +161,18 @@ function extractBodyAssets(input: { markdown: string; attachments: Attachment[] 
   return { body, bodyAssets };
 }
 
+function plainFallback({ body, signatureText }: { body: string; signatureText: string }) {
+  if (!signatureText) {
+    return body;
+  }
+  if (quoteKey(signatureText) === quoteKey(body)) {
+    return '';
+  }
+  const suffix = `\n${signatureText}`;
+  const trimmed = body.trimEnd();
+  return trimmed.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : body;
+}
+
 export function readableBody(input: {
   html: string;
   plain: string;
@@ -169,12 +180,11 @@ export function readableBody(input: {
   previous: string[];
 }) {
   const html = input.html.trim() ? htmlMarkdown(input) : undefined;
-  const plain = input.plain.replaceAll('\r\n', '\n');
-  const fallback =
-    html?.signatureText && quoteKey(html.signatureText) === quoteKey(plain) ? '' : plain;
+  const plain = splitPlainSignature(input.plain.replaceAll('\r\n', '\n'));
+  const signature = html?.signature || (html?.markdown ? '' : plain.signature);
   const converted =
     html?.markdown ||
-    fallback
+    plainFallback({ body: plain.body, signatureText: html?.signatureText ?? '' })
       .split('\n')
       .map((line) => {
         const prefix = /^[ \t]*(?:>[ \t]*)+/.exec(line)?.[0] ?? '';
@@ -202,7 +212,8 @@ export function readableBody(input: {
       .replace(/^\**(?:\\_){4,}\**$/gm, '')
       .replace(/\n[ \t\u00a0]*\n(?:[ \t\u00a0]*\n)+/g, '\n\n')
       .trim(),
-    original,
+    original: [original, signature].filter(Boolean).join('\n\n'),
+    signature,
     referencedContentIds,
     bodyAssets,
   };

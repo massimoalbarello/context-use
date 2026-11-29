@@ -2,6 +2,7 @@ import type { AssetRef } from '@context-use/open-sync/assets';
 import type { SyncContext } from '@context-use/open-sync/definition';
 import type { SyncRecord } from '@context-use/open-sync/record';
 import type { z } from 'zod';
+import { emailSignatureMarkdown } from '#backend/models/markdown/email-signature.ts';
 import { markdownText } from './content.ts';
 import { messageContent } from './mime.ts';
 import { header, type MessagePart, type threadSchema } from './models.ts';
@@ -70,7 +71,11 @@ export async function threadRecord(input: {
       .join('  \n> ');
     previousSubject = currentSubject ? subjectText(currentSubject) : previousSubject;
     const heading = `> ${metadata}`;
-    sections.push([heading, content.body].filter(Boolean).join('\n\n'));
+    sections.push(
+      [heading, content.body, emailSignatureMarkdown(content.signature)]
+        .filter(Boolean)
+        .join('\n\n'),
+    );
   }
   const first = new Date(Number(messages[0]!.internalDate)).toISOString();
   const last = new Date(Number(messages.at(-1)!.internalDate)).toISOString();

@@ -115,5 +115,10 @@ export async function messageContent(input: {
     }
     return { refs, attachments };
   }
-  return { body: readable.body, original: readable.original, captureAttachments };
+  return {
+    body: readable.body,
+    original: readable.original,
+    signature: readable.signature,
+    captureAttachments,
+  };
 }

@@ -174,18 +174,46 @@ test('a delimited signature can precede a postscript or a forwarded email', () =
   expect(result.body).toContain('P.S. Total is £240.');
   expect(result.body).toContain('The invoice is attached.');
   expect(result.body).not.toMatch(/Alex|Billing Department|Sent from my iPhone/);
+  expect(result.signature).toBe('Alex\nBilling Department');
 });
 
-test('the plain alternative supplies missing content without bringing back an HTML signature', () => {
+test('the plain alternative supplies missing content without duplicating the marked HTML signature', () => {
   const input = {
     html: '<div class="gmail_signature">Alex Accounts</div>',
     previous: [],
     attachments: [],
   };
   expect(readableBody({ ...input, plain: 'Alex Accounts' }).body).toBe('');
+  expect(readableBody({ ...input, plain: 'Alex Accounts' }).signature).toBe('Alex Accounts');
   expect(readableBody({ ...input, plain: 'Account balance: £42.' }).body).toBe(
     'Account balance: £42.',
   );
+  expect(readableBody({ ...input, plain: 'Account balance: £42.\nAlex Accounts' }).body).toBe(
+    'Account balance: £42.',
+  );
+});
+
+test('only visible, authored signature text is kept across nested wrappers and quoted replies', () => {
+  const result = readableBody({
+    html: '<p>See the invoice.</p><div id="Signature"><div class="gmail_signature">Alex<br>Accounts<img src="cid:logo"><span hidden>hidden</span></div></div><blockquote><div class="moz-signature">Earlier sender</div></blockquote><div id="divRplyFwdMsg">From: Team</div><div id="x_Signature">Forwarded sender</div>',
+    plain: '',
+    attachments: [],
+    previous: [],
+  });
+  expect(result.signature).toBe('Alex\nAccounts');
+  expect(result.body).not.toMatch(/Accounts|Earlier sender|Forwarded sender|hidden/);
+  expect(result.referencedContentIds.has('logo')).toBe(true);
+});
+
+test('ordinary dashes, contact details and quoted plain-text delimiters do not mark the sender’s signature', () => {
+  const result = readableBody({
+    html: '',
+    plain: 'Visit our office.\n--\nOpening hours: 9–5\n\nOn Monday, Alex wrote:\n> -- \n> Alex',
+    attachments: [],
+    previous: [],
+  });
+  expect(result.body).toContain('Opening hours: 9–5');
+  expect(result.signature).toBe('');
 });
 
 test('nested Gmail replies drop earlier HTML, localized envelopes and copied inline images', () => {

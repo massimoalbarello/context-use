@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { emailSignatureMarkdown } from '#backend/models/markdown/email-signature.ts';
 import {
   ContextRecordMarkdown,
   externalRecordUrl,
@@ -9,6 +10,22 @@ import {
 import { mockViewport } from '../support/viewport';
 
 describe('external record Markdown', () => {
+  test('marked signature lines render as small text while ordinary sign-offs and quotes retain their formatting', () => {
+    const signature = emailSignatureMarkdown(
+      'Alex Chen\n[Sales](https://example.com)\n<img src=x>',
+    );
+    const html = renderToStaticMarkup(
+      <ContextRecordMarkdown
+        label="Mail"
+        markdown={`Send the signed form.\n\nRegards, Sam\n\n> A normal quotation\n\n${signature}`}
+      />,
+    );
+    expect(html).toMatch(/<small[^>]*>Alex Chen<br\s*\/?>(?:\n)?\[Sales\]/);
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toContain('href=');
+    expect(html).toContain('>Regards, Sam</p>');
+    expect(html).toContain('<blockquote');
+  });
   test('omits a repeated leading title while retaining distinct and later headings', () => {
     const html = renderToStaticMarkup(
       <ContextRecordMarkdown
