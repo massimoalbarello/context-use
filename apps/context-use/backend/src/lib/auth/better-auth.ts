@@ -4,6 +4,7 @@ import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { getOAuthProviderState } from '@better-auth/oauth-provider';
 import { passkey } from '@better-auth/passkey';
 import { bunSqlAdapter } from '@ilbertt/better-auth-bun-sql';
+import { decodeClientDataJSON } from '@simplewebauthn/server/helpers';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import {
   APIError,
@@ -23,6 +24,11 @@ import {
   OwnerRegistrationError,
   ownerRegistrationUser,
 } from '#backend/lib/auth/owner-registration.ts';
+import {
+  consumePasskeyChangeApproval,
+  passkeyChangeApproval,
+  requireOwnerSession,
+} from '#backend/lib/auth/passkey-changes.ts';
 import { passkeyConfiguration } from '#backend/lib/auth/passkey-configuration.ts';
 import { createLogger } from '#backend/lib/logger.ts';
 import { createRequestLogger, type RequestLogger } from '#backend/lib/request-logger.ts';
@@ -116,7 +122,8 @@ export function createAuthOptions({
   getMcpAuthorizationId: McpAuthorizationIdResolver;
 }) {
   const mcpResource = mcpServerUrl({ baseUrl });
-  const { rpID, origins: trustedOrigins } = passkeyConfiguration({ baseUrl, nibrunHostname });
+  const passkeys = passkeyConfiguration({ baseUrl, nibrunHostname });
+  const { rpID, origins: trustedOrigins } = passkeys;
   return {
     database: bunSqlAdapter({ sql: database, tablesPrefix: BETTER_AUTH_TABLES_PREFIX }),
     // The origin, never the href: better-auth drops `basePath` entirely when the base URL already
@@ -150,29 +157,30 @@ export function createAuthOptions({
         return Promise.resolve();
       }),
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== PASSKEY_DELETE_PATH || !ctx.request || ctx.request.method !== 'POST') {
+        if (ctx.path !== PASSKEY_DELETE_PATH) {
           return;
         }
-        const session = await getAuthoritativeSessionFromCtx(ctx);
-        if (!session) {
-          return;
-        }
-
+        const ownerSession = requireOwnerSession(await getAuthoritativeSessionFromCtx(ctx));
         const passkeyId = passkeyIdForDeletion(ctx.body);
         if (!passkeyId) {
-          return;
+          throw new APIError('BAD_REQUEST', { message: 'A passkey ID is required.' });
         }
+        await consumePasskeyChangeApproval({
+          ctx,
+          ownerSession,
+          change: { action: 'remove', id: passkeyId },
+        });
 
         // A conditional delete makes the retained-credential invariant hold even when two
         // passkey removals reach this instance concurrently.
         const deleted = await database<{ id: string }[]>`
           delete from "auth_passkey"
           where "id" = ${passkeyId}
-            and "userId" = ${session.user.id}
+            and "userId" = ${ownerSession.user.id}
             and (
               select count(*)
               from "auth_passkey"
-              where "userId" = ${session.user.id}
+              where "userId" = ${ownerSession.user.id}
             ) > 1
           returning "id"
         `;
@@ -183,7 +191,7 @@ export function createAuthOptions({
         const remaining = await database<{ id: string }[]>`
           select "id"
           from "auth_passkey"
-          where "id" = ${passkeyId} and "userId" = ${session.user.id}
+          where "id" = ${passkeyId} and "userId" = ${ownerSession.user.id}
         `;
         if (remaining.length > 0) {
           throw APIError.from('BAD_REQUEST', {
@@ -191,10 +199,15 @@ export function createAuthOptions({
             message: 'Add another passkey before removing this one.',
           });
         }
+        throw APIError.from('NOT_FOUND', {
+          code: 'PASSKEY_NOT_FOUND',
+          message: 'Passkey not found.',
+        });
       }),
     },
     plugins: [
       jwt(),
+      passkeyChangeApproval(passkeys),
       passkey({
         rpID,
         rpName: PASSKEY_RELYING_PARTY_NAME,
@@ -213,7 +226,7 @@ export function createAuthOptions({
               return ownerRegistrationApiError(error);
             }
           },
-          afterVerification: async ({ ctx, verification, user }) => {
+          afterVerification: async ({ ctx, verification, user, clientData }) => {
             try {
               if (user.id !== OWNER_USER_ID) {
                 throw new OwnerRegistrationError('owner_registration_state_invalid');
@@ -237,6 +250,17 @@ export function createAuthOptions({
                   },
                   { method: 'passkey' },
                 );
+              } else {
+                await consumePasskeyChangeApproval({
+                  ctx,
+                  ownerSession: requireOwnerSession(session),
+                  change: {
+                    action: 'add',
+                    registrationChallenge: decodeClientDataJSON(clientData.response.clientDataJSON)
+                      .challenge,
+                    name: ctx.body?.name ?? '',
+                  },
+                });
               }
 
               return { userId: OWNER_USER_ID };
