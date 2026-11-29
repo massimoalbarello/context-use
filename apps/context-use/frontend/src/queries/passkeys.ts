@@ -1,4 +1,6 @@
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { queryOptions } from '@tanstack/react-query';
+import type { PasskeyChange } from '#backend/lib/auth/passkey-changes.ts';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
 import { authClient } from '../lib/auth';
@@ -28,11 +30,50 @@ export const userPasskeysQueryOptions = queryOptions({
   },
 });
 
-export async function addPasskey(name: string): Promise<void> {
-  const { error } = await authClient.passkey.addPasskey({ name });
-  if (error) {
-    throw new Error(passkeyErrorMessage({ error, fallback: 'Could not add your passkey.' }));
+function passkeyResult<T>(result: {
+  data: T | null;
+  error: { code?: string; message?: string } | null;
+}): T {
+  if (result.data === null) {
+    throw new Error(
+      passkeyErrorMessage({
+        error: result.error ?? {},
+        fallback: 'Could not complete the passkey request.',
+      }),
+    );
   }
+  return result.data;
+}
+
+function ceremonyError(error: unknown): never {
+  throw new Error(
+    passkeyErrorMessage({
+      error: error instanceof Error ? error : {},
+      fallback: 'Passkey verification did not finish. Try again.',
+    }),
+  );
+}
+
+async function approvePasskeyChange(change: PasskeyChange) {
+  const options = passkeyResult(await authClient.passkey.beginChange(change));
+  const assertion = await startAuthentication({ optionsJSON: options }).catch(ceremonyError);
+  const { token } = passkeyResult(
+    await authClient.passkey.approveChange({ challenge: options.challenge, assertion }),
+  );
+  return { 'x-passkey-approval': token };
+}
+
+export async function addPasskey(name: string): Promise<void> {
+  const options = passkeyResult(
+    await authClient.passkey.generateRegisterOptions({ query: { name } }),
+  );
+  const headers = await approvePasskeyChange({
+    action: 'add',
+    registrationChallenge: options.challenge,
+    name,
+  });
+  const response = await startRegistration({ optionsJSON: options }).catch(ceremonyError);
+  passkeyResult(await authClient.passkey.verifyRegistration({ response, name }, { headers }));
 }
 
 export async function updatePasskey(input: { id: string; name: string }): Promise<void> {
@@ -43,7 +84,8 @@ export async function updatePasskey(input: { id: string; name: string }): Promis
 }
 
 export async function deletePasskey(id: string): Promise<void> {
-  const { error } = await authClient.passkey.deletePasskey({ id });
+  const headers = await approvePasskeyChange({ action: 'remove', id });
+  const { error } = await authClient.passkey.deletePasskey({ id }, { headers });
   if (error) {
     throw new Error(passkeyErrorMessage({ error, fallback: 'Could not remove this passkey.' }));
   }
