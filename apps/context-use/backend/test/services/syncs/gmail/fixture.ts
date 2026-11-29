@@ -1,6 +1,12 @@
 import type { ProviderOperations, ProviderResponse } from '@context-use/open-sync/definition';
 import type { JsonObject } from '@context-use/open-sync/json';
+import { gmailThreads } from '#backend/services/syncs/sources/gmail/definition.ts';
 import { unused } from '../engine-fixture.ts';
+
+export const testGmailThreads = {
+  ...gmailThreads,
+  load: () => gmailThreads.load({ now: () => 0, wait: () => Promise.resolve() }),
+};
 
 export const account = 'owner@example.com';
 export const initialHistory = '9007199254740993000';

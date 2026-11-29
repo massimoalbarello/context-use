@@ -1,6 +1,7 @@
 import type { SyncRegistration } from '@context-use/open-sync/definition';
 import { z } from 'zod';
 import { checkpointSchema, initialCheckpoint, recordSchema } from './models.ts';
+import { type GmailQuotaClock, paceGmailRequests } from './quota.ts';
 import { step } from './threads.ts';
 
 export const gmailThreads = {
@@ -23,5 +24,7 @@ export const gmailThreads = {
       ],
     },
   },
-  load: () => ({ step }),
+  load: (clock?: GmailQuotaClock) => ({
+    step: (context) => step({ ...context, provider: paceGmailRequests({ context, clock }) }),
+  }),
 } satisfies SyncRegistration;

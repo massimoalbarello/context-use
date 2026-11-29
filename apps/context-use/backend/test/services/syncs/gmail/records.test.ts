@@ -9,10 +9,16 @@ import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
 import { localRecordDestination } from '#backend/services/syncs/destinations/local/definition.ts';
-import { gmailThreads } from '#backend/services/syncs/sources/gmail/definition.ts';
 import { withRecordTestDatabase } from '../../../repositories/records/database.ts';
 import { unusedAssetFacesService } from '../../../support/app.ts';
-import { account, attachedMessage, gmailFixture, message, sentAt } from './fixture.ts';
+import {
+  account,
+  attachedMessage,
+  gmailFixture,
+  testGmailThreads as gmailThreads,
+  message,
+  sentAt,
+} from './fixture.ts';
 
 const scope = { actorId: OWNER_USER_ID, ownerId: OWNER_USER_ID };
 beforeEach(() => setSystemTime(new Date('2026-11-30T12:00:00Z')));

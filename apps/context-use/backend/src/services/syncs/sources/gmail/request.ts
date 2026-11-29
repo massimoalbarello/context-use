@@ -6,6 +6,7 @@ import { GMAIL_ERRORS } from './models.ts';
 const NOT_FOUND = 404;
 const BAD_REQUEST = 400;
 const OK = 200;
+const RATE_LIMITED = 429;
 export class GmailNotFound extends SourceHttpError {
   constructor() {
     super({ status: 404 });
@@ -39,6 +40,7 @@ const rejectedRequest = z.object({
     service: z.literal('gmail'),
     operation: z.string(),
     providerStatus: z.number(),
+    connectorErrorCode: z.string().optional(),
   }),
 });
 function failure(input: { status: number; path: string; query?: JsonObject }): never {
@@ -63,7 +65,12 @@ export async function request(input: { context: SyncContext; path: string; query
     .catch((error: unknown) => {
       const parsed = rejectedRequest.safeParse(error);
       if (parsed.success && parsed.data.diagnostics.operation === input.path) {
-        return failure({ ...input, status: parsed.data.diagnostics.providerStatus });
+        const { providerStatus, connectorErrorCode } = parsed.data.diagnostics;
+        // Gmail also returns 403 for quota limits. Connector distinguishes those from denied access.
+        return failure({
+          ...input,
+          status: connectorErrorCode === 'rate_limited' ? RATE_LIMITED : providerStatus,
+        });
       }
       throw error;
     });

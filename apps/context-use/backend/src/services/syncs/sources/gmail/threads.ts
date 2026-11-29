@@ -21,12 +21,13 @@ import {
 } from './request.ts';
 
 const reference = z.object({ threadId: nativeId });
+const labelChange = z.object({ message: reference, labelIds: z.array(nativeId).optional() });
 const changes = z.object({
   messages: z.array(reference).default([]),
   messagesAdded: z.array(z.object({ message: reference })).default([]),
   messagesDeleted: z.array(z.object({ message: reference })).default([]),
-  labelsAdded: z.array(z.object({ message: reference })).default([]),
-  labelsRemoved: z.array(z.object({ message: reference })).default([]),
+  labelsAdded: z.array(labelChange).default([]),
+  labelsRemoved: z.array(labelChange).default([]),
 });
 const historyPage = z.object({
   history: z.array(changes).default([]),
@@ -107,7 +108,7 @@ async function readRecords(input: {
         await request({
           context: input.context,
           path,
-          query: { fields: 'id,messages(labelIds,internalDate)' },
+          query: { format: 'metadata', fields: 'id,messages(labelIds,internalDate)' },
         }),
       );
       if (summary.id !== id) {
@@ -184,21 +185,28 @@ async function history(input: { context: SyncContext; checkpoint: Position }) {
     throw new Error('Gmail history moved backwards.');
   }
   const pageToken = continuation({ next: page.nextPageToken, previous: checkpoint.pageToken });
-  const ids = [
-    ...new Set(
-      page.history.flatMap((event) =>
-        [
-          ...event.messages,
-          ...event.messagesAdded.map((entry) => entry.message),
-          ...event.messagesDeleted.map((entry) => entry.message),
-          ...event.labelsAdded.map((entry) => entry.message),
-          ...event.labelsRemoved.map((entry) => entry.message),
-        ].map((message) => message.threadId),
-      ),
-    ),
-  ];
+  const ids = new Set<string>();
+  for (const event of page.history) {
+    const labels = [...event.labelsAdded, ...event.labelsRemoved];
+    // Gmail repeats label-only changes in messages, including every read/unread toggle.
+    const labelThreads = new Set(labels.map(({ message }) => message.threadId));
+    const changed = [
+      ...event.messages.filter(({ threadId }) => !labelThreads.has(threadId)),
+      ...event.messagesAdded.map(({ message }) => message),
+      ...event.messagesDeleted.map(({ message }) => message),
+      ...labels
+        .filter(
+          ({ labelIds }) =>
+            !labelIds || labelIds.includes(checkpoint.labelId!) || excluded(labelIds),
+        )
+        .map(({ message }) => message),
+    ];
+    for (const message of changed) {
+      ids.add(message.threadId);
+    }
+  }
   return {
-    ids,
+    ids: [...ids],
     checkpoint: {
       ...checkpoint,
       pageToken,

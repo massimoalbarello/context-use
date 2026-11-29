@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { SyncCatalog } from '#backend/services/syncs/catalog.ts';
 import { ManagedSyncsService } from '#backend/services/syncs/managed.ts';
-import { gmailThreads } from '#backend/services/syncs/sources/gmail/definition.ts';
+import { gmailThreads as pacedGmailThreads } from '#backend/services/syncs/sources/gmail/definition.ts';
 import { gmailProvider } from '#backend/services/syncs/sources/gmail/provider.ts';
+import { GMAIL_QUOTA_UNITS_PER_MINUTE } from '#backend/services/syncs/sources/gmail/quota.ts';
 import { fixture } from '../engine-fixture.ts';
 import { connectedProviders } from '../provider-fixture.ts';
 import {
@@ -11,6 +12,7 @@ import {
   attachedMessage,
   completedHistory,
   gmailFixture,
+  testGmailThreads as gmailThreads,
   initialHistory,
   message,
 } from './fixture.ts';
@@ -57,6 +59,58 @@ test('Gmail commits its boundary before backfill, resumes native pages, then pol
     expect(source.requests.find(({ path }) => path === '/users/me/history')?.query).toEqual({
       maxResults: 10,
       startHistoryId: completedHistory,
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+test('Gmail budgets each provider call before dispatch, including thread bodies and attachments', async () => {
+  const source = gmailFixture();
+  source.thread = { ...source.thread, messages: [attachedMessage()] };
+  source.listings = [{ threads: [{ id: 'thread-one' }] }];
+  let now = 0;
+  let lastDispatch = 0;
+  const charged: Record<string, number> = {};
+  function dispatch(method: string) {
+    const minuteMs = 60_000;
+    charged[method] = Math.floor(((now - lastDispatch) * GMAIL_QUOTA_UNITS_PER_MINUTE) / minuteMs);
+    lastDispatch = now;
+  }
+  const f = await fixture({
+    registration: {
+      ...pacedGmailThreads,
+      load: () =>
+        pacedGmailThreads.load({
+          now: () => now,
+          wait: ({ ms }) => {
+            now += ms;
+            return Promise.resolve();
+          },
+        }),
+    },
+    provider: {
+      ...source.provider,
+      get(input) {
+        dispatch(String(input.query?.format ?? input.path));
+        return source.provider.get(input);
+      },
+      download(input) {
+        dispatch(input.id);
+        return source.provider.download!(input);
+      },
+    },
+  });
+  try {
+    await f.finish();
+    expect(charged).toEqual({
+      '/users/me/profile': 1,
+      '/users/me/labels': 1,
+      '/users/me/threads': 10,
+      '/users/me/history': 2,
+      metadata: 40,
+      full: 120,
+      'gmail.download_attachment': 20,
     });
   } finally {
     await f.close();
@@ -326,7 +380,13 @@ test('Gmail catches unlabelled replies and drains all history pages before advan
     };
     source.historyPages = [
       {
-        history: [{ messagesAdded: [{ message: { threadId: 'thread-one' } }] }],
+        history: [
+          {
+            messages: [{ threadId: 'unrelated' }, { threadId: 'thread-one' }],
+            labelsRemoved: [{ message: { threadId: 'unrelated' }, labelIds: ['UNREAD'] }],
+            messagesAdded: [{ message: { threadId: 'thread-one' } }],
+          },
+        ],
         historyId: '9007199254740993020',
         nextPageToken: '1',
       },
@@ -385,6 +445,44 @@ test('Gmail preserves unlabelled, missing and excluded threads without loading t
     f.queue();
     await f.finish();
     expect(f.records).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test.each([
+  { connectorErrorCode: 'rate_limited', enabled: true, errorCode: 'source_http_429' },
+  { connectorErrorCode: 'authorization_failed', enabled: false, errorCode: 'source_http_403' },
+])('Gmail handles a 403 classified as $connectorErrorCode', async (failure) => {
+  const source = gmailFixture();
+  const f = await fixture({ registration: gmailThreads, provider: source.provider });
+  try {
+    await f.engine.tick();
+    const checkpoint = f.saved.checkpoint;
+    source.intercept = ({ path }) =>
+      path.endsWith('/thread-one')
+        ? Promise.reject({
+            code: 'connector_request_failed',
+            diagnostics: {
+              service: 'gmail',
+              operation: path,
+              providerStatus: 403,
+              connectorErrorCode: failure.connectorErrorCode,
+            },
+          })
+        : undefined;
+    await f.engine.tick();
+    expect(f.saved).toMatchObject({
+      checkpoint,
+      enabled: failure.enabled,
+      errorCode: failure.errorCode,
+    });
+    if (failure.enabled) {
+      source.intercept = undefined;
+      f.queue();
+      await f.finish();
+      expect(f.records).toHaveLength(1);
+    }
   } finally {
     await f.close();
   }
