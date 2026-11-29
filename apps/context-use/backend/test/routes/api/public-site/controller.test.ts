@@ -25,7 +25,7 @@ test('homepage settings require a session, validate selections, and use the auth
       revisionNumber: 1,
     });
     const auth: Auth = {
-      passkeyOrigins: [],
+      passkeyOrigins: ['http://localhost'],
       handler: async () => new Response(null, { status: 404 }),
       protectMcpRequest: unusedMcpProtection,
       getSession: ({ headers }) => {
@@ -73,6 +73,7 @@ test('homepage settings require a session, validate selections, and use the auth
         new Request(`http://localhost/api/public-site${body === undefined ? '' : '/homepage'}`, {
           method: body === undefined ? 'GET' : 'PUT',
           headers: {
+            ...(body === undefined ? {} : { origin: 'http://localhost' }),
             'content-type': 'application/json',
             ...(authenticated ? { cookie: 'test-owner=a' } : {}),
           },

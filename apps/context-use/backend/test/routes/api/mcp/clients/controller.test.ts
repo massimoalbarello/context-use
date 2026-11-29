@@ -13,7 +13,7 @@ import {
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 const CODE_CHALLENGE_LENGTH = 43;
 const ownerAuth: Auth = {
-  passkeyOrigins: [],
+  passkeyOrigins: ['http://localhost'],
   handler: async () => new Response(null, { status: StatusMap['Not Found'] }),
   getSession: async () => ({
     user: {
@@ -67,7 +67,7 @@ test('duplicate client names are returned as conflicts', async () => {
   }).handle(
     new Request('http://localhost/mcp/clients', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { origin: 'http://localhost', 'content-type': 'application/json' },
       body: JSON.stringify({
         clientId: 'oauth-client',
         codeChallenge: 'a'.repeat(CODE_CHALLENGE_LENGTH),
@@ -86,7 +86,7 @@ test('duplicate client names are returned as conflicts', async () => {
   }).handle(
     new Request('http://localhost/mcp/clients/client-authorization', {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: { origin: 'http://localhost', 'content-type': 'application/json' },
       body: JSON.stringify({ name: 'Codex', changeMessage: 'Rename MCP client' }),
     }),
   );

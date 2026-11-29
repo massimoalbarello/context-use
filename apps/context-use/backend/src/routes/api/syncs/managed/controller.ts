@@ -1,7 +1,7 @@
 import { Elysia, StatusMap, t } from 'elysia';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { createAuthPlugin } from '#backend/lib/auth/plugin.ts';
-import { ErrorResponseSchema, ForbiddenError } from '#backend/lib/errors.ts';
+import { ErrorResponseSchema } from '#backend/lib/errors.ts';
 import { changeMessagePlugin } from '#backend/routes/api/change-message.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
 import {
@@ -27,14 +27,6 @@ export function createManagedSyncsController(input: {
         [StatusMap['Bad Request']]: ErrorResponseSchema,
         [StatusMap['Not Found']]: ErrorResponseSchema,
       },
-    })
-    .onBeforeHandle(({ request }) => {
-      if (
-        request.method !== 'GET' &&
-        !input.auth.passkeyOrigins.includes(request.headers.get('origin') ?? '')
-      ) {
-        throw new ForbiddenError();
-      }
     })
     .get(
       '',

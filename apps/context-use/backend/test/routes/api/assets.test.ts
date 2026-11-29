@@ -55,7 +55,7 @@ const frontendAssetsService: FrontendAssetsServiceContract = {
 function ownerAuth(): Auth {
   const createdAt = new Date('2026-01-01T00:00:00.000Z');
   return {
-    passkeyOrigins: [],
+    passkeyOrigins: ['http://localhost'],
     handler: async () => new Response(null, { status: StatusMap['Not Found'] }),
     getSession: async () => ({
       user: {
@@ -85,7 +85,10 @@ function jsonRequest({ method, path, body }: { method: string; path: string; bod
   }
   return new Request(`http://localhost/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers:
+      body === undefined
+        ? undefined
+        : { origin: 'http://localhost', 'content-type': 'application/json' },
     body:
       body === undefined
         ? undefined
@@ -172,7 +175,11 @@ async function uploadChart(app: ReturnType<typeof createApp>) {
   form.set('name', 'Quarterly chart');
   form.set('file', new File([pngBytes], 'misleading.html', { type: 'text/html' }));
   const uploadResponse = await app.handle(
-    new Request('http://localhost/api/assets', { method: 'POST', body: form }),
+    new Request('http://localhost/api/assets', {
+      method: 'POST',
+      headers: { origin: 'http://localhost' },
+      body: form,
+    }),
   );
   return { pngBytes, uploadResponse };
 }
@@ -215,7 +222,11 @@ test('assets are server-inspected, linked or assigned, and archived only when un
     expect(
       (
         await app.handle(
-          new Request('http://localhost/api/assets', { method: 'POST', body: pdfForm }),
+          new Request('http://localhost/api/assets', {
+            method: 'POST',
+            headers: { origin: 'http://localhost' },
+            body: pdfForm,
+          }),
         )
       ).status,
     ).toBe(StatusMap.Created);
@@ -232,7 +243,11 @@ test('assets are server-inspected, linked or assigned, and archived only when un
     mp4Form.set('name', 'Factory recording');
     mp4Form.set('file', new File([mp4Bytes], 'misleading.bin'));
     const mp4UploadResponse = await app.handle(
-      new Request('http://localhost/api/assets', { method: 'POST', body: mp4Form }),
+      new Request('http://localhost/api/assets', {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+        body: mp4Form,
+      }),
     );
     expect(mp4UploadResponse.status).toBe(StatusMap.Created);
     expect(await mp4UploadResponse.json()).toEqual(

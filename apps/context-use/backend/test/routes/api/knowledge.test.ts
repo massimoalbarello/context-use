@@ -65,7 +65,7 @@ const frontendAssetsService: FrontendAssetsServiceContract = {
 function ownerAuth(): Auth {
   const createdAt = new Date('2026-01-01T00:00:00.000Z');
   return {
-    passkeyOrigins: [],
+    passkeyOrigins: ['http://localhost'],
     handler: async () => new Response(null, { status: StatusMap['Not Found'] }),
     getSession: async () => ({
       user: {
@@ -103,7 +103,10 @@ function jsonRequest({
   }
   return new Request(`http://localhost/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers:
+      body === undefined
+        ? undefined
+        : { origin: 'http://localhost', 'content-type': 'application/json' },
     body:
       body === undefined
         ? undefined
@@ -173,7 +176,7 @@ test('entity and page APIs maintain owner-scoped knowledge and references', asyn
       const response = await app.handle(
         new Request('http://localhost/api/entities', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'http://localhost', 'content-type': 'application/json' },
           body: JSON.stringify({
             name: 'Rejected entity',
             description: 'Must not be persisted',

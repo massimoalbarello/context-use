@@ -1,7 +1,7 @@
 import { Elysia, StatusMap, t } from 'elysia';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { createAuthPlugin } from '#backend/lib/auth/plugin.ts';
-import { ErrorResponseSchema, ForbiddenError } from '#backend/lib/errors.ts';
+import { ErrorResponseSchema } from '#backend/lib/errors.ts';
 import type {
   PublicationApprovalBeginResult,
   PublicationApprovalServiceContract,
@@ -45,14 +45,6 @@ export function createPublicationsController({
         [StatusMap['Not Found']]: ErrorResponseSchema,
         [StatusMap['Internal Server Error']]: ErrorResponseSchema,
       },
-    })
-    .onBeforeHandle(({ request }) => {
-      if (
-        request.method !== 'GET' &&
-        !auth.passkeyOrigins.includes(request.headers.get('origin') ?? '')
-      ) {
-        throw new ForbiddenError();
-      }
     })
     .get(
       '/publications/:resourceType/:readableId',
