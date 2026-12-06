@@ -3,15 +3,15 @@ import { API_PATH } from '#backend/lib/api-path.ts';
 import { type Auth, MCP_ROUTE_PATH } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { NotFoundError } from '#backend/lib/errors.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
+import type { FrontendAssetsServiceContract } from './frontend-assets/service.ts';
 import { publicNotFound } from './public/response.tsx';
 
 export function createEntryController({
   auth,
   ownerRegistrationService,
 }: {
-  auth: Auth;
+  auth: Pick<Auth, 'getSession'>;
   ownerRegistrationService: OwnerRegistrationServiceContract;
 }) {
   return new Elysia().get(

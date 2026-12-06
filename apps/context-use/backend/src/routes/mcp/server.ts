@@ -6,7 +6,6 @@ import type { HypermediaRetrievalServiceContract } from '#backend/services/hyper
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
-import { registerMcpApp } from './app/register.ts';
 import { registerAssetTools } from './assets/tools.ts';
 import type { AssetTransferCapabilitiesContract } from './assets/transfer-capabilities.ts';
 import { registerEntityTools } from './entities/tools.ts';
@@ -24,8 +23,10 @@ export function createContextUseMcpServer({
   recordsService,
   transferCapabilities,
   instanceOrigin,
+  registerMcpApp,
 }: {
   instanceOrigin: string;
+  registerMcpApp?: (input: { server: McpServer; instanceOrigin: string }) => void;
   principal: McpClientAuthorizationPrincipal;
   assetsService: AssetsServiceContract;
   entitiesService: EntitiesServiceContract;
@@ -46,7 +47,7 @@ export function createContextUseMcpServer({
   registerEntityTools({ server, principal, entitiesService, profilesService });
   registerHypermediaRetrievalTools({ server, principal, retrievalService });
   registerKnowledgePageTools({ server, principal, pagesService });
-  registerMcpApp({ server, instanceOrigin });
+  registerMcpApp?.({ server, instanceOrigin });
   registerRecordTools({ server, principal, recordsService });
   return server;
 }

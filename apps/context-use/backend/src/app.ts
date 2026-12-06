@@ -1,7 +1,6 @@
 import { openapi } from '@elysiajs/openapi';
 import { Elysia } from 'elysia';
 import { type Auth, sessionSecuritySchemes } from '#backend/lib/auth/better-auth.ts';
-import { createOwnerAuth } from '#backend/lib/auth/owner-auth.ts';
 import { elysiaErrorHandler } from '#backend/lib/errors.ts';
 import type { McpTransportContract } from '#backend/lib/mcp/transport.ts';
 import type { RequestLogger } from '#backend/lib/request-logger.ts';
@@ -9,23 +8,20 @@ import { createRequestResponsePlugin } from '#backend/lib/request-response.ts';
 import { apiKeySecuritySchemes } from '#backend/routes/api/api-keys/model.ts';
 import { createApiController } from '#backend/routes/api/controller.ts';
 import { createAuthDiscoveryController } from '#backend/routes/auth-discovery/controller.ts';
-import {
-  createEntryController,
-  createFrontendAssetsController,
-  createFrontendFallbackController,
-} from '#backend/routes/controller.ts';
 import type { AssetTransferCapabilitiesContract } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
 import { createAssetTransferController } from '#backend/routes/mcp/assets/transfer-controller.ts';
 import { createMcpController } from '#backend/routes/mcp/controller.ts';
-import { createPublicController } from '#backend/routes/public/controller.ts';
-import { createSyncCallbacks, type SyncFetch } from '#backend/routes/sync-callbacks.ts';
+import {
+  createSyncCallbacks,
+  type SyncFetch,
+  type SyncProviderLocation,
+} from '#backend/routes/sync-callbacks.ts';
 import type {
   ApiKeyAuthenticationContract,
   ApiKeysServiceContract,
 } from '#backend/services/api-keys/service.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import type { HealthServiceContract } from '#backend/services/health/service.ts';
 import type { HistoryServiceContract } from '#backend/services/history/service.ts';
 import type { HypermediaRetrievalServiceContract } from '#backend/services/hypermedia-retrieval/service.ts';
@@ -33,7 +29,6 @@ import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { McpClientAuthorizationsServiceContract } from '#backend/services/mcp-client-authorizations/service.ts';
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
-import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import type { PublicSiteServiceContract } from '#backend/services/public-site/service.ts';
 import type { PublicationApprovalServiceContract } from '#backend/services/publications/approval-service.ts';
 import type {
@@ -46,12 +41,11 @@ import type { ManagedSyncsServiceContract } from '#backend/services/syncs/manage
 // server proxies it.
 const OPENAPI_PATH = '/openapi';
 
-export function createApp({
+export function createHeadlessApp({
   requestLogger,
-  auth: authentication,
+  auth,
   assetsService,
   assetTransferCapabilities,
-  frontendAssetsService,
   entitiesService,
   historyService,
   healthService,
@@ -63,45 +57,36 @@ export function createApp({
   pagesService,
   profilesService,
   publicationApprovalService,
-  publicResourcesService,
   publicSiteService,
-  publicOwnerId,
-  publicSiteName,
   recordsService,
   apiKeysService,
   managedSyncsService,
   syncFetch,
+  syncProviderLocation,
 }: {
   auth: Auth;
   requestLogger?: RequestLogger;
   syncFetch: SyncFetch;
+  syncProviderLocation: SyncProviderLocation;
   managedSyncsService: ManagedSyncsServiceContract;
   assetsService: AssetsServiceContract;
   assetTransferCapabilities: AssetTransferCapabilitiesContract;
-  frontendAssetsService: FrontendAssetsServiceContract;
   entitiesService: EntitiesServiceContract;
   historyService: HistoryServiceContract;
   healthService: HealthServiceContract;
   retrievalService: HypermediaRetrievalServiceContract;
   mcpClientAuthorizationsService: McpClientAuthorizationsServiceContract;
   mcpServerUrl: string;
-  publicSiteName?: string;
   mcpTransport: McpTransportContract;
   ownerRegistrationService: OwnerRegistrationServiceContract;
   pagesService: KnowledgePagesServiceContract;
   profilesService: KnowledgeProfilesServiceContract;
   publicationApprovalService: PublicationApprovalServiceContract;
-  publicResourcesService: PublicResourcesServiceContract;
   publicSiteService: PublicSiteServiceContract;
-  publicOwnerId: string;
   recordsService: RecordsIngestionContract & RecordResourcesServiceContract;
   apiKeysService: ApiKeyAuthenticationContract & ApiKeysServiceContract;
 }) {
-  const auth = createOwnerAuth(authentication);
-  // The frontend's files go on first, ahead of every global hook — see the comment on the
-  // controller itself for why the order matters.
   return new Elysia()
-    .use(createFrontendAssetsController({ frontendAssetsService }))
     .onError(elysiaErrorHandler)
     .use(createRequestResponsePlugin({ requestLogger }))
     .use(
@@ -110,7 +95,7 @@ export function createApp({
         documentation: {
           info: {
             title: 'Context Use API',
-            description: 'Entities and linked knowledge pages served alongside the dashboard.',
+            description: 'Manage personal context and linked knowledge pages.',
             version: '1.0.0',
           },
           tags: [
@@ -168,17 +153,14 @@ export function createApp({
         },
       }),
     )
-    .use(createEntryController({ auth, ownerRegistrationService }))
     .use(
-      createPublicController({
-        publicResourcesService,
-        publicOrigin: new URL(mcpServerUrl).origin,
-        siteName: publicSiteName,
-        ownerId: publicOwnerId,
+      createSyncCallbacks({
+        auth,
+        fetch: syncFetch,
+        syncs: managedSyncsService,
+        syncProviderLocation,
       }),
     )
-
-    .use(createSyncCallbacks({ auth, fetch: syncFetch, syncs: managedSyncsService }))
     .use(createAuthDiscoveryController({ auth }))
     .use(
       createAssetTransferController({
@@ -208,13 +190,9 @@ export function createApp({
         profilesService,
         publicationApprovalService,
         publicSiteService,
-        publicResourcesService,
-        publicSiteName,
         recordsService,
         apiKeysService,
         managedSyncsService,
       }),
-    )
-    .onStop(() => mcpTransport.close())
-    .use(createFrontendFallbackController({ frontendAssetsService }));
+    );
 }

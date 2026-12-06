@@ -21,6 +21,9 @@ import { createMcpClientsController } from '#backend/routes/api/mcp/clients/cont
 import { createAuthDiscoveryController } from '#backend/routes/auth-discovery/controller.ts';
 import { createMcpController } from '#backend/routes/mcp/controller.ts';
 import { McpClientAuthorizationsService } from '#backend/services/mcp-client-authorizations/service.ts';
+
+const authPages = { login: '/sign-in', consent: '/authorize-agent' };
+
 import { captureLogs } from '../../support/logging.ts';
 import { unusedMcpTransport } from '../../support/mcp.ts';
 import { withAuthTestDatabase } from './auth-test-database.ts';
@@ -178,7 +181,7 @@ async function authorizeClient({
   );
   expect(authorization.status).toBe(HTTP_FOUND);
   const approvalLocation = authorization.headers.get('location');
-  expect(approvalLocation).toStartWith('/app/mcp/authorize?');
+  expect(approvalLocation).toStartWith(`${authPages.consent}?`);
 
   await approve?.(challenge);
 
@@ -290,6 +293,7 @@ describe('MCP OAuth foundation', () => {
             onApproved: async () => {},
           });
           const authInput = {
+            authPages,
             database,
             baseUrl: new URL(origin),
             secret: TEST_SECRET,
@@ -495,6 +499,7 @@ describe('MCP OAuth foundation', () => {
           onApproved: async () => {},
         });
         const options = createAuthOptions({
+          authPages,
           getMcpAuthorizationId: async (input) =>
             (await clientAuthorizations.authenticate(input))?.clientAuthorizationId ?? null,
           database,
@@ -582,6 +587,7 @@ describe('MCP OAuth foundation', () => {
 
           const logs = captureLogs();
           const resourceServerAuth = createAuth({
+            authPages,
             requestLogger: createRequestLogger(logs.logger),
             getMcpAuthorizationId: async (input) =>
               (await clientAuthorizations.authenticate(input))?.clientAuthorizationId ?? null,

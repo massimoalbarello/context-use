@@ -8,10 +8,11 @@ import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-pro
 import { OwnerRegistrationRepository } from '#backend/repositories/owner-registration/repository.ts';
 import { createAuthController } from '#backend/routes/api/auth/controller.ts';
 import { createKnowledgeProfileController } from '#backend/routes/api/profile/controller.ts';
-import { createEntryController } from '#backend/routes/controller.ts';
-import { createPublicController } from '#backend/routes/public/controller.ts';
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
+import { authPages } from '../../../server/locations.ts';
+import { createPublicController } from '../../../server/public/controller.ts';
+import { createEntryController } from '../../../server/routes.ts';
 import { withAuthTestDatabase } from '../lib/auth/auth-test-database.ts';
 import { unusedPublicResourcesService } from '../support/app.ts';
 import { testPasskey } from '../support/test-passkey.ts';
@@ -30,6 +31,7 @@ test(
     await withAuthTestDatabase({
       run: async (database) => {
         const rawAuth = createAuth({
+          authPages,
           getMcpAuthorizationId: async () => null,
           database,
           baseUrl: new URL(ORIGIN),
@@ -48,7 +50,6 @@ test(
           .use(createEntryController({ auth, ownerRegistrationService }))
           .use(
             createPublicController({
-              ownerId: OWNER_USER_ID,
               publicOrigin: ORIGIN,
               publicResourcesService: {
                 ...unusedPublicResourcesService,

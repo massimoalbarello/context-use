@@ -15,9 +15,9 @@
       "!**/*.lock",
       "!**/*.svg",
       "!apps/context-use/backend/src/queries.gen.ts",
-      "!apps/context-use/backend/src/routes/public/styles.gen.ts",
+      "!apps/context-use/server/public/styles.gen.ts",
       "!apps/context-use/frontend/src/routeTree.gen.ts",
-      "!apps/context-use/backend/src/routes/mcp/app/html.gen.ts"
+      "!apps/context-use/server/mcp-app/html.gen.ts"
     ]
   },
   "formatter": {
@@ -121,8 +121,7 @@
         "apps/context-use/backend/src/models/**/*.ts",
         "apps/context-use/backend/src/services/**/*.ts",
         "apps/context-use/backend/src/routes/**/*.ts",
-        "apps/context-use/backend/src/app.ts",
-        "apps/context-use/backend/src/types.ts"
+        "apps/context-use/backend/src/app.ts"
       ],
       "linter": {
         "rules": {

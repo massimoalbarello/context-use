@@ -9,7 +9,7 @@
     "build:instance": {
       "dependsOn": ["^build", "build:client", "build:faces"],
       "env": ["BUILD_TARGET"],
-      "outputs": ["dist/context-use", "dist/instance/face-engine/**"]
+      "outputs": ["dist/context-use"]
     },
     "build:demo": {
       "dependsOn": ["^build", "build:demo:client", "build:faces:host"],

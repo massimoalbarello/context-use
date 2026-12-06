@@ -4,8 +4,9 @@ import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { elysiaErrorHandler } from '#backend/lib/errors.ts';
 import { createManagedSyncsController } from '#backend/routes/api/syncs/managed/controller.ts';
-import { createSyncCallbacks, syncProviderLocation } from '#backend/routes/sync-callbacks.ts';
+import { createSyncCallbacks } from '#backend/routes/sync-callbacks.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
+import { syncProviderLocation } from '../../../../server/locations.ts';
 import { unusedMcpProtection } from '../../support/mcp.ts';
 
 function auth(): Auth {
@@ -124,17 +125,10 @@ test('management rejects unauthenticated and cross-origin mutations; OAuth compl
     )
     .use(
       createSyncCallbacks({
+        syncProviderLocation,
         auth: authentication,
         syncs: services,
-        fetch: () =>
-          Promise.resolve(
-            new Response(null, {
-              status: 302,
-              headers: {
-                location: syncProviderLocation({ providerId: 'github', outcome: 'connected' }),
-              },
-            }),
-          ),
+        fetch: () => Promise.resolve(Response.json({ connected: true })),
       }),
     );
   expect((await app.handle(new Request('http://host/api/syncs/managed'))).status).toBe(
@@ -249,14 +243,17 @@ test.each(['connected', 'failed'] as const)(
     };
     const app = new Elysia().use(
       createSyncCallbacks({
+        syncProviderLocation,
         auth: auth(),
         syncs: services,
         fetch: () =>
           Promise.resolve(
-            new Response(null, {
-              status: 302,
-              headers: { location: syncProviderLocation({ providerId: 'github', outcome }) },
-            }),
+            outcome === 'connected'
+              ? Response.json({ connected: true })
+              : Response.json(
+                  { error: 'provider_request_failed' },
+                  { status: StatusMap['Bad Request'] },
+                ),
           ),
       }),
     );

@@ -22,6 +22,7 @@ import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { AssetsService, type AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
+import { registerMcpApp } from '../../../../../server/mcp-app/register.ts';
 import { unusedAssetFacesService } from '../../../support/app.ts';
 import {
   unusedHypermediaRetrievalService,
@@ -137,6 +138,7 @@ async function withAssetMcp({
     transferCapabilities,
   });
   const server = createContextUseMcpServer({
+    registerMcpApp,
     instanceOrigin: 'https://context-use.example',
     recordsService: unusedMcpRecordsService,
     principal,
@@ -663,6 +665,7 @@ test('asset updates return no echoed state and archive blockers expose only publ
     baseUrl: new URL('https://context-use.example'),
   });
   const server = createContextUseMcpServer({
+    registerMcpApp,
     instanceOrigin: 'https://context-use.example',
     recordsService: unusedMcpRecordsService,
     principal,

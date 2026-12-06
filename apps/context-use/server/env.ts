@@ -7,7 +7,7 @@ import {
   DEFAULT_PUBLIC_SITE_NAME,
   LOCAL_PUBLIC_ORIGIN,
   NIBRUN_DATA_FOLDER,
-} from '#backend/lib/runtime-config.ts';
+} from './runtime-config.ts';
 
 // nibrun injects `NIBRUN_HOSTNAME` as the bare `<slug>.nibrun.app` the app is served on, always
 // over HTTPS, so a deployed binary knows its own public origin without anyone setting `BASE_URL`.

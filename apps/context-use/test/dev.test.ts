@@ -8,8 +8,8 @@ test('development starts the server without requiring a native build or producti
   try {
     await cp(new URL('../scripts/dev.ts', import.meta.url), join(directory, 'dev.ts'));
     await Bun.write(
-      join(directory, 'backend/src/main.ts'),
-      'console.log(JSON.stringify({ public: PUBLIC_FRONTEND_DIR_NAME, migrations: DB_MIGRATIONS_DIR_NAME }));',
+      join(directory, 'server/main.ts'),
+      'console.log(JSON.stringify({ public: PUBLIC_FRONTEND_DIR_NAME }));',
     );
     const child = Bun.spawn([process.execPath, 'run', 'dev.ts'], {
       cwd: directory,
@@ -24,7 +24,6 @@ test('development starts the server without requiring a native build or producti
     expect(code, stderr).toBe(0);
     expect(JSON.parse(stdout)).toEqual({
       public: '.frontend-served-by-vite',
-      migrations: 'migrations',
     });
   } finally {
     await rm(directory, { recursive: true, force: true });

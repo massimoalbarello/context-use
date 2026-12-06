@@ -1,5 +1,5 @@
 import { type Treaty, treaty } from '@elysiajs/eden';
-import type { App } from '#backend/types.ts';
+import type { DashboardApp as App } from '../../../server/app.ts';
 import { applicationOrigin } from './application-origin';
 
 // Same origin in both environments: in production the backend serves the frontend,

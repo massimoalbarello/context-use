@@ -1,4 +1,4 @@
-import { Elysia, t } from 'elysia';
+import { Elysia, StatusMap, t } from 'elysia';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { UnauthorizedError } from '#backend/lib/errors.ts';
@@ -7,6 +7,7 @@ import type { ManagedSyncsServiceContract } from '#backend/services/syncs/manage
 export type SyncFetch = (request: Request) => Promise<Response>;
 export function createSyncCallbacks(input: {
   auth: Auth;
+  syncProviderLocation: SyncProviderLocation;
   fetch: SyncFetch;
   syncs: ManagedSyncsServiceContract;
 }) {
@@ -14,31 +15,35 @@ export function createSyncCallbacks(input: {
     .get('/api/open-sync/oauth/callback', ({ request }) => input.fetch(request))
     .get(
       '/api/open-sync/providers/:providerId/return/:id',
-      async ({ request, params }) => {
+      async ({ request, params, redirect }) => {
         const session = await input.auth.getSession({ headers: request.headers });
         if (session?.user.id !== OWNER_USER_ID) {
           throw new UnauthorizedError();
         }
         const response = await input.fetch(request);
-        if (
-          response.headers.get('location') ===
-          syncProviderLocation({ providerId: params.providerId, outcome: 'connected' })
-        ) {
+        let outcome: 'connected' | 'failed' = 'failed';
+        if (response.ok) {
           try {
             await input.syncs.completeConnection({
               actorId: session.user.id,
               providerId: params.providerId,
             });
+            outcome = 'connected';
           } catch {
-            return Response.redirect(
-              new URL(
-                syncProviderLocation({ providerId: params.providerId, outcome: 'failed' }),
-                request.url,
-              ),
-            );
+            // Return to the host's connection screen so the owner can retry.
           }
+        } else if (
+          response.status !== StatusMap['Bad Request'] ||
+          (
+            await response
+              .clone()
+              .json()
+              .catch(() => null)
+          )?.error !== 'provider_request_failed'
+        ) {
+          return response;
         }
-        return response;
+        return redirect(input.syncProviderLocation({ providerId: params.providerId, outcome }));
       },
       {
         params: t.Object({
@@ -49,9 +54,7 @@ export function createSyncCallbacks(input: {
     );
 }
 
-export function syncProviderLocation(input: {
+export type SyncProviderLocation = (input: {
   providerId: string;
   outcome: 'connected' | 'failed';
-}) {
-  return `/app/syncs/${encodeURIComponent(input.providerId)}?tab=authorization&authorization=${input.outcome}`;
-}
+}) => string;

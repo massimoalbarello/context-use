@@ -16,9 +16,10 @@ import { parseKnowledgePageMarkdown } from '#backend/models/knowledge-pages/mark
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { PublicResourcesRepository } from '#backend/repositories/public-resources/repository.ts';
 import { createPageReadableIdController } from '#backend/routes/api/pages/[pageReadableId]/controller.ts';
-import { createPagePublicationPreviewController } from '#backend/routes/api/pages/[pageReadableId]/revisions/publication-preview/controller.ts';
+import { ownerPagePreview } from '#backend/routes/publication-reader.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
+import { createPagePublicationPreviewController } from '../../../../../server/publication-preview.ts';
 import { unusedMcpProtection } from '../../../support/mcp.ts';
 
 const OWNER_ID = 'diff-owner';
@@ -81,10 +82,12 @@ async function setup() {
       .use(createPageReadableIdController({ auth, pagesService: service }))
       .use(
         createPagePublicationPreviewController({
-          auth,
-          publicResourcesService: new PublicResourcesService({
-            resources: new PublicResourcesRepository(database),
-            storage,
+          pagePreview: ownerPagePreview({
+            auth,
+            resources: new PublicResourcesService({
+              resources: new PublicResourcesRepository(database),
+              storage,
+            }),
           }),
         }),
       );

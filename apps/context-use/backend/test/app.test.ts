@@ -1,15 +1,14 @@
 import { expect, test } from 'bun:test';
 import { StatusMap } from 'elysia';
-import { createApp } from '#backend/app.ts';
 import { type Auth, SESSION_SECURITY_SCHEME } from '#backend/lib/auth/better-auth.ts';
 import { API_KEY_SECURITY_SCHEME } from '#backend/routes/api/api-keys/model.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import type { HealthServiceContract } from '#backend/services/health/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
+import type { FrontendAssetsServiceContract } from '../../server/frontend-assets/service.ts';
 import {
   unusedAssetFacesService,
   unusedHistoryService,
@@ -18,6 +17,7 @@ import {
   unusedPublicSiteService,
   unusedSyncFetch,
 } from './support/app.ts';
+import { createApp } from './support/instance.ts';
 import {
   testMcpServerUrl,
   unusedAssetTransferCapabilities,

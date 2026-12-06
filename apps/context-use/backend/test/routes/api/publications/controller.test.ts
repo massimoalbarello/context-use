@@ -12,6 +12,7 @@ import { createPublicationsController } from '#backend/routes/api/publications/c
 import type { PublicationReadySchema } from '#backend/routes/api/publications/model.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { PublicationApprovalService } from '#backend/services/publications/approval-service.ts';
+import { authPages } from '../../../../../server/locations.ts';
 import { HASH, LATER, NOW, withDatabase } from '../../../repositories/publications/database.ts';
 import { testPasskey } from '../../../support/test-passkey.ts';
 
@@ -36,6 +37,7 @@ async function withController(
 
 async function controllerFixture(database: Parameters<typeof createAuth>[0]['database']) {
   const auth = createAuth({
+    authPages,
     getMcpAuthorizationId: async () => null,
     database,
     baseUrl: new URL(ORIGIN),

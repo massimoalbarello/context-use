@@ -1,31 +1,29 @@
+import type { ContextUse } from '@context-use/headless';
 import { Elysia, StatusMap, t } from 'elysia';
 import { ErrorResponseSchema, NotFoundError } from '#backend/lib/errors.ts';
 import { isEmbeddableAssetMedia, isVideoAssetMedia } from '#backend/models/assets/presentation.ts';
 import { AssetContentHeadersSchema } from '#backend/routes/asset-content-response.ts';
-import { createPublicDiscoveryController } from '#backend/routes/public/discovery-controller.ts';
-import { PUBLIC_DOCUMENT_CSP } from '#backend/routes/public/document.tsx';
-import { publicEntityHtml } from '#backend/routes/public/entity.tsx';
-import { publicEntityMarkdown } from '#backend/routes/public/markdown.ts';
-import { publicPageHtml } from '#backend/routes/public/page.tsx';
-import { publicRecordHtml } from '#backend/routes/public/record.tsx';
-import { publicNotFound, publicReadingResponse } from '#backend/routes/public/response.tsx';
 import { revalidatedAssetContentResponse } from '#backend/routes/revalidated-asset-content-response.ts';
-import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
+import { createPublicDiscoveryController } from './discovery-controller.ts';
+import { PUBLIC_DOCUMENT_CSP } from './document.tsx';
+import { publicEntityHtml } from './entity.tsx';
 import { emptyPublicHomepageHtml } from './homepage.tsx';
+import { publicEntityMarkdown } from './markdown.ts';
+import { publicPageHtml } from './page.tsx';
+import { publicRecordHtml } from './record.tsx';
+import { publicNotFound, publicReadingResponse } from './response.tsx';
 
 export function createPublicController({
   publicResourcesService,
   publicOrigin,
   siteName,
-  ownerId,
 }: {
-  publicResourcesService: PublicResourcesServiceContract;
+  publicResourcesService: ContextUse['publicResources'];
   publicOrigin: string;
-  ownerId: string;
   siteName?: string;
 }) {
   const readHomepage = async ({ request }: { request: Request }) => {
-    const content = await publicResourcesService.homepageContent({ ownerId });
+    const content = await publicResourcesService.homepageContent();
     const canonicalUrl = new URL('/public', publicOrigin).href;
     return publicReadingResponse({
       request,

@@ -11,6 +11,7 @@ import {
   type PublicationRequest,
   PublicationsRepository,
 } from '#backend/repositories/publications/repository.ts';
+import { authPages } from '../../../../server/locations.ts';
 import { HASH, LATER, NOW, withDatabase } from './database.ts';
 
 const OWNER = 'owner-a';
@@ -44,6 +45,7 @@ async function withApprovals(
   await withDatabase(async ({ database }) => {
     const auth = betterAuth(
       createAuthOptions({
+        authPages,
         getMcpAuthorizationId: async () => null,
         database,
         baseUrl: new URL('http://localhost:3000'),

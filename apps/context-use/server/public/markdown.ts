@@ -1,8 +1,8 @@
 import type { RootContent } from 'mdast';
 import { toMarkdown } from 'mdast-util-to-markdown';
-import { DEFAULT_PUBLIC_SITE_NAME } from '#backend/lib/runtime-config.ts';
 import { ENTITY_TYPE_LABELS } from '#backend/models/entities/model.ts';
 import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
+import { DEFAULT_PUBLIC_SITE_NAME } from '../runtime-config.ts';
 
 type PublicEntity = NonNullable<
   Awaited<ReturnType<PublicResourcesServiceContract['entityContent']>>

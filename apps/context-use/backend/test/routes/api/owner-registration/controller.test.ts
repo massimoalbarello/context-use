@@ -3,7 +3,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StatusMap } from 'elysia';
-import { createApp } from '#backend/app.ts';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
@@ -11,11 +10,11 @@ import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-re
 import { OwnerRegistrationRepository } from '#backend/repositories/owner-registration/repository.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import type { HealthServiceContract } from '#backend/services/health/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
+import type { FrontendAssetsServiceContract } from '../../../../../server/frontend-assets/service.ts';
 import {
   unusedApiKeysService,
   unusedAssetFacesService,
@@ -27,6 +26,7 @@ import {
   unusedRecordsService,
   unusedSyncFetch,
 } from '../../../support/app.ts';
+import { createApp } from '../../../support/instance.ts';
 import {
   testMcpServerUrl,
   unusedAssetTransferCapabilities,

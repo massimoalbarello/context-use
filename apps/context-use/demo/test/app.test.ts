@@ -29,6 +29,7 @@ import { KnowledgePagesService } from '#backend/services/knowledge-pages/service
 import { SyncCatalog } from '#backend/services/syncs/catalog.ts';
 import { ManagedSyncsService } from '#backend/services/syncs/managed.ts';
 import { syncProviders } from '#backend/services/syncs/sources/index.ts';
+import { authPages } from '../../server/locations.ts';
 import { createDemoApp } from '../app';
 import { createDemoIdentity, DEMO_OWNER_ID } from '../identity';
 import { readOnlyStorage } from '../read-only-storage';
@@ -612,6 +613,7 @@ test('demo identity stays local while instance reads and writes require real aut
     // The exact same controller with real personal authentication still rejects anonymity,
     // even with the demo's public metadata supplied as a forged cookie/token.
     const auth = createAuth({
+      authPages,
       getMcpAuthorizationId: async () => null,
       database,
       baseUrl: new URL('https://personal.test'),

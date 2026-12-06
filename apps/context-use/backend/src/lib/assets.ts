@@ -2,35 +2,34 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { BunFile } from 'bun';
 
-/* Substituted at build time */
-declare const PUBLIC_FRONTEND_DIR_NAME: string;
-declare const DB_MIGRATIONS_DIR_NAME: string;
-
-const publicFrontendFolderName =
-  typeof PUBLIC_FRONTEND_DIR_NAME === 'undefined' ? 'public' : PUBLIC_FRONTEND_DIR_NAME;
-const dbMigrationsFolderName =
-  typeof DB_MIGRATIONS_DIR_NAME === 'undefined' ? 'migrations' : DB_MIGRATIONS_DIR_NAME;
-
-// Where each tree sits when running from source. A compiled binary carries its own
-// copy and reads that instead.
-const PUBLIC_FRONTEND_DIR = resolve(process.cwd(), publicFrontendFolderName);
-const DB_MIGRATIONS_DIR = resolve(import.meta.dir, '..', 'db', dbMigrationsFolderName);
+import { MIGRATION_ASSET_FOLDER } from './embedded-folders.ts';
 
 /** Keyed by the path of the file relative to the folder it came from. */
 export type AssetFiles = Map<string, Blob>;
 
-export function getPublicAssets(): AssetFiles {
-  return readAssets({ folderName: publicFrontendFolderName, folder: PUBLIC_FRONTEND_DIR });
-}
-
 export function getMigrations(): AssetFiles {
-  return readAssets({ folderName: dbMigrationsFolderName, folder: DB_MIGRATIONS_DIR });
+  const files = readAssets({
+    folderName: MIGRATION_ASSET_FOLDER,
+    folder: resolve(import.meta.dir, '../db/migrations'),
+  });
+  if (files.size === 0) {
+    throw new Error(
+      'Context Use migrations are missing. Compile the host with the assets from @context-use/headless/build.',
+    );
+  }
+  return files;
 }
 
 // Bun 1.4 ships `isStandaloneExecutable` as a released API, so where the assets live is
 // something the runtime answers rather than something to infer from a non-empty embed —
 // and reading it doesn't materialize every embedded file as a Blob just to count them.
-function readAssets({ folderName, folder }: { folderName: string; folder: string }): AssetFiles {
+export function readAssets({
+  folderName,
+  folder,
+}: {
+  folderName: string;
+  folder: string;
+}): AssetFiles {
   return Bun.isStandaloneExecutable ? readEmbeddedFolder(folderName) : readFolder(folder);
 }
 

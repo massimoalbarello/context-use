@@ -15,11 +15,12 @@ import {
   PublicationsRepository,
 } from '#backend/repositories/publications/repository.ts';
 import { RecordsRepository } from '#backend/repositories/records/repository.ts';
-import { createPublicController } from '#backend/routes/public/controller.ts';
+import { publishedResources } from '#backend/routes/publication-reader.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
+import { createPublicController } from '../../../../server/public/controller.ts';
 import { unusedAssetFacesService } from '../../support/app.ts';
 
 export const NOW = '2026-09-24T09:00:00.000Z';
@@ -70,9 +71,8 @@ async function createFixture({
   const publications = new PublicationsRepository(database);
   const app = new Elysia().onError(elysiaErrorHandler).use(
     createPublicController({
-      publicResourcesService: service,
+      publicResourcesService: publishedResources({ resources: service, ownerId: 'owner-a' }),
       publicOrigin: 'http://localhost',
-      ownerId: 'owner-a',
     }),
   );
   async function create({ markdown, ownerId = 'owner-a' }: { markdown: string; ownerId?: string }) {

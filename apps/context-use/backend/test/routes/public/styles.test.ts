@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { PUBLIC_DOCUMENT_CSP } from '#backend/routes/public/document.tsx';
-import { publicPageHtml } from '#backend/routes/public/page.tsx';
+import { PUBLIC_DOCUMENT_CSP } from '../../../../server/public/document.tsx';
+import { publicPageHtml } from '../../../../server/public/page.tsx';
 
 test('public documents embed compiled component styles authorized by CSP without client scripts', () => {
   const html = publicPageHtml({

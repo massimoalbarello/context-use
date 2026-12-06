@@ -3,7 +3,6 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { StatusMap } from 'elysia';
-import { createApp } from '#backend/app.ts';
 import { createSqliteDatabase, createSynchronousSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
@@ -44,6 +43,7 @@ import {
   unusedSyncFetch,
 } from '../../support/app.ts';
 import { createTestHypermediaRetrievalService } from '../../support/hypermedia-retrieval.ts';
+import { createApp } from '../../support/instance.ts';
 import {
   testMcpServerUrl,
   unusedAssetTransferCapabilities,

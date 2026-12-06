@@ -38,6 +38,9 @@ jobs:
       - name: Verify compiled instance
         run: bun --filter @repo/context-use test:binary:instance
 
+      - name: Verify packed headless library
+        run: bun --filter @repo/context-use test:package
+
       - name: Prepare nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: cp apps/context-use/dist/context-use context-use

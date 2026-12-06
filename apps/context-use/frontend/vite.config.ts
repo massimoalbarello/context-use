@@ -6,8 +6,8 @@ import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import react from '@vitejs/plugin-react';
 import { defaultAllowedOrigins, defineConfig, normalizePath } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { DEFAULT_BACKEND_PORT, DEFAULT_FRONTEND_PORT } from '#backend/lib/runtime-config.ts';
 import { pdfjsDirectory, pdfjsLegacyEntry } from '../scripts/pdfjs-build.ts';
+import { DEFAULT_BACKEND_PORT, DEFAULT_FRONTEND_PORT } from '../server/runtime-config.ts';
 
 const BACKEND_ORIGIN = `http://localhost:${process.env.PORT || DEFAULT_BACKEND_PORT}`;
 const MCP_TRANSPORT_PROXY_CONTEXT = '^/mcp/?(?:\\?.*)?$';

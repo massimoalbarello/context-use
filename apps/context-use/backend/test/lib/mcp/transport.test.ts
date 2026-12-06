@@ -7,6 +7,7 @@ import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
+import { registerMcpApp } from '../../../../server/mcp-app/register.ts';
 import { unusedAssetFacesService } from '../../support/app.ts';
 import {
   unusedAssetTransferCapabilities,
@@ -83,6 +84,7 @@ function createTransports() {
   const serverTransport = createMcpTransport({
     createServer: ({ principal: authenticatedPrincipal }) =>
       createContextUseMcpServer({
+        registerMcpApp,
         instanceOrigin: 'https://context-use.example',
         recordsService: unusedMcpRecordsService,
         principal: authenticatedPrincipal,
