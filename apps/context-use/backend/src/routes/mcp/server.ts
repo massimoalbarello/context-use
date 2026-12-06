@@ -39,7 +39,11 @@ export function createContextUseMcpServer({
 }): McpServer {
   const server = new McpServer(
     { name: 'context-use', version: '1.0.0' },
-    { supportedProtocolVersions: [...MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS] },
+    {
+      supportedProtocolVersions: [...MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS],
+      instructions:
+        'Context Use has tools to search and read knowledge pages, organize personal information, and save or retrieve files for later.',
+    },
   );
   registerAssetTools({ server, principal, assetsService, transferCapabilities });
   registerEntityTools({ server, principal, entitiesService, profilesService });

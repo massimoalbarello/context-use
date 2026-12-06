@@ -9,13 +9,16 @@ test('MCP client authorization management rejects every non-owner actor before p
     throw new Error('A non-owner request reached the repository');
   };
   const service = new McpClientAuthorizationsService({
-    oauthClient: unexpectedCall,
-    approve: unexpectedCall,
-    list: unexpectedCall,
-    rename: unexpectedCall,
-    archive: unexpectedCall,
-    activePrincipal: unexpectedCall,
-  } satisfies McpClientAuthorizationsRepositoryContract);
+    clientAuthorizations: {
+      oauthClient: unexpectedCall,
+      approve: unexpectedCall,
+      list: unexpectedCall,
+      rename: unexpectedCall,
+      archive: unexpectedCall,
+      activePrincipal: unexpectedCall,
+    } satisfies McpClientAuthorizationsRepositoryContract,
+    onApproved: unexpectedCall,
+  });
 
   expect(
     await service.authorizationClient({ actorId: 'another-user', clientId: 'client' }),
