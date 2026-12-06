@@ -101,18 +101,11 @@ export default {
       to: { path: `${backend}services/` },
     },
     {
-      name: 'public-app-type-comes-from-app',
-      severity: 'error',
-      comment: 'Derive the public application type from app.ts, not implementation layers.',
-      from: { path: `${backend}types\\.ts$` },
-      to: { path: `${backend}(db|repositories|routes|services)/` },
-    },
-    {
       name: 'main-owns-production-infrastructure',
       severity: 'error',
       comment: 'Only main.ts selects production configuration and creates infrastructure clients.',
       from: { path: backend, pathNot: `${backend}main\\.ts$` },
-      to: { path: `${backend}(db/client|lib/env|lib/storage/client)\\.ts$` },
+      to: { path: `${backend}(db/client|lib/storage/client)\\.ts$` },
     },
     {
       name: 'retrieval-service-owns-search',

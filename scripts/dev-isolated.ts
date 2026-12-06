@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { registerOwner } from '@repo/browser-testing/auth';
 import { virtualPasskeyBrowser } from '@repo/browser-testing/browser';
 import { runBrowser, stopBrowserHarness } from '@repo/browser-testing/harness';
-import { BACKEND_ENVIRONMENT } from '../apps/context-use/backend/src/lib/runtime-config';
+import { BACKEND_ENVIRONMENT } from '../apps/context-use/server/runtime-config';
 import { reserveIsolatedPort } from './isolated-port';
 
 const INTERRUPTED_EXIT_CODE = 130;

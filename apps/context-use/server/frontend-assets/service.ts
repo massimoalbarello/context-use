@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
 import { createLogger } from '#backend/lib/logger.ts';
-import type { FrontendAssetsRepositoryContract } from '#backend/repositories/frontend-assets/repository.ts';
+import type { FrontendAssetsRepositoryContract } from './repository.ts';
 
 const INDEX_HTML_PATH = '/index.html';
 // Vite content-hashes the filenames in this folder, so they never change.

@@ -41,6 +41,7 @@ import {
 } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
+import { registerMcpApp } from '../../../../server/mcp-app/register.ts';
 import { unusedAssetFacesService } from '../../support/app.ts';
 import {
   unusedAssetTransferCapabilities,
@@ -166,6 +167,7 @@ async function withMcpClient<T>({
   run: (client: Client) => Promise<T>;
 }): Promise<T> {
   const server = createContextUseMcpServer({
+    registerMcpApp,
     instanceOrigin: 'https://context-use.example',
     recordsService,
     principal: actor,

@@ -3,6 +3,7 @@ import { Elysia } from 'elysia';
 import { createAuth } from '#backend/lib/auth/better-auth.ts';
 import { createRequestLogger } from '#backend/lib/request-logger.ts';
 import { createRequestResponsePlugin } from '#backend/lib/request-response.ts';
+import { authPages } from '../../../../server/locations.ts';
 import { captureLogs } from '../../support/logging.ts';
 import { withAuthTestDatabase } from './auth-test-database.ts';
 
@@ -34,6 +35,7 @@ for (const { body, grantType, errorCode } of cases) {
         const logs = captureLogs();
         const requestLogger = createRequestLogger(logs.logger);
         const auth = createAuth({
+          authPages,
           requestLogger,
           database,
           baseUrl: new URL(ORIGIN),

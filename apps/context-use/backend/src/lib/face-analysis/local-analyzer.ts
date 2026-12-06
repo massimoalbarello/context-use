@@ -20,7 +20,9 @@ const MAX_RESPONSE_CHARACTERS = 2_000_000;
 const MAX_IMAGE_BYTES = 20_971_520;
 const OWNER_EXECUTABLE_MODE = 0o700;
 const MAX_DECODED_PIXELS = 16_000_000;
-const FACE_ENGINE_FOLDER = 'face-engine';
+
+import { FACE_ENGINE_ASSET_FOLDER } from '../embedded-folders.ts';
+
 const PREPARATION_TIMEOUT_MS = 90_000;
 const NativeFaceSchema = z.object({
   box: AnalyzedFaceSchema.shape.box,
@@ -50,7 +52,10 @@ export class LocalFaceAnalyzer implements FaceAnalyzer {
   private preparation: Promise<PreparedRuntime> | null = null;
   private readonly stopping = new AbortController();
 
-  constructor({ dataFolder }: { dataFolder: string }) {
+  private readonly binaryPath?: string;
+
+  constructor({ dataFolder, binaryPath }: { dataFolder: string; binaryPath?: string }) {
+    this.binaryPath = binaryPath;
     this.directory = join(dataFolder, 'runtime', 'face-analysis');
   }
 
@@ -271,6 +276,9 @@ export class LocalFaceAnalyzer implements FaceAnalyzer {
   }
 
   private async binary(): Promise<string> {
+    if (this.binaryPath) {
+      return this.binaryPath;
+    }
     if (!Bun.isStandaloneExecutable) {
       const sourceBinary = resolve(
         import.meta.dir,
@@ -278,13 +286,13 @@ export class LocalFaceAnalyzer implements FaceAnalyzer {
       );
       if (!(await Bun.file(sourceBinary).exists())) {
         throw new FaceAnalysisError(
-          'Face analyzer is not built. Run bun --filter @repo/context-use build:faces:host, then retry.',
+          'Face analyzer is unavailable. Build the native engine or supply its executable using faceAnalyzerPath.',
         );
       }
       return sourceBinary;
     }
     const embedded = (Bun.embeddedFiles as readonly BunFile[]).find(
-      (file) => file.name === `${FACE_ENGINE_FOLDER}/face-analyzer`,
+      (file) => file.name === `${FACE_ENGINE_ASSET_FOLDER}/face-analyzer`,
     );
     if (!embedded) {
       throw new FaceAnalysisError('The application does not contain its face analyzer.');

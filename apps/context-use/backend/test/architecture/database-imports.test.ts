@@ -47,7 +47,6 @@ test(
       'routes/api/controller.ts': "import { Database } from 'bun:sqlite';",
       'routes/api/model.ts': "import type { SQL } from 'bun';",
       'app.ts': "import { SQL } from 'bun';",
-      'types.ts': "export type { SQL } from 'bun';",
     };
     const result = await lintImports(files);
     expect(result.exitCode).toBe(1);

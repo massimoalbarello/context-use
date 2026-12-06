@@ -1,5 +1,5 @@
+import type { ContextUse } from '@context-use/headless';
 import { Elysia, t } from 'elysia';
-import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import { PUBLIC_DOCUMENT_CSP } from './document.tsx';
 import { publicIndexHtml } from './index.tsx';
 import { publicResourcePath, publicSiteMarkdown } from './markdown.ts';
@@ -16,7 +16,7 @@ export function createPublicDiscoveryController({
   publicOrigin,
   siteName,
 }: {
-  publicResourcesService: PublicResourcesServiceContract;
+  publicResourcesService: ContextUse['publicResources'];
   publicOrigin: string;
   siteName?: string;
 }) {

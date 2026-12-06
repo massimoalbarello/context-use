@@ -10,7 +10,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { publicPageMarkdown } from '#backend/models/public-resources/markdown.ts';
-import { publicPageHtml } from '#backend/routes/public/page.tsx';
+import { publicPageHtml } from '../../../server/public/page.tsx';
 import { KnowledgePageMarkdown } from '../../src/components/pages/knowledge-page-markdown';
 import { mockViewport } from '../support/viewport';
 

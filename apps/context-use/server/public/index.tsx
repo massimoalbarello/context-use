@@ -1,5 +1,5 @@
-import { DEFAULT_PUBLIC_SITE_NAME } from '#backend/lib/runtime-config.ts';
 import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
+import { DEFAULT_PUBLIC_SITE_NAME } from '../runtime-config.ts';
 import { publicDocument } from './document.tsx';
 import { publicResourcePath } from './markdown.ts';
 

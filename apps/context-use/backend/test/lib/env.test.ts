@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { loadEnv } from '#backend/lib/env.ts';
-import { BACKEND_ENVIRONMENT, NIBRUN_DATA_FOLDER } from '#backend/lib/runtime-config.ts';
+import { loadEnv } from '../../../server/env.ts';
+import { BACKEND_ENVIRONMENT, NIBRUN_DATA_FOLDER } from '../../../server/runtime-config.ts';
 
 const WORKING_DIRECTORY = '/application';
 

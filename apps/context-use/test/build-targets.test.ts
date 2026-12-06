@@ -65,7 +65,7 @@ test(
 test(
   'runtime bundles preserve target isolation and include only registered sync providers',
   async () => {
-    const entries = ['backend/src/entrypoint.ts', 'demo/main.ts', '../landing/src/server.ts'];
+    const entries = ['server/entrypoint.ts', 'demo/main.ts', '../landing/src/server.ts'];
     const child = Bun.spawn(
       [
         process.execPath,
@@ -109,7 +109,7 @@ test(
       catalogFiles: string[];
       catalogProviders: string[];
     } = JSON.parse(output);
-    const instance = graphs['backend/src/entrypoint.ts']!;
+    const instance = graphs['server/entrypoint.ts']!;
     expect(instance.some((path) => path.endsWith('/public/styles.gen.ts'))).toBe(true);
     expect(
       instance.filter((path) => /node_modules\/.*\/(?:vite|postcss|tailwindcss)\//.test(path)),

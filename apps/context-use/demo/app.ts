@@ -17,8 +17,8 @@ import { createPublicationsController } from '#backend/routes/api/publications/c
 import { createRecordReadableIdController } from '#backend/routes/api/records/[recordReadableId]/controller.ts';
 import { createRecordsController } from '#backend/routes/api/records/controller.ts';
 import { createManagedSyncsController } from '#backend/routes/api/syncs/managed/controller.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
+import type { FrontendAssetsServiceContract } from '../server/frontend-assets/service.ts';
 import { createDemoIdentity } from './identity';
 import type { createDemoResources } from './resources';
 

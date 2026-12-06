@@ -17,7 +17,11 @@ async function fixture(fetch: (request: Request) => Response | Promise<Response>
   const engineStarts = join(root, 'engine-starts');
   try {
     await cp(join(backend, 'src/lib/face-analysis'), source, { recursive: true });
-    await symlink(join(backend, '../node_modules'), join(root, 'node_modules'));
+    await cp(
+      join(backend, 'src/lib/embedded-folders.ts'),
+      join(root, 'src/lib/embedded-folders.ts'),
+    );
+    await symlink(join(backend, 'node_modules'), join(root, 'node_modules'));
     await symlink(join(backend, 'src/models'), join(root, 'src/models'));
     await Bun.write(
       join(root, 'package.json'),

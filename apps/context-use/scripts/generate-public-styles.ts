@@ -3,10 +3,8 @@ import tailwindcss from '@tailwindcss/vite';
 import postcss from 'postcss';
 import { build } from 'vite';
 
-const source = fileURLToPath(new URL('../backend/src/routes/public/styles.css', import.meta.url));
-const destination = Bun.file(
-  new URL('../backend/src/routes/public/styles.gen.ts', import.meta.url),
-);
+const source = fileURLToPath(new URL('../server/public/styles.css', import.meta.url));
+const destination = Bun.file(new URL('../server/public/styles.gen.ts', import.meta.url));
 const result = await build({
   configFile: false,
   root: fileURLToPath(new URL('..', import.meta.url)),

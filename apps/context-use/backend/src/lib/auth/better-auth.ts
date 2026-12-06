@@ -112,8 +112,10 @@ export function createAuthOptions({
   secret,
   fetchClientMetadataResource,
   getMcpAuthorizationId,
+  authPages,
 }: {
   requestLogger?: RequestLogger;
+  authPages: { login: string; consent: string };
   database: SQL;
   baseUrl: URL;
   nibrunHostname?: string;
@@ -305,10 +307,10 @@ export function createAuthOptions({
             },
           },
         ],
-        loginPage: '/app/login',
-        consentPage: '/app/mcp/authorize',
+        loginPage: authPages.login,
+        consentPage: authPages.consent,
         postLogin: {
-          page: '/app/mcp/authorize',
+          page: authPages.consent,
           shouldRedirect: async ({ user }) =>
             !(await getMcpAuthorizationId(await mcpAuthorizationRequest(user.id))),
           consentReferenceId: async ({ user }) => {
@@ -347,15 +349,7 @@ export function createAuthOptions({
   } satisfies BetterAuthOptions;
 }
 
-export function createAuth(input: {
-  requestLogger?: RequestLogger;
-  database: SQL;
-  baseUrl: URL;
-  nibrunHostname?: string;
-  secret: string;
-  fetchClientMetadataResource: CimdOptions['fetchClientMetadataResource'];
-  getMcpAuthorizationId: McpAuthorizationIdResolver;
-}) {
+export function createAuth(input: Parameters<typeof createAuthOptions>[0]) {
   const mcpResource = mcpServerUrl({ baseUrl: input.baseUrl });
   const options = createAuthOptions(input);
   const auth = betterAuth(options);

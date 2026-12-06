@@ -1,7 +1,7 @@
 import { ReadingLink } from '@repo/ui/reading-link';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DEFAULT_PUBLIC_SITE_NAME } from '#backend/lib/runtime-config.ts';
+import { DEFAULT_PUBLIC_SITE_NAME } from '../runtime-config.ts';
 import { publicStyles } from './styles.gen.ts';
 
 const DESCRIPTION_LENGTH = 280;

@@ -1,4 +1,7 @@
-import { getPublicAssets } from '#backend/lib/assets.ts';
+import { resolve } from 'node:path';
+import { readAssets } from '#backend/lib/assets.ts';
+
+declare const PUBLIC_FRONTEND_DIR_NAME: string;
 
 type FrontendAssetsMap = Map<string, Blob>;
 
@@ -18,7 +21,9 @@ export class FrontendAssetsRepository implements FrontendAssetsRepositoryContrac
 
   private loadAssets(): FrontendAssetsMap {
     const assets: FrontendAssetsMap = new Map();
-    for (const [path, file] of getPublicAssets()) {
+    const folderName =
+      typeof PUBLIC_FRONTEND_DIR_NAME === 'undefined' ? 'public' : PUBLIC_FRONTEND_DIR_NAME;
+    for (const [path, file] of readAssets({ folderName, folder: resolve(folderName) })) {
       assets.set(`/${path}`, file);
     }
 

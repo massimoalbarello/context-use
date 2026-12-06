@@ -7,6 +7,7 @@ import { OWNER_DISPLAY_NAME, OWNER_USER_ID } from '#backend/lib/auth/owner-regis
 import type { PasskeyChange } from '#backend/lib/auth/passkey-changes.ts';
 import { createAuthController } from '#backend/routes/api/auth/controller.ts';
 import { createAuthDiscoveryController } from '#backend/routes/auth-discovery/controller.ts';
+import { authPages } from '../../../../server/locations.ts';
 import { testPasskey } from '../../support/test-passkey.ts';
 import { withAuthTestDatabase } from './auth-test-database.ts';
 
@@ -25,6 +26,7 @@ describe('passkey-only authentication', () => {
     await withAuthTestDatabase({
       run: async (database) => {
         const auth = createAuth({
+          authPages,
           getMcpAuthorizationId: async () => null,
           database,
           baseUrl: new URL(AUTH_ORIGIN),
@@ -68,6 +70,7 @@ function authApp({
   nibrunHostname?: string;
 }) {
   const auth = createAuth({
+    authPages,
     getMcpAuthorizationId: async () => null,
     database,
     baseUrl: new URL(baseUrl),

@@ -10,9 +10,10 @@ import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { PublicResourcesRepository } from '#backend/repositories/public-resources/repository.ts';
 import { PublicationsRepository } from '#backend/repositories/publications/repository.ts';
-import { createPublicController } from '#backend/routes/public/controller.ts';
+import { publishedResources } from '#backend/routes/publication-reader.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
+import { createPublicController } from '../../../../server/public/controller.ts';
 import { unusedAssetFacesService } from '../../support/app.ts';
 
 const RANGE_END = 7;
@@ -61,9 +62,8 @@ async function publicAssetsFixture({
   const publications = new PublicationsRepository(database);
   const app = new Elysia().onError(elysiaErrorHandler).use(
     createPublicController({
-      publicResourcesService: service,
+      publicResourcesService: publishedResources({ resources: service, ownerId: 'owner-a' }),
       publicOrigin: 'http://localhost',
-      ownerId: 'owner-a',
     }),
   );
   async function create({

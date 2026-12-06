@@ -125,9 +125,8 @@ test(
         'src/services/entities/service.ts': "export { Implementation } from './helper.ts';",
         'src/services/entities/helper.ts': DECLARATIONS,
         'src/db/client.ts': DECLARATIONS,
-        'src/lib/env.ts': DECLARATIONS,
         'src/lib/storage/client.ts': DECLARATIONS,
-        'src/main.ts': `import '${REPOSITORY}'; import '#backend/db/client.ts'; import '#backend/lib/env.ts'; import '#backend/lib/storage/client.ts';`,
+        'src/main.ts': `import '${REPOSITORY}'; import '#backend/db/client.ts'; import '#backend/lib/storage/client.ts';`,
         'src/routes/api/controller.ts':
           "import type { Input } from '#backend/services/entities/alias.ts';",
         'test/repositories/entities.test.ts': `import { Implementation } from '${REPOSITORY}'; new Implementation();`,
@@ -179,14 +178,13 @@ test(
         'route-schemas-stay-independent',
       ],
       ['app.ts', './repositories/entities/repository.ts', 'controllers-use-services'],
-      ['types.ts', './services/entities/service.ts', 'public-app-type-comes-from-app'],
-      ['services/config/service.ts', '../../lib/env.ts', 'main-owns-production-infrastructure'],
+      ['routes/config.ts', '../lib/storage/client.ts', 'main-owns-production-infrastructure'],
     ] as const;
     const violations = await checkImports({
       'src/repositories/entities/repository.ts': DECLARATIONS,
       'src/services/entities/service.ts': DECLARATIONS,
       'src/db/client.ts': DECLARATIONS,
-      'src/lib/env.ts': DECLARATIONS,
+      'src/lib/storage/client.ts': DECLARATIONS,
       ...Object.fromEntries(
         cases.map(([file, target]) => [
           `src/${file}`,

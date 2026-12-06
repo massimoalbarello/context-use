@@ -3,7 +3,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StatusMap } from 'elysia';
-import { createApp } from '#backend/app.ts';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
@@ -17,11 +16,11 @@ import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-pro
 import { OwnerRegistrationRepository } from '#backend/repositories/owner-registration/repository.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
-import type { FrontendAssetsServiceContract } from '#backend/services/frontend-assets/service.ts';
 import { HealthService } from '#backend/services/health/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
+import type { FrontendAssetsServiceContract } from '../../../../server/frontend-assets/service.ts';
 import {
   unusedApiKeysService,
   unusedAssetFacesService,
@@ -34,6 +33,7 @@ import {
   unusedSyncFetch,
 } from '../../support/app.ts';
 import { createTestHypermediaRetrievalService } from '../../support/hypermedia-retrieval.ts';
+import { createApp } from '../../support/instance.ts';
 import {
   testMcpServerUrl,
   unusedAssetTransferCapabilities,
