@@ -14,8 +14,6 @@ import { registerHypermediaRetrievalTools } from './hypermedia-retrieval/tools.t
 import { registerKnowledgePageTools } from './pages/tools.ts';
 import { registerRecordTools } from './records/tools.ts';
 
-export const MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18'] as const;
-
 export function createContextUseMcpServer({
   principal,
   assetsService,
@@ -37,10 +35,7 @@ export function createContextUseMcpServer({
   recordsService: Pick<RecordResourcesServiceContract, 'findResource'>;
   transferCapabilities: AssetTransferCapabilitiesContract;
 }): McpServer {
-  const server = new McpServer(
-    { name: 'context-use', version: '1.0.0' },
-    { supportedProtocolVersions: [...MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS] },
-  );
+  const server = new McpServer({ name: 'context-use', version: '1.0.0' });
   registerAssetTools({ server, principal, assetsService, transferCapabilities });
   registerEntityTools({ server, principal, entitiesService, profilesService });
   registerHypermediaRetrievalTools({ server, principal, retrievalService });

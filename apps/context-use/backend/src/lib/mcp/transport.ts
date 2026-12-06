@@ -46,9 +46,7 @@ export function createMcpTransport({
 }): McpTransportContract {
   const handler = createMcpHandler(
     ({ authInfo }) => createServer({ principal: principalFrom(authInfo) }),
-    // The SDK serves 2025-era requests statelessly from this same authenticated factory, so
-    // compatibility cannot drift into a second set of tools or bypass the application services.
-    { legacy: 'stateless' },
+    { legacy: 'reject' },
   );
 
   return {
