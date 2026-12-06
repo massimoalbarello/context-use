@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { SQL } from 'bun';
 import { Elysia, StatusMap } from 'elysia';
 import { createAuth, mcpServerUrl } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_DISPLAY_NAME, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
+import type { PasskeyChange } from '#backend/lib/auth/passkey-changes.ts';
 import { createAuthController } from '#backend/routes/api/auth/controller.ts';
 import { createAuthDiscoveryController } from '#backend/routes/auth-discovery/controller.ts';
 import { testPasskey } from '../../support/test-passkey.ts';
@@ -118,6 +120,7 @@ async function register({
   expect(
     verification.headers.getSetCookie().some((cookie) => cookie.includes('session_token')),
   ).toBe(true);
+  return challengeCookie(verification);
 }
 
 async function authenticate({
@@ -150,39 +153,95 @@ async function authenticate({
   );
 }
 
-async function addPasskey({
+function passkeySettings({
   app,
-  passkey,
   origin,
-  sessionCookie,
+  cookie,
 }: {
   app: AuthApp;
-  passkey: ReturnType<typeof testPasskey>;
   origin: string;
-  sessionCookie: string;
+  cookie: string;
 }) {
-  const options = await app.handle(
-    new Request(`${origin}/api/auth/passkey/generate-register-options?name=Additional%20passkey`, {
-      headers: { origin, cookie: sessionCookie },
-    }),
-  );
-  expect(options.status).toBe(OK_STATUS);
-  const body = await options.json();
-  const verification = await app.handle(
-    new Request(`${origin}/api/auth/passkey/verify-registration`, {
-      method: 'POST',
-      headers: {
-        origin,
-        cookie: `${sessionCookie}; ${challengeCookie(options)}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        response: passkey.registration({ origin, challenge: body.challenge }),
-        name: 'Additional passkey',
+  const post = ({
+    path,
+    body,
+    token,
+    cookies = cookie,
+  }: {
+    path: string;
+    body: unknown;
+    token?: string;
+    cookies?: string;
+  }) =>
+    app.handle(
+      new Request(`${origin}/api/auth/passkey/${path}`, {
+        method: 'POST',
+        headers: {
+          origin,
+          cookie: cookies,
+          'content-type': 'application/json',
+          ...(token && { 'x-passkey-approval': token }),
+        },
+        body: JSON.stringify(body),
       }),
-    }),
-  );
-  expect(verification.status).toBe(OK_STATUS);
+    );
+
+  async function begin(change: PasskeyChange) {
+    const response = await post({ path: 'begin-change', body: change });
+    expect(response.status).toBe(OK_STATUS);
+    const options = await response.json();
+    expect(options).toMatchObject({ rpId: NIBRUN_HOSTNAME, userVerification: 'required' });
+    return options.challenge as string;
+  }
+  function complete(body: { challenge: string; assertion: AuthenticationResponseJSON }) {
+    return post({ path: 'approve-change', body });
+  }
+  async function approve({
+    change,
+    signer,
+  }: {
+    change: PasskeyChange;
+    signer: ReturnType<typeof testPasskey>;
+  }) {
+    const challenge = await begin(change);
+    const response = await complete({
+      challenge,
+      assertion: signer.authentication({ origin, challenge }),
+    });
+    expect(response.status).toBe(OK_STATUS);
+    return (await response.json()).token as string;
+  }
+
+  return {
+    begin,
+    complete,
+    approve,
+    async addition(passkey: ReturnType<typeof testPasskey>) {
+      const name = 'Additional passkey';
+      const options = await app.handle(
+        new Request(
+          `${origin}/api/auth/passkey/generate-register-options?name=${encodeURIComponent(name)}`,
+          {
+            headers: { origin, cookie },
+          },
+        ),
+      );
+      expect(options.status).toBe(OK_STATUS);
+      const { challenge } = await options.json();
+      return {
+        change: { action: 'add' as const, registrationChallenge: challenge, name },
+        register: ({ token, createSession }: { token?: string; createSession?: boolean } = {}) =>
+          post({
+            path: 'verify-registration',
+            token,
+            cookies: `${cookie}; ${challengeCookie(options)}`,
+            body: { name, createSession, response: passkey.registration({ origin, challenge }) },
+          }),
+      };
+    },
+    remove: ({ id, token }: { id: string; token?: string }) =>
+      post({ path: 'delete-passkey', body: { id }, token }),
+  };
 }
 
 test('a passkey survives adding, replacing and removing a custom domain after signup', async () => {
@@ -239,75 +298,153 @@ test('signup on a custom domain produces a passkey that also signs in on the ori
   });
 });
 
-test('owners can remove additional passkeys but retain their final sign-in credential', async () => {
+test('claimed instances require an enrolled owner passkey to approve the specific registration', async () => {
   await withAuthTestDatabase({
     run: async (database) => {
-      const app = authApp({ database, baseUrl: NIBRUN_ORIGIN, nibrunHostname: NIBRUN_HOSTNAME });
+      const origin = CUSTOM_ORIGIN;
+      const app = authApp({ database, baseUrl: origin, nibrunHostname: NIBRUN_HOSTNAME });
       const primary = testPasskey(NIBRUN_HOSTNAME);
       const additional = testPasskey(NIBRUN_HOSTNAME);
-      await register({ app, passkey: primary, origin: NIBRUN_ORIGIN });
+      const cookie = await register({ app, passkey: primary, origin });
+      const settings = passkeySettings({ app, origin, cookie });
+      const unapproved = await settings.addition(additional);
+      expect((await unapproved.register({ createSession: true })).status).toBe(StatusMap.Forbidden);
 
-      const primarySignIn = await authenticate({ app, passkey: primary, origin: NIBRUN_ORIGIN });
-      expect(primarySignIn.status).toBe(OK_STATUS);
-      const sessionCookie = challengeCookie(primarySignIn);
-      await addPasskey({ app, passkey: additional, origin: NIBRUN_ORIGIN, sessionCookie });
-
-      // Every registered credential is independently valid for the same owner.
+      const addition = await settings.addition(additional);
+      for (const sign of [
+        (challenge: string) => additional.authentication({ origin, challenge }),
+        (challenge: string) => primary.authentication({ origin, challenge, flags: 1 }),
+        (challenge: string) => primary.authentication({ origin: REPLACEMENT_ORIGIN, challenge }),
+      ]) {
+        const challenge = await settings.begin(addition.change);
+        expect((await settings.complete({ challenge, assertion: sign(challenge) })).status).toBe(
+          StatusMap.Forbidden,
+        );
+      }
+      const token = await settings.approve({ change: addition.change, signer: primary });
+      const differentRegistration = await settings.addition(additional);
+      expect((await differentRegistration.register({ token })).status).toBe(StatusMap.Forbidden);
+      expect(
+        await database<{ credentialID: string }[]>`select "credentialID" from "auth_passkey"`,
+      ).toEqual([{ credentialID: primary.id }]);
+      expect((await addition.register({ token, createSession: true })).status).toBe(OK_STATUS);
       expect((await authenticate({ app, passkey: additional, origin: NIBRUN_ORIGIN })).status).toBe(
         OK_STATUS,
       );
+    },
+  });
+});
 
-      const list = await app.handle(
-        new Request(`${NIBRUN_ORIGIN}/api/auth/passkey/list-user-passkeys`, {
-          headers: { cookie: sessionCookie },
-        }),
+test('removal approval is single-use and bound to the owner session and selected passkey', async () => {
+  await withAuthTestDatabase({
+    run: async (database) => {
+      const origin = NIBRUN_ORIGIN;
+      const app = authApp({ database, baseUrl: origin, nibrunHostname: NIBRUN_HOSTNAME });
+      const primary = testPasskey(NIBRUN_HOSTNAME);
+      const cookie = await register({ app, passkey: primary, origin });
+      const settings = passkeySettings({ app, origin, cookie });
+      const addition = await settings.addition(testPasskey(NIBRUN_HOSTNAME));
+      const addToken = await settings.approve({ change: addition.change, signer: primary });
+      const registered = await addition.register({ token: addToken });
+      expect(registered.status).toBe(OK_STATUS);
+      const { id } = await registered.json();
+      const [ownerKey] = await database<
+        { id: string }[]
+      >`select "id" from "auth_passkey" where "credentialID" = ${primary.id}`;
+
+      expect(ownerKey).toBeDefined();
+      expect((await settings.remove({ id })).status).toBe(StatusMap.Forbidden);
+      const otherLogin = await authenticate({ app, passkey: primary, origin });
+      const otherSession = passkeySettings({ app, origin, cookie: challengeCookie(otherLogin) });
+      const change = { action: 'remove' as const, id };
+      const challenge = await settings.begin(change);
+      const proof = { challenge, assertion: primary.authentication({ origin, challenge }) };
+      expect((await otherSession.complete(proof)).status).toBe(StatusMap.Forbidden);
+      const approval = await settings.complete(proof);
+      expect(approval.status).toBe(OK_STATUS);
+      const { token } = await approval.json();
+      expect((await settings.complete(proof)).status).toBe(StatusMap.Forbidden);
+      expect((await otherSession.remove({ id, token })).status).toBe(StatusMap.Forbidden);
+      expect((await settings.remove({ id: ownerKey!.id, token })).status).toBe(StatusMap.Forbidden);
+      const unrelatedAddition = await settings.addition(testPasskey(NIBRUN_HOSTNAME));
+      expect((await unrelatedAddition.register({ token })).status).toBe(StatusMap.Forbidden);
+      expect(await database<{ id: string }[]>`select "id" from "auth_passkey"`).toHaveLength(2);
+      const removals = await Promise.all([
+        settings.remove({ id, token }),
+        settings.remove({ id, token }),
+      ]);
+      expect(removals.map((response) => response.status).sort()).toEqual([
+        OK_STATUS,
+        StatusMap.Forbidden,
+      ]);
+      expect(await database<{ id: string }[]>`select "id" from "auth_passkey"`).toEqual([
+        { id: ownerKey!.id },
+      ]);
+    },
+  });
+});
+
+test('fresh approval is required again when a challenge or its grant expires', async () => {
+  await withAuthTestDatabase({
+    run: async (database) => {
+      const origin = NIBRUN_ORIGIN;
+      const app = authApp({ database, baseUrl: origin, nibrunHostname: NIBRUN_HOSTNAME });
+      const primary = testPasskey(NIBRUN_HOSTNAME);
+      const cookie = await register({ app, passkey: primary, origin });
+      const settings = passkeySettings({ app, origin, cookie });
+      const [{ id }] = await database<[{ id: string }]>`select "id" from "auth_passkey"`;
+      const change = { action: 'remove' as const, id };
+      const challenge = await settings.begin(change);
+      await database`update "auth_verification" set "expiresAt" = ${new Date(0).toISOString()}`;
+      const proof = { challenge, assertion: primary.authentication({ origin, challenge }) };
+      expect((await settings.complete(proof)).status).toBe(StatusMap.Forbidden);
+      const token = await settings.approve({ change, signer: primary });
+      await database`update "auth_verification" set "expiresAt" = ${new Date(0).toISOString()}`;
+      expect((await settings.remove({ id, token })).status).toBe(StatusMap.Forbidden);
+      expect(await database<{ id: string }[]>`select "id" from "auth_passkey"`).toEqual([{ id }]);
+    },
+  });
+});
+
+test('concurrent approved removals retain the final sign-in credential', async () => {
+  await withAuthTestDatabase({
+    run: async (database) => {
+      const origin = NIBRUN_ORIGIN;
+      const app = authApp({ database, baseUrl: origin, nibrunHostname: NIBRUN_HOSTNAME });
+      const primary = testPasskey(NIBRUN_HOSTNAME);
+      const additional = testPasskey(NIBRUN_HOSTNAME);
+      const cookie = await register({ app, passkey: primary, origin });
+      const settings = passkeySettings({ app, origin, cookie });
+      const addition = await settings.addition(additional);
+      const addToken = await settings.approve({ change: addition.change, signer: primary });
+      expect((await addition.register({ token: addToken })).status).toBe(OK_STATUS);
+      const keys = await database<
+        { id: string; credentialID: string }[]
+      >`select "id", "credentialID" from "auth_passkey"`;
+      expect(keys).toHaveLength(2);
+      const approved = await Promise.all(
+        keys.map(async ({ id, credentialID }) => ({
+          id,
+          token: await settings.approve({
+            change: { action: 'remove', id },
+            signer: credentialID === primary.id ? primary : additional,
+          }),
+        })),
       );
-      expect(list.status).toBe(OK_STATUS);
-      const passkeys = await list.json();
-      expect(passkeys).toHaveLength(2);
-      const removals = await Promise.all(
-        passkeys.map((passkey: { id: string }) =>
-          app.handle(
-            new Request(`${NIBRUN_ORIGIN}/api/auth/passkey/delete-passkey`, {
-              method: 'POST',
-              headers: { cookie: sessionCookie, 'content-type': 'application/json' },
-              body: JSON.stringify({ id: passkey.id }),
-            }),
-          ),
-        ),
-      );
+      const removals = await Promise.all(approved.map(settings.remove));
       expect(removals.map((response) => response.status).sort()).toEqual([
         OK_STATUS,
         StatusMap['Bad Request'],
       ]);
-
-      const retainedPasskeys = await database<{ id: string; credentialID: string }[]>`
-        select "id", "credentialID" from "auth_passkey" where "userId" = ${OWNER_USER_ID}
-      `;
-      expect(retainedPasskeys).toHaveLength(1);
-      const retained = retainedPasskeys[0];
-      if (!retained) {
-        throw new Error('Expected a retained passkey.');
-      }
-      const retainedAuthenticator = retained.credentialID === primary.id ? primary : additional;
-      expect(
-        (await authenticate({ app, passkey: retainedAuthenticator, origin: NIBRUN_ORIGIN })).status,
-      ).toBe(OK_STATUS);
-
-      const finalRemoval = await app.handle(
-        new Request(`${NIBRUN_ORIGIN}/api/auth/passkey/delete-passkey`, {
-          method: 'POST',
-          headers: { cookie: sessionCookie, 'content-type': 'application/json' },
-          body: JSON.stringify({ id: retained.id }),
-        }),
-      );
-      expect(finalRemoval.status).toBe(StatusMap['Bad Request']);
-      expect(await finalRemoval.json()).toMatchObject({ code: 'last_passkey' });
-      expect(
-        await database<{ credentialID: string }[]>`
-          select "credentialID" from "auth_passkey" where "userId" = ${OWNER_USER_ID}
-        `,
-      ).toEqual([{ credentialID: retained.credentialID }]);
+      expect(await removals.find((response) => !response.ok)?.json()).toMatchObject({
+        code: 'last_passkey',
+      });
+      const retained = await database<
+        { credentialID: string }[]
+      >`select "credentialID" from "auth_passkey"`;
+      expect(retained).toHaveLength(1);
+      const passkey = retained[0]!.credentialID === primary.id ? primary : additional;
+      expect((await authenticate({ app, passkey, origin })).status).toBe(OK_STATUS);
     },
   });
 });
