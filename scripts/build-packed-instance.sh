@@ -11,6 +11,10 @@ rsync -a --exclude=.git --filter=':- .gitignore' ./ "$workspace/"
 bun install --cwd "$workspace" --frozen-lockfile --ignore-scripts --registry https://registry.npmjs.org
 
 cd "$workspace/packages/context-use"
+if [[ -n ${GITHUB_RUN_NUMBER:-} ]]; then
+  prerelease=$(bun -p 'const p = require("./package.json"); p.version + "-" + p.publishConfig.tag')
+  bun pm pkg set "version=$prerelease.$GITHUB_RUN_NUMBER"
+fi
 bun pm pack --filename "$workspace/context-use.tgz" --quiet
 
 cd "$workspace/apps/context-use"
