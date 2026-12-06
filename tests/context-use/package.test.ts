@@ -56,6 +56,15 @@ test(
       {
         await using host = await startBinary({ executable: entry, cwd: runtime });
         expect(await (await host.request({ path: '/' })).text()).toBe('External host');
+        expect(await (await host.request({ path: '/robots.txt' })).text()).toBe(
+          'User-agent: *\nAllow: /\n',
+        );
+        expect((await host.request({ path: '/sitemap.xml' })).status).toBe(StatusMap['Not Found']);
+        const guide = await host.request({ path: '/llms.txt' });
+        expect(guide.status).toBe(StatusMap.OK);
+        const guideText = await guide.text();
+        expect(guideText).toContain('/public/directory');
+        expect(guideText).not.toContain('/sitemap.xml');
         const homepage = await host.request({ path: '/public' });
         expect(homepage.headers.get('content-type')).toContain('text/markdown');
         expect(await homepage.text()).toContain('[Browse public content](/public/directory)');

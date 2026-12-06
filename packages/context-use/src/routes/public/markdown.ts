@@ -80,9 +80,11 @@ export function publicEntityMarkdown(entity: PublicEntity): string {
 export function publicSiteMarkdown({
   origin,
   siteName = DEFAULT_PUBLIC_SITE_NAME,
+  crawlerRoutes,
 }: {
   origin: string;
   siteName?: string;
+  crawlerRoutes: boolean;
 }) {
   return toMarkdown({
     type: 'root',
@@ -101,7 +103,7 @@ export function publicSiteMarkdown({
       markdownLinks([
         { title: 'Homepage', url: new URL('/public', origin).href },
         { title: 'Public directory', url: new URL('/public/directory', origin).href },
-        { title: 'Sitemap', url: new URL('/sitemap.xml', origin).href },
+        ...(crawlerRoutes ? [{ title: 'Sitemap', url: new URL('/sitemap.xml', origin).href }] : []),
       ]),
     ],
   });

@@ -2,7 +2,7 @@ import { createHeadlessApp } from '#backend/app.ts';
 import { createOwnerAuth } from '#backend/lib/auth/owner-auth.ts';
 import { createDashboardApp } from '../../../apps/context-use/server/app.ts';
 import { syncProviderLocation } from '../../../apps/context-use/server/locations.ts';
-import { publicHtmlRenderer } from '../../../apps/context-use/server/public/renderer.ts';
+import { dashboardPublicSite } from '../../../apps/context-use/server/public/renderer.ts';
 
 type Headless = Parameters<typeof createHeadlessApp>[0];
 type Dashboard = Parameters<typeof createDashboardApp>[0];
@@ -25,7 +25,7 @@ export function createApp(
         publicSite: {
           publicOrigin: new URL(input.mcpServerUrl).origin,
           siteName: input.publicSiteName,
-          renderer: publicHtmlRenderer,
+          ...dashboardPublicSite,
           publicOwnerId: input.publicOwnerId,
         },
       }),

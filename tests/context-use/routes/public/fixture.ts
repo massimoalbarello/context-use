@@ -20,7 +20,7 @@ import { AssetsService } from '#backend/services/assets/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
-import { publicHtmlRenderer } from '../../../../apps/context-use/server/public/renderer.ts';
+import { dashboardPublicSite } from '../../../../apps/context-use/server/public/renderer.ts';
 import { unusedAssetFacesService } from '../../../../packages/context-use/test/support/app.ts';
 
 export const NOW = '2026-09-24T09:00:00.000Z';
@@ -71,7 +71,7 @@ async function createFixture({
   const publications = new PublicationsRepository(database);
   const app = new Elysia().onError(elysiaErrorHandler).use(
     createPublicController({
-      renderer: publicHtmlRenderer,
+      ...dashboardPublicSite,
       publicResourcesService: service,
       publicOwnerId: 'owner-a',
       publicOrigin: 'http://localhost',

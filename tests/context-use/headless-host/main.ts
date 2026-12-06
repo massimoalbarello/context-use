@@ -14,6 +14,7 @@ const context = await createContextUse({
 });
 const host = new Elysia()
   .get('/', () => 'External host')
+  .get('/robots.txt', () => 'User-agent: *\nAllow: /\n')
   .use(context.app)
   .onStop(context.close)
   .listen({ hostname: '127.0.0.1', port: 0, maxRequestBodySize });

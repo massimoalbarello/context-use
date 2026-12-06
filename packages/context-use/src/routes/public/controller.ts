@@ -8,24 +8,21 @@ import {
 import { AssetContentHeadersSchema } from '#backend/routes/asset-content-response.ts';
 import { revalidatedAssetContentResponse } from '#backend/routes/revalidated-asset-content-response.ts';
 import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
-import { createPublicDiscoveryController } from './discovery-controller.ts';
+import { createPublicDiscoveryController, type PublicSiteOptions } from './discovery-controller.ts';
 import { publicEntityMarkdown } from './markdown.ts';
-import type { PublicHtmlRenderer } from './renderer.ts';
 import { MARKDOWN_CSP, publicNotFound, publicReadingResponse } from './response.ts';
 
 export function createPublicController({
   publicResourcesService,
   publicOwnerId,
   publicOrigin,
-  siteName,
-  renderer,
-}: {
+  ...site
+}: PublicSiteOptions & {
   publicResourcesService: Omit<PublicResourcesServiceContract, 'pagePreview'>;
   publicOwnerId: string;
   publicOrigin: string;
-  siteName?: string;
-  renderer?: PublicHtmlRenderer;
 }) {
+  const { siteName, renderer } = site;
   const readHomepage = async ({ request }: { request: Request }) => {
     const content = await publicResourcesService.homepageContent({ ownerId: publicOwnerId });
     const canonicalUrl = new URL('/public', publicOrigin).href;
@@ -47,9 +44,7 @@ export function createPublicController({
     });
   };
   return new Elysia()
-    .use(
-      createPublicDiscoveryController({ publicResourcesService, publicOrigin, siteName, renderer }),
-    )
+    .use(createPublicDiscoveryController({ publicResourcesService, publicOrigin, ...site }))
     .onBeforeHandle(({ set }) => {
       set.headers['cache-control'] = 'private, no-store';
       set.headers['x-content-type-options'] = 'nosniff';

@@ -1,4 +1,4 @@
-import type { PublicHtmlRenderer } from './routes/public/renderer.ts';
+import type { PublicSiteOptions } from './routes/public/discovery-controller.ts';
 
 export { API_PATH } from './lib/api-path.ts';
 export { MCP_ROUTE_PATH } from './lib/auth/better-auth.ts';
@@ -84,7 +84,7 @@ export interface ContextUseOptions {
   /** Host pages for interactive login and MCP authorization. */
   authPages: Parameters<typeof createAuth>[0]['authPages'];
   syncProviderLocation: SyncProviderLocation;
-  publicSite?: { siteName?: string; renderer?: PublicHtmlRenderer };
+  publicSite?: PublicSiteOptions;
   authSecret?: string;
   nibrunHostname?: string;
   /** Native face analyzer executable for an uncompiled host. */

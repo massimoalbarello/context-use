@@ -18,3 +18,5 @@ export const publicHtmlRenderer: PublicHtmlRenderer = {
   notFound: publicNotFoundHtml,
   record: publicRecordHtml,
 };
+
+export const dashboardPublicSite = { renderer: publicHtmlRenderer, crawlerRoutes: true };

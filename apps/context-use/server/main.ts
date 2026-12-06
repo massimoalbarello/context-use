@@ -5,7 +5,7 @@ import { FrontendAssetsRepository } from './frontend-assets/repository.ts';
 import { FrontendAssetsService } from './frontend-assets/service.ts';
 import { authPages, syncProviderLocation } from './locations.ts';
 import { registerMcpApp } from './mcp-app/register.ts';
-import { publicHtmlRenderer } from './public/renderer.ts';
+import { dashboardPublicSite } from './public/renderer.ts';
 
 const env = loadEnv();
 const context = await createContextUse({
@@ -14,7 +14,7 @@ const context = await createContextUse({
   authSecret: env.BETTER_AUTH_SECRET,
   nibrunHostname: env.NIBRUN_HOSTNAME,
   authPages,
-  publicSite: { renderer: publicHtmlRenderer, siteName: env.PUBLIC_SITE_NAME },
+  publicSite: { ...dashboardPublicSite, siteName: env.PUBLIC_SITE_NAME },
   syncProviderLocation,
   registerMcpApp,
 });

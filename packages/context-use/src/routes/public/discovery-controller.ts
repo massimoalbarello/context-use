@@ -12,23 +12,24 @@ const indexQuery = t.Object({
   page: t.Optional(t.Integer({ minimum: 1, maximum: 1_000_000, default: 1 })),
 });
 
+export interface PublicSiteOptions {
+  siteName?: string;
+  renderer?: PublicHtmlRenderer;
+  /** Serve the host's /robots.txt and /sitemap.xml. Defaults to false. */
+  crawlerRoutes?: boolean;
+}
+
 export function createPublicDiscoveryController({
   publicResourcesService,
   publicOrigin,
   siteName = DEFAULT_PUBLIC_SITE_NAME,
   renderer,
-}: {
+  crawlerRoutes = false,
+}: PublicSiteOptions & {
   publicResourcesService: Pick<PublicResourcesServiceContract, 'index'>;
   publicOrigin: string;
-  siteName?: string;
-  renderer?: PublicHtmlRenderer;
 }) {
   const url = (path: string) => new URL(path, publicOrigin).href;
-  const xml = (body: string) =>
-    new Response(`<?xml version="1.0" encoding="UTF-8"?>${body}`, {
-      headers: { 'content-type': 'application/xml; charset=utf-8' },
-    });
-  const loc = (path: string) => Bun.escapeHTML(url(path));
   const readIndex = async ({ query, request }: { query: { page?: number }; request: Request }) => {
     const page = query.page ?? 1;
     const index = await publicResourcesService.index({
@@ -66,7 +67,7 @@ export function createPublicDiscoveryController({
         }),
     });
   };
-  return new Elysia()
+  const app = new Elysia()
     .onBeforeHandle(({ set }) => {
       set.headers['cache-control'] = 'private, no-store';
       set.headers['x-content-type-options'] = 'nosniff';
@@ -77,11 +78,21 @@ export function createPublicDiscoveryController({
     .get(
       '/llms.txt',
       () =>
-        new Response(publicSiteMarkdown({ origin: publicOrigin, siteName }), {
+        new Response(publicSiteMarkdown({ origin: publicOrigin, siteName, crawlerRoutes }), {
           headers: { 'content-type': 'text/markdown; charset=utf-8' },
         }),
       { detail: { hide: true } },
-    )
+    );
+  if (!crawlerRoutes) {
+    return app;
+  }
+
+  const xml = (body: string) =>
+    new Response(`<?xml version="1.0" encoding="UTF-8"?>${body}`, {
+      headers: { 'content-type': 'application/xml; charset=utf-8' },
+    });
+  const loc = (path: string) => Bun.escapeHTML(url(path));
+  return app
     .get(
       '/robots.txt',
       () =>

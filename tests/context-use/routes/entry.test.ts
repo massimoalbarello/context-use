@@ -12,7 +12,7 @@ import { createPublicController } from '#backend/routes/public/controller.ts';
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
 import { authPages } from '../../../apps/context-use/server/locations.ts';
-import { publicHtmlRenderer } from '../../../apps/context-use/server/public/renderer.ts';
+import { dashboardPublicSite } from '../../../apps/context-use/server/public/renderer.ts';
 import { createEntryController } from '../../../apps/context-use/server/routes.ts';
 import { withAuthTestDatabase } from '../../../packages/context-use/test/lib/auth/auth-test-database.ts';
 import { unusedPublicResourcesService } from '../../../packages/context-use/test/support/app.ts';
@@ -51,7 +51,7 @@ test(
           .use(createEntryController({ auth, ownerRegistrationService }))
           .use(
             createPublicController({
-              renderer: publicHtmlRenderer,
+              ...dashboardPublicSite,
               publicOrigin: ORIGIN,
               publicOwnerId: OWNER_USER_ID,
               publicResourcesService: {
