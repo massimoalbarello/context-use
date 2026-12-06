@@ -254,7 +254,7 @@ export function registerEntityTools({
     {
       title: 'Read entity',
       description:
-        'Read one active entity by its exact canonical entity address. Use list_knowledge_pages with mentioningEntity to retrieve the pages that mention it. Use this for background reading. To show this entity in chat, call open_resource.',
+        'Read one active entity by its exact canonical entity address. Use list_knowledge_pages with mentioningEntity to retrieve the pages that mention it. Use this for background reading. To show this entity in chat, call show_resource.',
       inputSchema: EntityAddressInputSchema,
       outputSchema: McpEntitySchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
