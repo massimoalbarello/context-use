@@ -20,6 +20,7 @@
     "dev:isolated": "bun run scripts/dev-isolated.ts",
     "dev:isolated:seeded": "bun run scripts/dev-isolated.ts --seed",
     "build:instance": "bun run --bun turbo build:instance --filter=@repo/context-use",
+    "build:instance:packed": "bash scripts/build-packed-instance.sh",
     "build:demo": "bun run --bun turbo build:demo --filter=@repo/context-use",
     "build:landing": "bun run --bun turbo build --filter=@repo/landing",
     "deploy:instance": "bun --filter @repo/context-use --elide-lines 0 deploy:instance",
