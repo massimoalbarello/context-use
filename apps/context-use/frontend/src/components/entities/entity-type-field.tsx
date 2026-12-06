@@ -1,8 +1,4 @@
-import {
-  ENTITY_TYPE_LABELS,
-  ENTITY_TYPES,
-  type EntityType,
-} from '#backend/models/entities/model.ts';
+import { ENTITY_TYPE_LABELS, ENTITY_TYPES, type EntityType } from '@context-use/context-use/client';
 import { Field, FieldDescription, FieldLabel } from '../ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 

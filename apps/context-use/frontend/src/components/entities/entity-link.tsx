@@ -1,8 +1,8 @@
+import { ENTITY_TYPE_LABELS } from '@context-use/context-use/client';
 import { cn } from '@repo/ui/class-names';
 import { entityInitial, InlineEntity } from '@repo/ui/inline-entity';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { ENTITY_TYPE_LABELS } from '#backend/models/entities/model.ts';
 import { assetContentUrl } from '../../lib/asset-presentation';
 import type { EntitySearch } from '../../lib/entity-filters';
 import type { EntitySummary } from '../../queries/entities';

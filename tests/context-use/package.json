@@ -1,0 +1,23 @@
+{
+  "name": "@repo/context-use-integration",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "bun test ./app.test.ts ./routes ./lib",
+    "test:package": "bun test ./package.test.ts",
+    "check:types": "bun run --bun tsc -b"
+  },
+  "devDependencies": {
+    "@context-use/context-use": "workspace:*",
+    "@repo/context-use": "workspace:*",
+    "@repo/build-tools": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@modelcontextprotocol/client": "^2",
+    "@modelcontextprotocol/server": "^2",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "elysia": "^1.4.30",
+    "typescript": "catalog:",
+    "mdast-util-from-markdown": "^2.0.3",
+    "unist-util-visit": "^5.0.0"
+  }
+}

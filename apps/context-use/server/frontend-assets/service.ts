@@ -1,5 +1,4 @@
 import { extname } from 'node:path';
-import { createLogger } from '#backend/lib/logger.ts';
 import type { FrontendAssetsRepositoryContract } from './repository.ts';
 
 const INDEX_HTML_PATH = '/index.html';
@@ -10,7 +9,6 @@ const REVALIDATE_CACHE_CONTROL = 'no-cache';
 
 export class FrontendAssetsService {
   private readonly assets: FrontendAssetsRepositoryContract;
-  private readonly logger = createLogger({ scope: 'FrontendAssetsService' });
 
   constructor(assets: FrontendAssetsRepositoryContract) {
     this.assets = assets;
@@ -24,7 +22,7 @@ export class FrontendAssetsService {
       routes.set(path, this.respond({ asset, path }));
     }
 
-    this.logger.info(`Serving ${routes.size} frontend routes`);
+    console.info(`Serving ${routes.size} frontend routes`);
     return routes;
   }
 

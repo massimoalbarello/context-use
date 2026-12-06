@@ -1,3 +1,4 @@
+import { publicResourcePath } from '@context-use/context-use/client';
 import { queryOptions } from '@tanstack/react-query';
 import { documentPreviewBytes } from '../lib/document-preview';
 
@@ -8,7 +9,7 @@ export function publicPdfQueryOptions(publicId: string) {
       if (!/^[a-zA-Z0-9_-]+$/.test(publicId)) {
         throw new Error('This PDF is unavailable.');
       }
-      const response = await fetch(`/public/assets/${encodeURIComponent(publicId)}`, {
+      const response = await fetch(publicResourcePath({ kind: 'asset', publicId }), {
         signal,
         credentials: 'omit',
       });

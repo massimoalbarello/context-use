@@ -1,11 +1,11 @@
 import { oauthProviderClient } from '@better-auth/oauth-provider/client';
 import { passkeyClient } from '@better-auth/passkey/client';
+import type { PasskeyChangePlugin } from '@context-use/context-use/client';
 import { InferPlugin } from 'better-auth/client';
 import { createAuthClient, type ReactAuthClient } from 'better-auth/react';
-import type { passkeyChangeApproval } from '#backend/lib/auth/passkey-changes.ts';
 import { applicationOrigin } from './application-origin';
 
-const changeApprovalClient = InferPlugin<ReturnType<typeof passkeyChangeApproval>>();
+const changeApprovalClient = InferPlugin<PasskeyChangePlugin>();
 
 type PasskeyAuthClientOptions = {
   baseURL: string;

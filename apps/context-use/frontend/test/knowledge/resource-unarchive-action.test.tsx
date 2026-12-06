@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
+import type { UnarchiveBlocker } from '@context-use/context-use/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -10,7 +11,6 @@ import {
 } from '@tanstack/react-router';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { UnarchiveBlocker } from '#backend/models/resource-archiving/model.ts';
 import { ArchivedResourceDetail } from '../../src/components/knowledge/archived-resource-detail';
 import { ToastProvider } from '../../src/components/ui/toast';
 

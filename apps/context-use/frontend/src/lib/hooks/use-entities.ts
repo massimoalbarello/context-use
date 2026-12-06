@@ -1,7 +1,9 @@
+import type {
+  EntityTypeFilter,
+  PublicationVisibility,
+  ResourceStatus,
+} from '@context-use/context-use/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { EntityTypeFilter } from '#backend/models/entities/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
 import { entitiesQueryOptions } from '../../queries/entities';
 
 export function useEntities({

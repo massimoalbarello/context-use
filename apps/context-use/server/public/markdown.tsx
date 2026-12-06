@@ -1,10 +1,9 @@
+import { isVideoAssetMedia } from '@context-use/context-use/client';
+import { remarkAssetLayout, remarkTables } from '@context-use/context-use/markdown';
 import { InlineEntity } from '@repo/ui/inline-entity';
 import { ReadingLink } from '@repo/ui/reading-link';
 import type { ReactNode } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
-import { isVideoAssetMedia } from '#backend/models/assets/presentation.ts';
-import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
-import { remarkTables } from '#backend/models/markdown/tables.ts';
 import { headingId } from '#frontend/components/markdown/markdown-heading.ts';
 import { markdownTableComponents } from '#frontend/components/markdown/markdown-table.tsx';
 

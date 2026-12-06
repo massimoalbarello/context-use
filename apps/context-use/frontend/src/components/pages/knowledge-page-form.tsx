@@ -1,15 +1,15 @@
-import { Button } from '@repo/ui/button';
-import { useForm } from '@tanstack/react-form';
-import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
-import { MAX_CHANGE_MESSAGE_LENGTH } from '#backend/models/history/model.ts';
+import {
+  MAX_CHANGE_MESSAGE_LENGTH,
+  MAX_TEMPORAL_COVERAGE_LENGTH,
+  parseTemporalCoverage,
+} from '@context-use/context-use/client';
 import {
   InvalidKnowledgePageMarkdownError,
   parseKnowledgePageWriteMarkdown,
-} from '#backend/models/knowledge-pages/markdown.ts';
-import {
-  MAX_TEMPORAL_COVERAGE_LENGTH,
-  parseTemporalCoverage,
-} from '#backend/models/knowledge-pages/temporal-coverage.ts';
+} from '@context-use/context-use/markdown';
+import { Button } from '@repo/ui/button';
+import { useForm } from '@tanstack/react-form';
+import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { submitThenChangeValidation } from '../../lib/form-validation';
 import { temporalCoverageExpression, temporalCoverageMutation } from '../../lib/temporal-coverage';
 import type { CreatePageVariables, KnowledgePage } from '../../queries/pages';

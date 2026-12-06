@@ -1,8 +1,8 @@
 import { describe, expect, spyOn, test } from 'bun:test';
+import { emailSignatureMarkdown } from '@context-use/context-use/markdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { emailSignatureMarkdown } from '#backend/models/markdown/email-signature.ts';
 import {
   ContextRecordMarkdown,
   externalRecordUrl,

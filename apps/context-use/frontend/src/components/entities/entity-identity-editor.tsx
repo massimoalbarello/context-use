@@ -1,13 +1,13 @@
+import {
+  type EntityType,
+  MAX_CHANGE_MESSAGE_LENGTH,
+  MAX_ENTITY_DESCRIPTION_LENGTH,
+  MAX_ENTITY_NAME_LENGTH,
+} from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
 import { Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
-import {
-  type EntityType,
-  MAX_ENTITY_DESCRIPTION_LENGTH,
-  MAX_ENTITY_NAME_LENGTH,
-} from '#backend/models/entities/model.ts';
-import { MAX_CHANGE_MESSAGE_LENGTH } from '#backend/models/history/model.ts';
 import { submitThenChangeValidation } from '../../lib/form-validation';
 import type { EntitySummary } from '../../queries/entities';
 import { ResourceDetailActions } from '../knowledge/resource-detail-actions';

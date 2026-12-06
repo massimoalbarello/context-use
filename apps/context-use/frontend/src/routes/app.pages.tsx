@@ -1,10 +1,9 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import type { PublicationVisibility, ResourceStatus } from '@context-use/context-use/client';
 import {
   type KnowledgePageIntervalFilter,
   MAX_KNOWLEDGE_PAGE_TITLE_LENGTH,
-} from '#backend/models/knowledge-pages/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
+} from '@context-use/context-use/client';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { CollectionWorkspace } from '../components/knowledge/collection-workspace';
 import { KeywordFilter } from '../components/knowledge/keyword-filter';
 import { KnowledgePageList } from '../components/pages/knowledge-page-list';

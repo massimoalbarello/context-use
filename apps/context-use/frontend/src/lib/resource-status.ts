@@ -1,4 +1,4 @@
-import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
+import type { ResourceStatus } from '@context-use/context-use/client';
 import { publicationVisibilityFromSearch } from './publication-visibility';
 
 export function resourceStatusFromSearch(value: unknown): ResourceStatus | undefined {

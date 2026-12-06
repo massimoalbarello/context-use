@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
+import { MAX_ASSET_NAME_LENGTH } from '@context-use/context-use/client';
 import {
   createEntityImageAsset,
   entityImageAssetName,

@@ -1,13 +1,14 @@
-import type { App } from '@modelcontextprotocol/ext-apps';
-import { z } from 'zod';
-import { isEmbeddableAssetMedia } from '#backend/models/assets/presentation.ts';
-import { McpAssetSchema, McpAssetTransferRequestSchema } from '#backend/routes/mcp/assets/model.ts';
-import { PreviewAddressSchema } from '#backend/routes/mcp/coordinates.ts';
-import { McpEntitySchema } from '#backend/routes/mcp/entities/model.ts';
+import { isEmbeddableAssetMedia } from '@context-use/context-use/client';
 import {
   KnowledgePageListOutputSchema,
+  McpAssetSchema,
+  McpAssetTransferRequestSchema,
+  McpEntitySchema,
   McpKnowledgePageSchema,
-} from '#backend/routes/mcp/pages/model.ts';
+  PreviewAddressSchema,
+} from '@context-use/context-use/mcp';
+import type { App } from '@modelcontextprotocol/ext-apps';
+import { z } from 'zod';
 import { internalLink } from '../lib/internal-link';
 import type { CreatePageVariables } from '../queries/pages';
 

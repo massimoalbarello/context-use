@@ -1,6 +1,6 @@
+import type { RecordFilterOptions } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import type { ReactNode } from 'react';
-import type { RecordFilterOptions } from '#backend/models/records/model.ts';
 import { type RecordSearch, recordsAreFiltered } from '../../lib/record-filters';
 import { calendarDateRangeFromSearch } from '../../lib/temporal-coverage';
 import { DateRangeFilter } from '../knowledge/date-range-filter';

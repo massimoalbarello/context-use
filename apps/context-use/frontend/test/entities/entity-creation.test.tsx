@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from 'bun:test';
+import { MAX_ASSET_BYTES } from '@context-use/context-use/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MAX_ASSET_BYTES } from '#backend/models/assets/model.ts';
 import type { Session } from '../../src/lib/auth';
 import type { AssetSummary } from '../../src/queries/assets';
 import type { EntityDetail } from '../../src/queries/entities';

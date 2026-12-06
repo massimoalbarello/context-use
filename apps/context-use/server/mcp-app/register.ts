@@ -1,8 +1,7 @@
+import { MCP_READ_TOOL_ANNOTATIONS, PreviewAddressSchema } from '@context-use/context-use/mcp';
 import { RESOURCE_MIME_TYPE, registerAppResource } from '@modelcontextprotocol/ext-apps/server';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { PreviewAddressSchema } from '#backend/routes/mcp/coordinates.ts';
-import { MCP_READ_TOOL_ANNOTATIONS } from '#backend/routes/mcp/tool-annotations.ts';
 import { mcpAppHtml, mcpAppUri } from './html.gen.ts';
 
 export function registerMcpApp({

@@ -1,10 +1,10 @@
+import { SELF_ENTITY_TYPE } from '@context-use/context-use/client';
 import { Button, buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { SELF_ENTITY_TYPE } from '#backend/models/entities/model.ts';
 import {
   EntityForm,
   type EntityFormSubmission,

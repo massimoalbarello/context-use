@@ -21,13 +21,31 @@ jobs:
         id: face-engine
         uses: actions/cache@v5
         with:
-          path: apps/context-use/backend/.cache/face-engine-linux
-          key: face-engine-linux-amd64-${{ hashFiles('apps/context-use/backend/native/faces/**', 'apps/context-use/backend/scripts/build-faces.ts', 'apps/context-use/backend/scripts/shared/build-assets.ts', 'apps/context-use/backend/scripts/shared/build-target.ts') }}
+          path: packages/context-use/.cache/face-engine-linux
+          key: face-engine-linux-amd64-${{ hashFiles('packages/context-use/native/faces/**', 'packages/context-use/scripts/build-faces.ts', 'packages/context-use/scripts/shared/build-assets.ts', 'packages/build-tools/src/build-target.ts') }}
 
-      - name: Build
+      - name: Build the native face analyzer
         env:
           FACE_ENGINE_CACHE_HIT: ${{ steps.face-engine.outputs.cache-hit }}
-        run: bun run build:instance
+        run: bun --filter @context-use/context-use build:faces
+
+      - name: Install the packed library in the dashboard
+        working-directory: apps/context-use
+        run: |
+          (cd ../../packages/context-use && bun pm pack --filename "$RUNNER_TEMP/context-use.tgz")
+          bun -e 'const p = await Bun.file("package.json").json(); p.dependencies["@context-use/context-use"] = `file:${process.env.RUNNER_TEMP}/context-use.tgz`; await Bun.write("package.json", JSON.stringify(p))'
+          bun install --registry https://registry.npmjs.org
+          bun -e 'import { realpathSync } from "node:fs"; if (!realpathSync(require.resolve("@context-use/context-use")).includes("/node_modules/")) throw Error("Dashboard resolved the source workspace")'
+
+      - name: Build and test the dashboard using its installed package
+        working-directory: apps/context-use
+        run: |
+          mv ../../packages/context-use/src "$RUNNER_TEMP/context-use-src"
+          trap 'mv "$RUNNER_TEMP/context-use-src" ../../packages/context-use/src' EXIT
+          bun run --bun tsc -b
+          bun run build:client
+          bun run test:frontend
+          bun run build:instance
 
       - name: Start sync scheduler
         run: |
@@ -39,7 +57,7 @@ jobs:
         run: bun --filter @repo/context-use test:binary:instance
 
       - name: Verify packed headless library
-        run: bun --filter @repo/context-use test:package
+        run: bun --filter @repo/context-use-integration test:package
 
       - name: Prepare nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

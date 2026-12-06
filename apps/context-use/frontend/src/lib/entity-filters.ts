@@ -1,10 +1,9 @@
+import type { PublicationVisibility, ResourceStatus } from '@context-use/context-use/client';
 import {
   ENTITY_TYPE_FILTERS,
   type EntityTypeFilter,
   MAX_ENTITY_NAME_LENGTH,
-} from '#backend/models/entities/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
+} from '@context-use/context-use/client';
 import { resourceStatusSearch } from './resource-status';
 
 export type EntitySearch = {

@@ -1,3 +1,4 @@
+import { publicResourcePath } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -464,7 +465,7 @@ function PagePublicationActions({
   return (
     <>
       {isPublic && publicId && (
-        <ViewPublicLink href={`/public/pages/${encodeURIComponent(publicId)}`} />
+        <ViewPublicLink href={publicResourcePath({ kind: 'page', publicId })} />
       )}
       <Button variant="outline" size="lg" disabled={unavailable} onClick={onReview}>
         {isPublic ? 'Unpublish' : 'Publish'}

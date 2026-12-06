@@ -1,11 +1,11 @@
+import { remarkAssetLayout } from '@context-use/context-use/markdown';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { toString as markdownText } from 'mdast-util-to-string';
-import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
 import { publicDocument } from './document.tsx';
 import { PublicMarkdown } from './markdown.tsx';
 
 export function publicPageHtml({
-  publicId,
+  markdownUrl,
   canonicalUrl,
   siteName,
   title,
@@ -17,7 +17,7 @@ export function publicPageHtml({
   origin,
   fragmentBase,
 }: {
-  publicId?: string;
+  markdownUrl?: string;
   canonicalUrl?: string;
   siteName?: string;
   title: string;
@@ -38,7 +38,7 @@ export function publicPageHtml({
     description: markdownText(tree.children.find((node) => node.type === 'paragraph')) || title,
     modifiedAt,
     linkTarget,
-    markdownUrl: publicId ? `/public/pages/${encodeURIComponent(publicId)}/markdown` : undefined,
+    markdownUrl,
     children: (
       <article>
         <PublicMarkdown

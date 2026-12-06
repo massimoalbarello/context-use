@@ -1,4 +1,4 @@
-import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '#backend/models/hypermedia-retrieval/model.ts';
+import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '@context-use/context-use/client';
 import type { RecordCollectionFilters } from '../queries/records';
 import {
   type CalendarDateRange,

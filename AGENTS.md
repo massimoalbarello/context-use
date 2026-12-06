@@ -3,7 +3,7 @@
 Read the nearest nested `AGENTS.md` before changing a workspace. A nested guide applies only to its
 subtree and overrides broader guidance.
 
-Scoped guidance begins in the [backend](./apps/context-use/backend/AGENTS.md),
+Scoped guidance begins in the [backend](./packages/context-use/AGENTS.md),
 [frontend](./apps/context-use/frontend/AGENTS.md), and [scripts](./scripts/AGENTS.md) guides. Each guide links to
 the narrower guides it owns; follow only the branch relevant to the code being changed.
 

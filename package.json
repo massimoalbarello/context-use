@@ -6,7 +6,8 @@
     "packages": [
       "apps/*",
       "packages/*",
-      "apps/context-use/backend"
+      "tests/context-use",
+      "fixtures/context-use-demo"
     ],
     "catalog": {
       "@better-auth/passkey": "^1.7.2",
@@ -27,7 +28,7 @@
     "check:types": "bun run --bun turbo check:types",
     "check:codestyle": "bun run --bun biome check",
     "check:frontend": "node node_modules/eslint/bin/eslint.js apps/context-use/frontend/src",
-    "check:backend": "node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config apps/context-use/backend/dependency-cruiser.config.mjs apps/context-use/backend/src apps/context-use/frontend/src",
+    "check:backend": "node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config packages/context-use/dependency-cruiser.config.mjs packages/context-use/src apps/context-use/frontend/src apps/context-use/server apps/context-use/scripts",
     "check:all": "bun run --parallel check:types check:codestyle check:frontend check:backend",
     "check:commit-message": "bun run --bun commitlint",
     "test": "bun run --bun turbo test",
@@ -49,7 +50,9 @@
     "dependency-cruiser": "18.3.1",
     "eslint": "9.39.5",
     "turbo": "^2.10.12",
-    "typescript": "npm:@typescript/typescript6@6.0.2"
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "@repo/build-tools": "workspace:*",
+    "@repo/context-use-demo": "workspace:*"
   },
   "engines": {
     "bun": "1.4.0",

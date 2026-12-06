@@ -1,6 +1,6 @@
 # Steve Jobs demo
 
-An anonymous, read-only demo using the [Steve Jobs fixtures](./fixtures).
+An anonymous, read-only demo using the [Steve Jobs fixtures](../../../fixtures/context-use-demo/fixtures).
 It reuses the application's logic and UI through a separate build; production authentication stays unchanged.
 The server blocks writes and MCP and account actions, and reads only its bundled snapshot, ignoring `DATA_FOLDER`.
 

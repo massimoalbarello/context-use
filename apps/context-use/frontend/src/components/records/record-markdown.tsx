@@ -1,8 +1,10 @@
+import {
+  remarkAssetLayout,
+  remarkEmailSignatures,
+  remarkTables,
+} from '@context-use/context-use/markdown';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
-import { remarkEmailSignatures } from '#backend/models/markdown/email-signature.ts';
-import { remarkTables } from '#backend/models/markdown/tables.ts';
 import { internalLink } from '../../lib/internal-link';
 import { AssetMarkdownEmbed, AssetMarkdownLink } from '../assets/asset-markdown';
 import { markdownBodyComponents } from '../markdown/markdown-body';

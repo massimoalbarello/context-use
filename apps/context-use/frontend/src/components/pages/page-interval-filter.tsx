@@ -1,4 +1,4 @@
-import type { KnowledgePageIntervalFilter } from '#backend/models/knowledge-pages/model.ts';
+import type { KnowledgePageIntervalFilter } from '@context-use/context-use/client';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
 export type PageIntervalFilterValue = KnowledgePageIntervalFilter | 'all';

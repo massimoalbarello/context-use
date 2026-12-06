@@ -1,5 +1,5 @@
+import type { PublicationVisibility } from '@context-use/context-use/client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
 import {
   type AssetListFilters,
   assetPreviewQueryOptions,

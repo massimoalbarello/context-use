@@ -1,7 +1,6 @@
 import { join } from 'node:path';
-import { getContextUseBuildOptions } from '@context-use/headless/build';
-import { faceEngineDirectory } from '../backend/scripts/shared/build-assets';
-import { BACKEND_BUILD_TARGET } from '../backend/scripts/shared/build-target';
+import { getContextUseBuildOptions } from '@context-use/context-use/build';
+import { BACKEND_BUILD_TARGET, faceEngineDirectory } from '@repo/build-tools/build-target';
 
 const output = join(import.meta.dir, '../dist');
 const build = await getContextUseBuildOptions({

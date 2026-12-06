@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
+import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '@context-use/context-use/client';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '#backend/models/hypermedia-retrieval/model.ts';
 import { RecordFilters } from '../../src/components/records/record-filters';
 import { type RecordSearch, recordListFilters, recordSearch } from '../../src/lib/record-filters';
 import { recordsQueryOptions } from '../../src/queries/records';

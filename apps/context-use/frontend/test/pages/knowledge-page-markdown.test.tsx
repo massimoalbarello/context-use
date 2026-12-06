@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { publicPageMarkdown } from '@context-use/context-use/markdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -9,7 +10,6 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { publicPageMarkdown } from '#backend/models/public-resources/markdown.ts';
 import { publicPageHtml } from '../../../server/public/page.tsx';
 import { KnowledgePageMarkdown } from '../../src/components/pages/knowledge-page-markdown';
 import { mockViewport } from '../support/viewport';
@@ -128,7 +128,7 @@ describe('knowledge page Markdown', () => {
     expect(markdown).not.toBeNull();
     const privateHtml = renderToStaticMarkup(<KnowledgePageMarkdown markdown={source} />);
     const publicHtml = publicPageHtml({
-      publicId: 'page_parity',
+      markdownUrl: '/public/pages/page_parity/markdown',
       canonicalUrl: 'https://example.com/public/pages/page_parity',
       modifiedAt: '2026-09-25T00:00:00.000Z',
       title: 'Heading parity',

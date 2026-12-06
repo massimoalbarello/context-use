@@ -1,29 +1,19 @@
-import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
+import type { PublicHtmlRenderer } from '@context-use/context-use';
 import { DEFAULT_PUBLIC_SITE_NAME } from '../runtime-config.ts';
 import { publicDocument } from './document.tsx';
-import { publicResourcePath } from './markdown.ts';
-
-type PublicIndex = Awaited<ReturnType<PublicResourcesServiceContract['index']>>;
 
 export function publicIndexHtml({
   entries,
-  page,
-  nextPage,
-  origin,
+  previousUrl,
+  nextUrl,
+  canonicalUrl,
   siteName = DEFAULT_PUBLIC_SITE_NAME,
-}: {
-  entries: PublicIndex['entries'];
-  page: number;
-  nextPage: number | null;
-  origin: string;
-  siteName?: string;
-}) {
-  const path = page === 1 ? '/public/directory' : `/public/directory?page=${page}`;
+}: Parameters<PublicHtmlRenderer['directory']>[0]) {
   return publicDocument({
     title: siteName,
     siteName,
     description: 'Explore the pages and people shared publicly from this knowledge base.',
-    canonicalUrl: new URL(path, origin).href,
+    canonicalUrl,
     children: (
       <article>
         <h1>{siteName}</h1>
@@ -39,8 +29,8 @@ export function publicIndexHtml({
                 <h2 id={`index-${kind}`}>{kind === 'page' ? 'Pages' : 'Entities'}</h2>
                 <ul>
                   {group.map((entry) => (
-                    <li key={entry.publicId}>
-                      <a href={publicResourcePath(entry)}>{entry.title}</a>
+                    <li key={entry.url}>
+                      <a href={entry.url}>{entry.title}</a>
                     </li>
                   ))}
                 </ul>
@@ -50,18 +40,15 @@ export function publicIndexHtml({
         ) : (
           <p>No public content is listed here yet.</p>
         )}
-        {page > 1 || nextPage ? (
+        {previousUrl || nextUrl ? (
           <nav className="pagination" aria-label="Index pages">
-            {page > 1 ? (
-              <a
-                rel="prev"
-                href={page === 2 ? '/public/directory' : `/public/directory?page=${page - 1}`}
-              >
+            {previousUrl ? (
+              <a rel="prev" href={previousUrl}>
                 Previous pages
               </a>
             ) : null}
-            {nextPage ? (
-              <a rel="next" href={`/public/directory?page=${nextPage}`}>
+            {nextUrl ? (
+              <a rel="next" href={nextUrl}>
                 More public content
               </a>
             ) : null}

@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
-import { MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
-import { ENTITY_TYPE_FILTERS, MAX_ENTITY_NAME_LENGTH } from '#backend/models/entities/model.ts';
-import { PUBLICATION_VISIBILITIES } from '#backend/models/publications/model.ts';
+import {
+  ENTITY_TYPE_FILTERS,
+  MAX_ASSET_NAME_LENGTH,
+  MAX_ENTITY_NAME_LENGTH,
+  PUBLICATION_VISIBILITIES,
+} from '@context-use/context-use/client';
 import { entitySearch } from '../../src/lib/entity-filters';
 import { assetsQueryOptions } from '../../src/queries/assets';
 import { entitiesQueryOptions } from '../../src/queries/entities';

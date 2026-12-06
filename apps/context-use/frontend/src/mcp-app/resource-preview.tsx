@@ -1,5 +1,5 @@
+import { ENTITY_TYPE_LABELS } from '@context-use/context-use/client';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ENTITY_TYPE_LABELS } from '#backend/models/entities/model.ts';
 import { EntityAvatar } from '../components/entities/entity-link';
 import { EntityPageSections } from '../components/entities/entity-page-sections';
 import { EntityProfile } from '../components/entities/entity-profile';

@@ -1,13 +1,14 @@
+import {
+  type EntityType,
+  isEmbeddableAssetMedia,
+  MAX_ASSET_BYTES,
+  MAX_ASSET_MEBIBYTES,
+  MAX_ENTITY_DESCRIPTION_LENGTH,
+  MAX_ENTITY_NAME_LENGTH,
+} from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
 import type { ReactNode } from 'react';
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from '#backend/models/assets/model.ts';
-import { isEmbeddableAssetMedia } from '#backend/models/assets/presentation.ts';
-import {
-  type EntityType,
-  MAX_ENTITY_DESCRIPTION_LENGTH,
-  MAX_ENTITY_NAME_LENGTH,
-} from '#backend/models/entities/model.ts';
 import { DuplicateResourceNameError } from '../../lib/api-error';
 import { submitThenChangeValidation } from '../../lib/form-validation';
 import type { AssetSummary } from '../../queries/assets';

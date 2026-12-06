@@ -56,11 +56,12 @@ function changes({ from, to }: { from: number; to: number }): KnowledgePageDiff 
   };
 }
 
-function savedRevision(revisionNumber: number): PagePublicationPreview {
+function savedRevision(revisionNumber: number) {
   return {
     revisionNumber,
+    markdown: `# Selected title ${revisionNumber}`,
     html: `<!doctype html><html><body><article><h1>Selected title ${revisionNumber}</h1><p><strong>Selected text ${revisionNumber}</strong></p></article></body></html>`,
-  };
+  } satisfies PagePublicationPreview;
 }
 
 async function renderPage({

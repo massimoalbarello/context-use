@@ -7,14 +7,27 @@
       "outputs": ["dist/**"]
     },
     "build:instance": {
-      "dependsOn": ["^build", "build:client", "build:faces"],
+      "dependsOn": [
+        "^build",
+        "build:client",
+        "@context-use/context-use#build:faces"
+      ],
       "env": ["BUILD_TARGET"],
       "outputs": ["dist/context-use"]
     },
     "build:demo": {
-      "dependsOn": ["^build", "build:demo:client", "build:faces:host"],
+      "dependsOn": [
+        "^build",
+        "build:demo:client",
+        "@context-use/context-use#build:faces:host"
+      ],
       "env": ["BUILD_TARGET"],
-      "outputs": ["dist/context-use-demo"]
+      "outputs": ["dist/context-use-demo"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/fixtures/context-use-demo/**",
+        "!$TURBO_ROOT$/fixtures/context-use-demo/node_modules/**"
+      ]
     },
     "build:client": {
       "dependsOn": ["^build"],
@@ -28,24 +41,23 @@
       "passThroughEnv": ["FACE_ENGINE_CACHE_HIT"],
       "outputLogs": "new-only",
       "inputs": [
-        "backend/native/faces/**",
-        "backend/scripts/build-faces.ts",
-        "backend/scripts/shared/**"
+        "native/faces/**",
+        "scripts/build-faces.ts",
+        "scripts/shared/**",
+        "$TURBO_ROOT$/packages/build-tools/src/build-target.ts"
       ],
       "env": ["BUILD_TARGET"],
-      "outputs": [
-        "backend/.cache/face-engine-linux/**",
-        "backend/.cache/face-engine-host/**"
-      ]
+      "outputs": [".cache/face-engine-linux/**", ".cache/face-engine-host/**"]
     },
     "build:faces:host": {
       "outputLogs": "new-only",
       "inputs": [
-        "backend/native/faces/**",
-        "backend/scripts/build-faces.ts",
-        "backend/scripts/shared/**"
+        "native/faces/**",
+        "scripts/build-faces.ts",
+        "scripts/shared/**",
+        "$TURBO_ROOT$/packages/build-tools/src/build-target.ts"
       ],
-      "outputs": ["backend/.cache/face-engine-host/**"]
+      "outputs": [".cache/face-engine-host/**"]
     },
     "check:types": {
       "dependsOn": ["^check:types"]

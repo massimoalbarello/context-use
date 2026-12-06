@@ -1,7 +1,10 @@
+import type {
+  EntityTypeFilter,
+  PublicationVisibility,
+  ResourceStatus,
+  UnarchiveResult,
+} from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { EntityTypeFilter } from '#backend/models/entities/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus, UnarchiveResult } from '#backend/models/resource-archiving/model.ts';
 import { api } from '../lib/api';
 import { ApiStatus, apiErrorMessage, DuplicateResourceNameError } from '../lib/api-error';
 import { searchHypermedia } from './hypermedia-search';

@@ -1,18 +1,20 @@
+import {
+  API_PATH,
+  type ContextUse,
+  MCP_ROUTE_PATH,
+  NotFoundError,
+  publicNotFound,
+} from '@context-use/context-use';
 import { Elysia, StatusMap } from 'elysia';
-import { API_PATH } from '#backend/lib/api-path.ts';
-import { type Auth, MCP_ROUTE_PATH } from '#backend/lib/auth/better-auth.ts';
-import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
-import { NotFoundError } from '#backend/lib/errors.ts';
-import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
 import type { FrontendAssetsServiceContract } from './frontend-assets/service.ts';
-import { publicNotFound } from './public/response.tsx';
+import { publicHtmlRenderer } from './public/renderer.ts';
 
 export function createEntryController({
   auth,
   ownerRegistrationService,
 }: {
-  auth: Pick<Auth, 'getSession'>;
-  ownerRegistrationService: OwnerRegistrationServiceContract;
+  auth: Pick<ContextUse, 'getSession'>;
+  ownerRegistrationService: ContextUse['ownerRegistration'];
 }) {
   return new Elysia().get(
     '/',
@@ -23,7 +25,7 @@ export function createEntryController({
         return redirect('/app/login', StatusMap.Found);
       }
       const session = await auth.getSession({ headers: request.headers });
-      return redirect(session?.user.id === OWNER_USER_ID ? '/app' : '/public', StatusMap.Found);
+      return redirect(session ? '/app' : '/public', StatusMap.Found);
     },
     { detail: { hide: true } },
   );
@@ -64,7 +66,7 @@ export function createFrontendFallbackController({
       '/public/assets/:publicId/preview',
       ({ request }) =>
         frontendAssetsService.fallback(new URL(request.url).pathname) ??
-        publicNotFound({ request }),
+        publicNotFound({ request, renderer: publicHtmlRenderer }),
       { detail: { hide: true } },
     )
     .mount((request) => {
@@ -78,8 +80,11 @@ export function createFrontendFallbackController({
         throw new NotFoundError();
       }
       if (pathname === '/app' || pathname.startsWith('/app/')) {
-        return frontendAssetsService.fallback(pathname) ?? publicNotFound({ request });
+        return (
+          frontendAssetsService.fallback(pathname) ??
+          publicNotFound({ request, renderer: publicHtmlRenderer })
+        );
       }
-      return publicNotFound({ request });
+      return publicNotFound({ request, renderer: publicHtmlRenderer });
     });
 }

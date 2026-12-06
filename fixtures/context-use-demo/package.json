@@ -1,0 +1,24 @@
+{
+  "name": "@repo/context-use-demo",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./runtime.ts",
+    "./seed": "./seed.ts"
+  },
+  "scripts": {
+    "test": "bun test ./test",
+    "check:types": "bun run --bun tsc -b"
+  },
+  "dependencies": {
+    "@context-use/open-sync": "0.5.2",
+    "elysia": "^1.4.30"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "vite": "^8.2.2",
+    "@context-use/context-use": "workspace:*"
+  }
+}

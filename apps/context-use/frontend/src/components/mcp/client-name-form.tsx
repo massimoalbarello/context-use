@@ -1,7 +1,7 @@
+import { MAX_MCP_CLIENT_NAME_LENGTH } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
 import { type ReactNode, useId } from 'react';
-import { MAX_MCP_CLIENT_NAME_LENGTH } from '#backend/models/mcp-client-authorizations/model.ts';
 import { submitThenChangeValidation } from '../../lib/form-validation';
 import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';

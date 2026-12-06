@@ -1,28 +1,26 @@
-import { remarkEmailSignatures } from '#backend/models/markdown/email-signature.ts';
+import type { PublicHtmlRenderer } from '@context-use/context-use';
+import { remarkEmailSignatures } from '@context-use/context-use/markdown';
 import { publicDocument } from './document.tsx';
 import { PublicMarkdown } from './markdown.tsx';
 
 export function publicRecordHtml({
-  publicId,
+  markdownUrl,
   title,
   markdown,
   assetMedia,
-  origin,
-}: {
-  publicId: string;
-  title: string;
-  markdown: string;
-  assetMedia?: Record<string, string>;
-  origin: string;
-}): string {
+  canonicalUrl,
+  siteName,
+}: Parameters<PublicHtmlRenderer['record']>[0]): string {
   return publicDocument({
     title,
-    markdownUrl: `/public/records/${encodeURIComponent(publicId)}/markdown`,
+    canonicalUrl,
+    siteName,
+    markdownUrl,
     children: (
       <article>
         <h1>{title}</h1>
         <PublicMarkdown
-          origin={origin}
+          origin={new URL(canonicalUrl).origin}
           markdown={markdown}
           remarkPlugins={[remarkEmailSignatures]}
           assetMedia={assetMedia}
