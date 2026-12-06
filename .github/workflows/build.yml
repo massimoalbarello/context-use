@@ -36,7 +36,18 @@ jobs:
         run: bun --filter @repo/context-use test:binary:instance
 
       - name: Verify packed headless library
+        env:
+          CONTEXT_USE_TARBALL: ${{ github.workspace }}/packages/context-use/dist/context-use.tgz
         run: bun --filter @repo/context-use-integration test:package
+
+      - name: Upload verified npm package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: context-use-package
+          path: packages/context-use/dist/context-use.tgz
+          if-no-files-found: error
+          overwrite: true
 
       - name: Prepare nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -49,6 +60,50 @@ jobs:
           name: nibrun-binary
           path: context-use
           if-no-files-found: error
+
+  publish-library:
+    name: publish:npm
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: publish-context-use
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: context-use-package
+          path: release
+
+      - name: Publish verified beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping a build superseded on main."
+            exit 0
+          fi
+          bun scripts/publish-context-use.ts release/context-use.tgz
 
   publish-nibrun:
     name: publish:nibrun

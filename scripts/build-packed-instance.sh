@@ -9,6 +9,10 @@ trap 'rm -rf "$workspace"' EXIT
 rsync -a --exclude=.git --filter=':- .gitignore' ./ "$workspace/"
 
 cd "$workspace/packages/context-use"
+if [[ -n ${GITHUB_RUN_NUMBER:-} ]]; then
+  prerelease=$(bun -p 'const p = require("./package.json"); p.version + "-" + p.publishConfig.tag')
+  bun pm pkg set "version=$prerelease.$GITHUB_RUN_NUMBER"
+fi
 bun pm pack --filename "$workspace/context-use.tgz" --quiet
 # A dashboard import into the library's workspace must fail this build.
 rm -r src
@@ -25,3 +29,5 @@ output="$root/apps/context-use/dist"
 mkdir -p "$output/instance"
 rsync -a --delete dist/instance/public "$output/instance/"
 cp dist/context-use "$output/"
+mkdir -p "$root/packages/context-use/dist"
+cp "$workspace/context-use.tgz" "$root/packages/context-use/dist/"

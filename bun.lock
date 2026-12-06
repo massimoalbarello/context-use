@@ -11,6 +11,7 @@
         "@commitlint/format": "^21.2.2",
         "@commitlint/types": "^21.2.0",
         "@repo/browser-testing": "workspace:*",
+        "@repo/build-tools": "workspace:*",
         "@shadcn/lint": "0.1.0",
         "@tanstack/eslint-plugin-query": "5.103.0",
         "@types/bun": "^1.4.0",
@@ -132,8 +133,12 @@
     },
     "packages/build-tools": {
       "name": "@repo/build-tools",
+      "dependencies": {
+        "semver": "^7.8.5",
+      },
       "devDependencies": {
         "@repo/typescript-config": "workspace:*",
+        "@types/semver": "^7.8.0",
         "typescript": "catalog:",
       },
     },
@@ -208,6 +213,7 @@
       },
       "devDependencies": {
         "@repo/browser-testing": "workspace:*",
+        "@repo/build-tools": "workspace:*",
         "@repo/typescript-config": "workspace:*",
         "@types/proper-lockfile": "^4.1.4",
         "@types/semver": "^7.8.0",
