@@ -1,6 +1,7 @@
 import { copyFile, cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { migrationDirectory } from './scripts/shared/build-assets.ts';
 import { prepareSyncBuild } from './scripts/shared/build-sync.ts';
 import { FACE_ENGINE_ASSET_FOLDER, MIGRATION_ASSET_FOLDER } from './src/lib/embedded-folders.ts';
 
@@ -15,7 +16,7 @@ export async function getContextUseBuildOptions(options: { faceAnalyzerPath?: st
     const directory = await mkdtemp(join(tmpdir(), 'context-use-build-'));
     resources.defer(() => rm(directory, { recursive: true, force: true }));
     const migrations = join(directory, MIGRATION_ASSET_FOLDER);
-    await cp(join(import.meta.dir, 'src/db/migrations'), migrations, { recursive: true });
+    await cp(migrationDirectory, migrations, { recursive: true });
     const assets = [...sync.assets, migrations];
     if (options.faceAnalyzerPath) {
       const engine = join(directory, FACE_ENGINE_ASSET_FOLDER);

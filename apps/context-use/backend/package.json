@@ -25,7 +25,8 @@
     "native/faces/CMakeLists.txt",
     "native/faces/main.cpp",
     "native/faces/engine",
-    "scripts/shared/build-sync.ts"
+    "scripts/shared/build-sync.ts",
+    "scripts/shared/build-assets.ts"
   ],
   "dependencies": {
     "@better-auth/cimd": "^1.7.2",

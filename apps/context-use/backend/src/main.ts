@@ -93,8 +93,8 @@ export interface ContextUse {
   close(): Promise<void>;
 }
 
-/** Opens a single owner's store and starts its workers. Mount app or serve app.fetch;
- * stop accepting requests before awaiting close(). Compiled hosts dispatch scheduled
+/** Opens a single owner's store and starts its workers. Mount app or serve app.fetch.
+ * Stop accepting requests before awaiting close(). Compiled hosts dispatch scheduled
  * invocations through @context-use/headless/cron before opening the store.
  */
 export async function createContextUse(options: ContextUseOptions): Promise<ContextUse> {
