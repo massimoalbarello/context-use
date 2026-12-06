@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { startBinary } from '@repo/build-tools/binary-check';
 import { StatusMap } from 'elysia';
 import { testPasskey } from '../../packages/context-use/test/support/test-passkey.ts';
+import { prepareContextUseComparison } from '../../scripts/publish-context-use.ts';
 
 // A clean installation compiles OpenCV before building the host.
 const TEST_TIMEOUT_MS = 900_000;
@@ -20,6 +21,39 @@ function cookies(response: Response) {
     .join('; ');
 }
 
+test('a new beta number alone leaves the packed contents identical to the previous release', async () => {
+  const temporary = await mkdtemp(join(tmpdir(), 'cu-beta-'));
+  const source = join(temporary, 'source');
+  const comparison = join(temporary, 'comparison');
+  try {
+    await mkdir(source);
+    await mkdir(comparison);
+    const manifest = {
+      name: 'release-fixture',
+      version: '0.1.0-beta.1',
+      dependencies: { zod: '4', negotiator: '1' },
+    };
+    await Bun.write(join(source, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    const previous = join(temporary, 'previous.tgz');
+    await Bun.$`bun pm pack --filename ${previous} --quiet`.cwd(source).quiet();
+    await Bun.$`bun pm pkg set version=0.1.0-beta.2`.cwd(source).quiet();
+    const candidate = join(temporary, 'candidate.tgz');
+    await Bun.$`bun pm pack --filename ${candidate} --quiet`.cwd(source).quiet();
+    prepareContextUseComparison({
+      artifactPath: candidate,
+      directory: comparison,
+      version: manifest.version,
+    });
+    const diff =
+      await Bun.$`npm diff --diff ${previous} --diff ${comparison} --diff-name-only --ignore-scripts`
+        .cwd(temporary)
+        .text();
+    expect(diff.trim()).toBe('');
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
 test(
   'an external Bun host can persist private context and reopen it as a standalone binary',
   async () => {
@@ -29,10 +63,14 @@ test(
     try {
       await mkdir(runtime);
       await cp(join(import.meta.dir, 'headless-host'), source, { recursive: true });
-      const packageDirectory = join(import.meta.dir, '../../packages/context-use');
-      await Bun.$`bun pm pack --filename ${join(source, 'headless.tgz')} --quiet`
-        .cwd(packageDirectory)
-        .quiet();
+      const tarball = join(source, 'headless.tgz');
+      if (process.env.CONTEXT_USE_TARBALL) {
+        await cp(process.env.CONTEXT_USE_TARBALL, tarball);
+      } else {
+        await Bun.$`bun pm pack --filename ${tarball} --quiet`
+          .cwd(join(import.meta.dir, '../../packages/context-use'))
+          .quiet();
+      }
       await Bun.write(
         join(source, 'package.json'),
         JSON.stringify({

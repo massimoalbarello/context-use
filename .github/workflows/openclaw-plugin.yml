@@ -5,6 +5,7 @@ on:
     paths:
       - packages/openclaw-memory/**
       - packages/browser-testing/**
+      - packages/build-tools/src/publish-package.ts
       - packages/typescript-config/**
       - package.json
       - bun.lock
@@ -17,6 +18,7 @@ on:
     paths:
       - packages/openclaw-memory/**
       - packages/browser-testing/**
+      - packages/build-tools/src/publish-package.ts
       - packages/typescript-config/**
       - package.json
       - bun.lock

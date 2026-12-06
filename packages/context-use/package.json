@@ -78,7 +78,8 @@
     "elysia": "^1.4.30"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "beta"
   },
   "repository": {
     "type": "git",
