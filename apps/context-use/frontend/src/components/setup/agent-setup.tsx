@@ -103,16 +103,14 @@ export function AgentSetup({ mcpServerUrl }: { mcpServerUrl: string }) {
           2
         </span>
         <section className="grid min-w-0 gap-4" aria-labelledby="start-walkthrough-heading">
-          <div className="grid gap-1">
-            <h2 id="start-walkthrough-heading" className="font-semibold text-xl">
-              Start in your agent
-            </h2>
-            <p className="text-muted-foreground leading-relaxed">
-              After connecting, send this message to create your profile, start a project page, and
-              save a document together.
-            </p>
-          </div>
-          <CopyableValue label="Conversation starter" value="Get me started with Context Use." />
+          <h2 id="start-walkthrough-heading" className="font-semibold text-xl">
+            Start in your agent
+          </h2>
+          <CopyableValue
+            hideLabel
+            label="Conversation starter"
+            value="Get me started with Context Use."
+          />
         </section>
       </li>
     </ol>
