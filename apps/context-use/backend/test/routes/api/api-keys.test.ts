@@ -20,7 +20,7 @@ function digest(value: string): string {
 function ownerAuth(): Auth {
   const timestamp = new Date(NOW);
   return {
-    passkeyOrigins: [],
+    passkeyOrigins: ['http://localhost'],
     handler: async () => new Response(null, { status: StatusMap['Not Found'] }),
     getSession: async () => ({
       user: {
@@ -71,7 +71,7 @@ test('API key issuance stores only its hash and revocation removes authorization
       const createResponse = await app.handle(
         new Request('http://localhost/api/api-keys', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'http://localhost', 'content-type': 'application/json' },
           body: JSON.stringify({
             name: 'Engineering activity',
             changeMessage: 'Create engineering API key',
@@ -114,7 +114,7 @@ test('API key issuance stores only its hash and revocation removes authorization
       const duplicateNameResponse = await app.handle(
         new Request('http://localhost/api/api-keys', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'http://localhost', 'content-type': 'application/json' },
           body: JSON.stringify({
             name: 'Engineering activity',
             changeMessage: 'Create engineering API key',
@@ -126,7 +126,7 @@ test('API key issuance stores only its hash and revocation removes authorization
       const revokeResponse = await app.handle(
         new Request(`http://localhost/api/api-keys/${created.key.readableId}/revoke`, {
           method: 'PUT',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'http://localhost', 'content-type': 'application/json' },
           body: JSON.stringify({ changeMessage: 'Revoke engineering API key' }),
         }),
       );
