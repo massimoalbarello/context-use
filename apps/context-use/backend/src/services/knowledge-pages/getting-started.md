@@ -28,4 +28,12 @@ Create or update a private page with their goal and next step. Link their name t
 
 “Imagine it’s next week. What would you ask about this project?” Try their question, or suggest “Where did I leave off?” Answer from their saved information and **show what you found**.
 
+## 6. Bring over a few memories (optional)
+
+“Want me to suggest a few things I already remember about you that would be worth keeping here?”
+
+If they say yes, start with saved memories and use earlier chats you can access to fill gaps. Use only details you can confidently attribute to this person. Compare them with the profile and pages already here. If nothing new fits, say so and finish.
+
+**Show what you’d add and where.** Let the user choose or correct the suggestions before saving anything. Save only their selections, then show each new or updated resource.
+
 “Keep this guide for later, or archive it?” If they choose archive, reread this guide at its original address. Archive only this page if it’s still unedited, private, and has no backlinks.
