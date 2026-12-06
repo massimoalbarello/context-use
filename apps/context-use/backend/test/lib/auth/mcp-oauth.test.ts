@@ -285,9 +285,10 @@ describe('MCP OAuth foundation', () => {
             authBase: `${origin}/api/auth`,
             mcpResource: `${origin}/mcp`,
           };
-          const clientAuthorizations = new McpClientAuthorizationsService(
-            new McpClientAuthorizationsRepository(database),
-          );
+          const clientAuthorizations = new McpClientAuthorizationsService({
+            clientAuthorizations: new McpClientAuthorizationsRepository(database),
+            onApproved: async () => {},
+          });
           const authInput = {
             database,
             baseUrl: new URL(origin),
@@ -489,9 +490,10 @@ describe('MCP OAuth foundation', () => {
           authBase: `${origin}/api/auth`,
           mcpResource: `${origin}/mcp`,
         };
-        const clientAuthorizations = new McpClientAuthorizationsService(
-          new McpClientAuthorizationsRepository(database),
-        );
+        const clientAuthorizations = new McpClientAuthorizationsService({
+          clientAuthorizations: new McpClientAuthorizationsRepository(database),
+          onApproved: async () => {},
+        });
         const options = createAuthOptions({
           getMcpAuthorizationId: async (input) =>
             (await clientAuthorizations.authenticate(input))?.clientAuthorizationId ?? null,

@@ -5,8 +5,6 @@ import { PreviewAddressSchema } from '../coordinates.ts';
 import { MCP_READ_TOOL_ANNOTATIONS } from '../tool-annotations.ts';
 import { mcpAppHtml, mcpAppUri } from './html.gen.ts';
 
-export const MCP_APP_META = { ui: { resourceUri: mcpAppUri } };
-
 export function registerMcpApp({
   server,
   instanceOrigin,
@@ -18,17 +16,17 @@ export function registerMcpApp({
     ui: { csp: { connectDomains: [instanceOrigin], resourceDomains: [instanceOrigin] } },
   };
   server.registerTool(
-    'open_resource',
+    'show_resource',
     {
-      title: 'Open in Context Use',
+      title: 'Show resource in chat',
       description:
         'Display a specific page, entity, or asset to the user in chat, for example when asked to show a photo or open a page for editing. Use a known canonical address. For discovery or to answer a question, use the read tools. If several items match, offer their titles in chat before opening one.',
       inputSchema: z.object({ address: PreviewAddressSchema }),
       annotations: MCP_READ_TOOL_ANNOTATIONS,
-      _meta: MCP_APP_META,
+      _meta: { ui: { resourceUri: mcpAppUri } },
     },
     ({ address }) => ({
-      content: [{ type: 'text', text: `Opening ${address} in Context Use.` }],
+      content: [{ type: 'text', text: `Showing ${address} in Context Use.` }],
       _meta: { address },
     }),
   );

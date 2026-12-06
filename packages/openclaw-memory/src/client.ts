@@ -12,7 +12,10 @@ export async function withClient<T>(input: {
   state: ConnectionState;
   run: (client: Client) => Promise<T>;
 }): Promise<T> {
-  const client = new Client({ name: 'context-use-openclaw', version: PACKAGE_VERSION });
+  const client = new Client(
+    { name: 'context-use-openclaw', version: PACKAGE_VERSION },
+    { versionNegotiation: { mode: 'auto' } },
+  );
   const transport = new StreamableHTTPClientTransport(new URL(input.state.config.serverUrl), {
     authProvider: oauthProvider({ ...input, interactive: false }),
     fetch: (url, init) =>
