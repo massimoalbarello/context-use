@@ -10,7 +10,16 @@ import type { McpClientAuthorizationsRepositoryContract } from '#backend/reposit
 export class McpClientAuthorizationsService {
   private readonly clientAuthorizations: McpClientAuthorizationsRepositoryContract;
 
-  constructor(clientAuthorizations: McpClientAuthorizationsRepositoryContract) {
+  private readonly onApproved: (ownerId: string) => Promise<void>;
+
+  constructor({
+    clientAuthorizations,
+    onApproved,
+  }: {
+    clientAuthorizations: McpClientAuthorizationsRepositoryContract;
+    onApproved: (ownerId: string) => Promise<void>;
+  }) {
+    this.onApproved = onApproved;
     this.clientAuthorizations = clientAuthorizations;
   }
 
@@ -38,7 +47,7 @@ export class McpClientAuthorizationsService {
     if (!client) {
       return { state: 'not_found' as const };
     }
-    return await this.clientAuthorizations.approve({
+    const result = await this.clientAuthorizations.approve({
       id: mcpClientAuthorizationId({
         ownerId: input.actorId,
         oauthClientId: client.clientId,
@@ -50,6 +59,10 @@ export class McpClientAuthorizationsService {
       verifiedClientId: client.verifiedClientId,
       now: new Date().toISOString(),
     });
+    if (result.state === 'approved') {
+      await this.onApproved(result.clientAuthorization.ownerId);
+    }
+    return result;
   }
 
   async list(input: { actorId: string }) {

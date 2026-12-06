@@ -52,6 +52,7 @@ import { FrontendAssetsService } from '#backend/services/frontend-assets/service
 import { HealthService } from '#backend/services/health/service.ts';
 import { HistoryService } from '#backend/services/history/service.ts';
 import { HypermediaRetrievalService } from '#backend/services/hypermedia-retrieval/service.ts';
+import { seedGettingStarted } from '#backend/services/knowledge-pages/seed-getting-started.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { McpClientAuthorizationsService } from '#backend/services/mcp-client-authorizations/service.ts';
@@ -143,10 +144,13 @@ try {
     pages: pagesRepository,
     storage,
   });
-  const profilesService = new KnowledgeProfilesService(new KnowledgeProfilesRepository(database));
-  const mcpClientAuthorizationsService = new McpClientAuthorizationsService(
-    new McpClientAuthorizationsRepository(database),
-  );
+  const profilesRepository = new KnowledgeProfilesRepository(database);
+  const profilesService = new KnowledgeProfilesService(profilesRepository);
+  const mcpClientAuthorizationsService = new McpClientAuthorizationsService({
+    clientAuthorizations: new McpClientAuthorizationsRepository(database),
+    onApproved: (ownerId) =>
+      seedGettingStarted({ ownerId, profiles: profilesRepository, pages: pagesService }),
+  });
   const mcpTransport = createMcpTransport({
     createServer: ({ principal }) =>
       createContextUseMcpServer({

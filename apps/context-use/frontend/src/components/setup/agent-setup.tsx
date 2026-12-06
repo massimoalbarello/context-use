@@ -5,16 +5,11 @@ import claudeLogoUrl from '../../assets/claude.svg';
 import { CopyablePrompt } from '../copyable-prompt';
 import { CopyableValue } from '../copyable-value';
 import { Card, CardContent } from '../ui/card';
-import INITIAL_CONTEXT_PROMPT from './initial-context-prompt.md?raw';
 
 const MCP_SERVER_NAME = 'Context Use';
 
 export function agentConnectionHelpPrompt(mcpServerUrl: string): string {
   return `Guide me in setting up the Context Use MCP connector in this agent. Give me concise, numbered steps to add ${mcpServerUrl} as a custom Streamable HTTP MCP server named “Context Use”, connect it, and approve the OAuth request in my browser. Finish by helping me confirm that the Context Use tools are available.`;
-}
-
-export function initialContextPrompt(): string {
-  return INITIAL_CONTEXT_PROMPT.trim();
 }
 
 function McpServerDetails({ serverUrl }: { serverUrl: string }) {
@@ -32,7 +27,6 @@ export function AgentSetup({ mcpServerUrl }: { mcpServerUrl: string }) {
   const [manualSetupOpen, setManualSetupOpen] = useState(false);
   const manualSetupId = useId();
   const connectionHelpPrompt = agentConnectionHelpPrompt(mcpServerUrl);
-  const contextPrompt = initialContextPrompt();
   const claudeConnectionUrl = new URL('https://claude.ai/customize/connectors');
   claudeConnectionUrl.search = new URLSearchParams({
     modal: 'add-custom-connector',
@@ -108,43 +102,17 @@ export function AgentSetup({ mcpServerUrl }: { mcpServerUrl: string }) {
         >
           2
         </span>
-        <section className="grid min-w-0 gap-4" aria-labelledby="import-memories-heading">
+        <section className="grid min-w-0 gap-4" aria-labelledby="start-walkthrough-heading">
           <div className="grid gap-1">
-            <h2 id="import-memories-heading" className="font-semibold text-xl">
-              Import memories from your favorite agent
+            <h2 id="start-walkthrough-heading" className="font-semibold text-xl">
+              Start in your agent
             </h2>
             <p className="text-muted-foreground leading-relaxed">
-              Once connected, paste this prompt into your agent. It will import the memories and
-              user context already available to your agent into this empty Context Use instance.
+              After connecting, send this message to create your profile, start a project page, and
+              save a document together.
             </p>
           </div>
-
-          <CopyablePrompt
-            ariaLabel="Initial context prompt"
-            copyLabel="Copy context prompt"
-            copiedLabel="Context prompt copied"
-            rows={18}
-            buttonVariant="default"
-            buttonSize="lg"
-            value={contextPrompt}
-          />
-        </section>
-      </li>
-
-      <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-4">
-        <span
-          aria-hidden="true"
-          className="flex size-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground text-sm"
-        >
-          3
-        </span>
-        <section className="grid gap-1" aria-labelledby="refresh-page-heading">
-          <h2 id="refresh-page-heading" className="font-semibold text-xl">
-            Refresh the page
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Refresh this page when the import is complete.
-          </p>
+          <CopyableValue label="Conversation starter" value="Get me started with Context Use." />
         </section>
       </li>
     </ol>
