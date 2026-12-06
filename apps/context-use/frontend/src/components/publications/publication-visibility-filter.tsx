@@ -1,8 +1,8 @@
-import { useId } from 'react';
 import {
   PUBLICATION_VISIBILITIES,
   type PublicationVisibility,
-} from '#backend/models/publications/model.ts';
+} from '@context-use/context-use/client';
+import { useId } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
 const LABELS: Record<PublicationVisibility, string> = {

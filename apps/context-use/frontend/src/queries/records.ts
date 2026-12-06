@@ -1,5 +1,5 @@
+import type { RecordListFilters } from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { RecordListFilters } from '#backend/models/records/model.ts';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
 import { searchHypermedia } from './hypermedia-search';

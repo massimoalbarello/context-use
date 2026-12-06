@@ -1,0 +1,8 @@
+export { McpAssetSchema, McpAssetTransferRequestSchema } from '#backend/routes/mcp/assets/model.ts';
+export { PreviewAddressSchema } from '#backend/routes/mcp/coordinates.ts';
+export { McpEntitySchema } from '#backend/routes/mcp/entities/model.ts';
+export {
+  KnowledgePageListOutputSchema,
+  McpKnowledgePageSchema,
+} from '#backend/routes/mcp/pages/model.ts';
+export { MCP_READ_TOOL_ANNOTATIONS } from '#backend/routes/mcp/tool-annotations.ts';

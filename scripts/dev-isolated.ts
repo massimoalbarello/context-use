@@ -13,7 +13,10 @@ const HANGUP_EXIT_CODE = 129;
 const APP_START_TIMEOUT_MS = 90_000;
 const APP_PROBE_TIMEOUT_MS = 1_000;
 const APP_PROBE_INTERVAL_MS = 200;
-const ISOLATED_DEVELOPMENT_SEED_FOLDER = join(import.meta.dir, '../apps/context-use/demo/fixtures');
+const ISOLATED_DEVELOPMENT_SEED_FOLDER = join(
+  import.meta.dir,
+  '../fixtures/context-use-demo/fixtures',
+);
 const ISOLATED_DEVELOPMENT_SEED_SCRIPT = join(ISOLATED_DEVELOPMENT_SEED_FOLDER, 'seed.py');
 const seedIsolatedData = Bun.argv.includes('--seed');
 

@@ -1,4 +1,4 @@
-import { isEmbeddableAssetMedia, isVideoAssetMedia } from '#backend/models/assets/presentation.ts';
+import { isEmbeddableAssetMedia, isVideoAssetMedia } from '@context-use/context-use/client';
 export function assetContentUrl({
   readableId,
   includeArchived = false,

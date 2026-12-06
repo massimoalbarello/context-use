@@ -1,5 +1,8 @@
+import type { ContextUse } from '@context-use/context-use';
 import { type Treaty, treaty } from '@elysiajs/eden';
-import type { DashboardApp as App } from '../../../server/app.ts';
+
+type App = ContextUse['app'];
+
 import { applicationOrigin } from './application-origin';
 
 // Same origin in both environments: in production the backend serves the frontend,

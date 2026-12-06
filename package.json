@@ -6,7 +6,8 @@
     "packages": [
       "apps/*",
       "packages/*",
-      "apps/context-use/backend"
+      "tests/context-use",
+      "fixtures/context-use-demo"
     ],
     "catalog": {
       "@better-auth/passkey": "^1.7.2",
@@ -19,6 +20,7 @@
     "dev:isolated": "bun run scripts/dev-isolated.ts",
     "dev:isolated:seeded": "bun run scripts/dev-isolated.ts --seed",
     "build:instance": "bun run --bun turbo build:instance --filter=@repo/context-use",
+    "build:instance:packed": "bash scripts/build-packed-instance.sh",
     "build:demo": "bun run --bun turbo build:demo --filter=@repo/context-use",
     "build:landing": "bun run --bun turbo build --filter=@repo/landing",
     "deploy:instance": "bun --filter @repo/context-use --elide-lines 0 deploy:instance",
@@ -27,7 +29,7 @@
     "check:types": "bun run --bun turbo check:types",
     "check:codestyle": "bun run --bun biome check",
     "check:frontend": "node node_modules/eslint/bin/eslint.js apps/context-use/frontend/src",
-    "check:backend": "node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config apps/context-use/backend/dependency-cruiser.config.mjs apps/context-use/backend/src apps/context-use/frontend/src",
+    "check:backend": "node node_modules/dependency-cruiser/bin/dependency-cruiser.mjs --config packages/context-use/dependency-cruiser.config.mjs packages/context-use/src apps/context-use/frontend/src apps/context-use/server apps/context-use/scripts",
     "check:all": "bun run --parallel check:types check:codestyle check:frontend check:backend",
     "check:commit-message": "bun run --bun commitlint",
     "test": "bun run --bun turbo test",

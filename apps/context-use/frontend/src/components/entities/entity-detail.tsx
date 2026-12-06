@@ -1,8 +1,8 @@
+import { ENTITY_TYPE_LABELS, publicResourcePath } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { type UseQueryResult, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ENTITY_TYPE_LABELS } from '#backend/models/entities/model.ts';
 import { useArchiveEntity } from '../../lib/hooks/use-archive-entity';
 import { useEntity } from '../../lib/hooks/use-entity';
 import { usePublicationApproval } from '../../lib/hooks/use-publication-approval';
@@ -226,7 +226,7 @@ function EntityPublicationActions({
   return (
     <>
       {publicId && (
-        <ViewPublicLink size="lg" href={`/public/entities/${encodeURIComponent(publicId)}`} />
+        <ViewPublicLink size="lg" href={publicResourcePath({ kind: 'entity', publicId })} />
       )}
       <Button variant="outline" size="lg" disabled={unavailable} onClick={onReview}>
         {isPublic ? 'Unpublish' : 'Publish'}

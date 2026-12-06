@@ -1,9 +1,8 @@
+import type { PublicationVisibility } from '@context-use/context-use/client';
+import { EMBEDDABLE_ASSET_MEDIA_TYPES, MAX_ASSET_MEBIBYTES } from '@context-use/context-use/client';
 import { Button, buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { useState } from 'react';
-import { MAX_ASSET_MEBIBYTES } from '#backend/models/assets/model.ts';
-import { EMBEDDABLE_ASSET_MEDIA_TYPES } from '#backend/models/assets/presentation.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
 import { useImageAssetSuggestions } from '../../lib/hooks/use-assets';
 import type { AssetSummary } from '../../queries/assets';
 import { AssetCardContent } from '../assets/asset-link';

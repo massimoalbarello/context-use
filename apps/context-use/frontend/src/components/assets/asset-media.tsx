@@ -1,6 +1,6 @@
+import { assetPreviewKind } from '@context-use/context-use/client';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { assetPreviewKind } from '#backend/models/assets/presentation.ts';
 import { assetContentUrl } from '../../lib/asset-presentation';
 import { MAX_DOCUMENT_PREVIEW_BYTES } from '../../lib/document-preview';
 import { assetDocumentQueryOptions } from '../../queries/assets';

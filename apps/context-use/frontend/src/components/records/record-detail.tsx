@@ -1,3 +1,4 @@
+import { publicResourcePath } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { usePublicationApproval } from '../../lib/hooks/use-publication-approval';
@@ -86,7 +87,10 @@ function RecordDetailContent({
                 {isPublic && publication.data.publicId && (
                   <ViewPublicLink
                     size="sm"
-                    href={`/public/records/${encodeURIComponent(publication.data.publicId)}`}
+                    href={publicResourcePath({
+                      kind: 'record',
+                      publicId: publication.data.publicId,
+                    })}
                   />
                 )}
                 <Button

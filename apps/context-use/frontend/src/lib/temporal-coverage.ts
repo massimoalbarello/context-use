@@ -2,7 +2,7 @@ import {
   InvalidTemporalCoverageError,
   parseTemporalCoverage,
   type TemporalCalendarDate,
-} from '#backend/models/knowledge-pages/temporal-coverage.ts';
+} from '@context-use/context-use/client';
 
 export type CalendarDateRange = { from: string; to: string };
 export type TransportedTemporalCoverage = string | Date;

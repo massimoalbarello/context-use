@@ -1,6 +1,6 @@
+import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useState } from 'react';
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from '#backend/models/assets/model.ts';
 import { DuplicateResourceNameError } from '../../lib/api-error';
 import { useCreateAsset } from '../../lib/hooks/use-create-asset';
 import { useRemoveEntityImage, useSetEntityImage } from '../../lib/hooks/use-entity-image';

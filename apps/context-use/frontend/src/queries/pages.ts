@@ -1,7 +1,10 @@
+import type {
+  KnowledgePageIntervalFilter,
+  PublicationVisibility,
+  ResourceStatus,
+  UnarchiveResult,
+} from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { KnowledgePageIntervalFilter } from '#backend/models/knowledge-pages/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus, UnarchiveResult } from '#backend/models/resource-archiving/model.ts';
 import { api } from '../lib/api';
 import { ApiStatus, apiErrorMessage, DuplicateResourceNameError } from '../lib/api-error';
 import { type CalendarDateRange, calendarDateRangeExpression } from '../lib/temporal-coverage';

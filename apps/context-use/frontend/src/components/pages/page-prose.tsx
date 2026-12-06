@@ -1,8 +1,7 @@
+import { remarkAssetLayout, remarkTables } from '@context-use/context-use/markdown';
 import { cn } from '@repo/ui/class-names';
 import { createContext, type ReactNode, type Ref, useContext } from 'react';
 import ReactMarkdown, { type Components, defaultUrlTransform } from 'react-markdown';
-import { remarkAssetLayout } from '#backend/models/markdown/asset-layout.ts';
-import { remarkTables } from '#backend/models/markdown/tables.ts';
 import { internalLink } from '../../lib/internal-link';
 import { markdownBodyComponents } from '../markdown/markdown-body';
 import { headingId } from '../markdown/markdown-heading';

@@ -1,4 +1,4 @@
-import { runContextUseCron } from '@context-use/headless/cron';
+import { runContextUseCron } from '@context-use/context-use/cron';
 
 if (await runContextUseCron()) {
   process.exit(0);

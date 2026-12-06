@@ -1,11 +1,11 @@
-import { Button } from '@repo/ui/button';
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import {
   ENTITY_TYPE_FILTER_LABELS,
   ENTITY_TYPE_FILTERS,
   type EntityTypeFilter,
   MAX_ENTITY_NAME_LENGTH,
-} from '#backend/models/entities/model.ts';
+} from '@context-use/context-use/client';
+import { Button } from '@repo/ui/button';
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { EntityList } from '../components/entities/entity-list';
 import { CollectionWorkspace } from '../components/knowledge/collection-workspace';
 import { KeywordFilter } from '../components/knowledge/keyword-filter';

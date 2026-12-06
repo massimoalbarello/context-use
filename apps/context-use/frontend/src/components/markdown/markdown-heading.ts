@@ -1,5 +1,5 @@
+import { normalizeKnowledgeHeadingId } from '@context-use/context-use/markdown';
 import { isValidElement, type ReactNode } from 'react';
-import { normalizeKnowledgeHeadingId } from '#backend/models/markdown/headings.ts';
 
 export function markdownTextContent(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') {

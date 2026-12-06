@@ -1,7 +1,6 @@
+import type { PublicationVisibility, ResourceStatus } from '@context-use/context-use/client';
+import { MAX_ASSET_NAME_LENGTH } from '@context-use/context-use/client';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
 import { AssetList } from '../components/assets/asset-list';
 import { CollectionWorkspace } from '../components/knowledge/collection-workspace';
 import { KeywordFilter } from '../components/knowledge/keyword-filter';

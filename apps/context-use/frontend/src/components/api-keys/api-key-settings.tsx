@@ -1,8 +1,8 @@
+import { MAX_API_KEY_NAME_LENGTH } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
 import { Plus, RefreshCwOff } from 'lucide-react';
 import { useId, useState } from 'react';
-import { MAX_API_KEY_NAME_LENGTH } from '#backend/models/api-keys/model.ts';
 import { submitThenChangeValidation } from '../../lib/form-validation';
 import type { ApiKey, CreatedApiKey } from '../../queries/api-keys';
 import { CopyableValue } from '../copyable-value';

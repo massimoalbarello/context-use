@@ -1,5 +1,5 @@
+import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '@context-use/context-use/client';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '#backend/models/hypermedia-retrieval/model.ts';
 import { CollectionWorkspace } from '../components/knowledge/collection-workspace';
 import { KeywordFilter } from '../components/knowledge/keyword-filter';
 import { RecordFilters } from '../components/records/record-filters';

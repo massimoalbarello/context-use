@@ -1,7 +1,7 @@
+import type { UnarchiveBlocker } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { ArchiveRestore } from 'lucide-react';
 import { useRef } from 'react';
-import type { UnarchiveBlocker } from '#backend/models/resource-archiving/model.ts';
 import { useUnarchiveResource } from '../../lib/hooks/use-unarchive-resource';
 import { AssetLink } from '../assets/asset-link';
 import { EntityLink } from '../entities/entity-link';

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AssetFaces } from '@context-use/context-use/client';
 import { startBinary } from '@repo/build-tools/binary-check';
 import { StatusMap } from 'elysia';
-import type { AssetFaces } from '#backend/models/faces/model.ts';
 
 const TEST_TIMEOUT_MS = 40_000;
 

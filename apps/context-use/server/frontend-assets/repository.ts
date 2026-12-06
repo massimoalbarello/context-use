@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { readAssets } from '#backend/lib/assets.ts';
+import { readAssets } from '@context-use/context-use/embedded-files';
 
 declare const PUBLIC_FRONTEND_DIR_NAME: string;
 

@@ -18,16 +18,13 @@ jobs:
       - uses: ./.github/actions/prepare
 
       - name: Cache native engine
-        id: face-engine
         uses: actions/cache@v5
         with:
-          path: apps/context-use/backend/.cache/face-engine-linux
-          key: face-engine-linux-amd64-${{ hashFiles('apps/context-use/backend/native/faces/**', 'apps/context-use/backend/scripts/build-faces.ts', 'apps/context-use/backend/scripts/shared/build-assets.ts', 'apps/context-use/backend/scripts/shared/build-target.ts') }}
+          path: ~/.cache/context-use/face-analyzers
+          key: face-analyzers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/context-use/native/faces/**', 'packages/context-use/scripts/build-faces.ts') }}
 
-      - name: Build
-        env:
-          FACE_ENGINE_CACHE_HIT: ${{ steps.face-engine.outputs.cache-hit }}
-        run: bun run build:instance
+      - name: Build and test the dashboard with the packed library
+        run: bun run build:instance:packed
 
       - name: Start sync scheduler
         run: |
@@ -39,7 +36,7 @@ jobs:
         run: bun --filter @repo/context-use test:binary:instance
 
       - name: Verify packed headless library
-        run: bun --filter @repo/context-use test:package
+        run: bun --filter @repo/context-use-integration test:package
 
       - name: Prepare nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

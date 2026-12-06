@@ -14,7 +14,7 @@
       "!**/bun.lock",
       "!**/*.lock",
       "!**/*.svg",
-      "!apps/context-use/backend/src/queries.gen.ts",
+      "!packages/context-use/src/queries.gen.ts",
       "!apps/context-use/server/public/styles.gen.ts",
       "!apps/context-use/frontend/src/routeTree.gen.ts",
       "!apps/context-use/server/mcp-app/html.gen.ts"
@@ -97,6 +97,22 @@
   },
   "overrides": [
     {
+      "includes": [
+        "packages/context-use/build.ts",
+        "packages/context-use/src/main.ts",
+        "packages/context-use/src/client.ts",
+        "packages/context-use/src/mcp.ts",
+        "packages/context-use/src/markdown.ts"
+      ],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noBarrelFile": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.ts", "**/*.tsx"],
       "linter": {
         "rules": {
@@ -118,10 +134,10 @@
     },
     {
       "includes": [
-        "apps/context-use/backend/src/models/**/*.ts",
-        "apps/context-use/backend/src/services/**/*.ts",
-        "apps/context-use/backend/src/routes/**/*.ts",
-        "apps/context-use/backend/src/app.ts"
+        "packages/context-use/src/models/**/*.ts",
+        "packages/context-use/src/services/**/*.ts",
+        "packages/context-use/src/routes/**/*.ts",
+        "packages/context-use/src/app.ts"
       ],
       "linter": {
         "rules": {

@@ -22,7 +22,7 @@ the owner of the instance. Context Use generates its auth secret inside the conf
 directory; set `BETTER_AUTH_SECRET` only when you need to supply your own.
 
 Local face recognition is optional. To enable it, run
-`bun --filter @repo/context-use build:faces:host` with CMake 3.24+ and a C++ toolchain installed.
+`bun --filter @context-use/context-use build:faces:host` with CMake 3.24+ and a C++ toolchain installed.
 
 ## Deploy it on nibrun
 

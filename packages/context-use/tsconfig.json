@@ -1,0 +1,15 @@
+{
+  "extends": "../typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"]
+  },
+  "include": [
+    "src",
+    "build.ts",
+    "cron.ts",
+    "scripts",
+    "sqlgen.config.ts",
+    "test"
+  ]
+}

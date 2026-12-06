@@ -1,8 +1,5 @@
+import { RESOURCE_STATUSES, type ResourceStatus } from '@context-use/context-use/client';
 import { useId } from 'react';
-import {
-  RESOURCE_STATUSES,
-  type ResourceStatus,
-} from '#backend/models/resource-archiving/model.ts';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
 export function ResourceStatusFilter({

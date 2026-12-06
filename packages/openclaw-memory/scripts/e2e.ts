@@ -570,7 +570,7 @@ config.models={providers:{fixture:{baseUrl:${JSON.stringify(`${model.origin}/v1`
       mimeType: 'video/mp4',
       bytes: Buffer.from(
         await Bun.file(
-          join(repo, 'apps/context-use/demo/fixtures/assets/synthetic-iphone-rehearsal.mp4'),
+          join(repo, 'fixtures/context-use-demo/fixtures/assets/synthetic-iphone-rehearsal.mp4'),
         ).arrayBuffer(),
       ),
     },
@@ -579,7 +579,7 @@ config.models={providers:{fixture:{baseUrl:${JSON.stringify(`${model.origin}/v1`
       mimeType: 'application/pdf',
       bytes: Buffer.from(
         await Bun.file(
-          join(repo, 'apps/context-use/demo/fixtures/assets/synthetic-iphone-rehearsal.pdf'),
+          join(repo, 'fixtures/context-use-demo/fixtures/assets/synthetic-iphone-rehearsal.pdf'),
         ).arrayBuffer(),
       ),
     },

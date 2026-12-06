@@ -1,6 +1,9 @@
+import type {
+  PublicationVisibility,
+  ResourceStatus,
+  UnarchiveResult,
+} from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { PublicationVisibility } from '#backend/models/publications/model.ts';
-import type { ResourceStatus, UnarchiveResult } from '#backend/models/resource-archiving/model.ts';
 import { api } from '../lib/api';
 import { ApiStatus, apiErrorMessage, DuplicateResourceNameError } from '../lib/api-error';
 import { assetContentUrl } from '../lib/asset-presentation';

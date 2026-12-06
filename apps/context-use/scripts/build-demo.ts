@@ -1,22 +1,20 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { LocalFaceAnalyzer } from '#backend/lib/face-analysis/local-analyzer.ts';
-import { prepareSyncBuild } from '../backend/scripts/shared/build-sync';
-import { BACKEND_BUILD_TARGET } from '../backend/scripts/shared/build-target';
-import { seedDemoSnapshot } from '../demo/seed';
+import { getContextUseBuildOptions } from '@context-use/context-use/build';
+import { BACKEND_BUILD_TARGET } from '@repo/build-tools/build-target';
+import { buildDemoSnapshot } from '@repo/context-use-demo/seed';
 
 const output = join(import.meta.dir, '../dist');
 const snapshot = join(output, 'demo/demo-seed');
 const frontend = join(output, 'demo/public');
-// Keep downloaded models outside the snapshot embedded in the public binary.
-const analyzer = new LocalFaceAnalyzer({
-  dataFolder: join(import.meta.dir, '../demo/.cache/faces'),
-});
 await rm(snapshot, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-const syncBuild = await prepareSyncBuild();
+const syncBuild = await getContextUseBuildOptions();
 try {
-  await seedDemoSnapshot({ dataFolder: snapshot, analyzer });
+  await buildDemoSnapshot({
+    dataFolder: snapshot,
+    cacheDirectory: join(output, '../demo/.cache/faces'),
+  });
   const result = await Bun.build({
     external: syncBuild.external,
     plugins: syncBuild.plugins,
@@ -39,6 +37,5 @@ try {
   console.log(`Built ${join(output, 'context-use-demo')}`);
 } finally {
   await syncBuild.dispose();
-  await analyzer.close();
   await rm(snapshot, { recursive: true, force: true });
 }

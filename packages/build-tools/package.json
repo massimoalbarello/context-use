@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     "./binary-check": "./src/binary-check.ts",
-    "./deploy-nibrun": "./src/deploy-nibrun.ts"
+    "./deploy-nibrun": "./src/deploy-nibrun.ts",
+    "./build-target": "./src/build-target.ts"
   },
   "scripts": {
     "check:types": "bun run --bun tsc",

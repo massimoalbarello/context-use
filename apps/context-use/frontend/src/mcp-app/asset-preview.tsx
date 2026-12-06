@@ -1,7 +1,7 @@
+import { assetPreviewKind } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { assetPreviewKind } from '#backend/models/assets/presentation.ts';
 import { AssetDocument } from '../components/assets/asset-document';
 import { AssetPlayer } from '../components/assets/asset-player';
 import { AssetPreviewContent } from '../components/assets/asset-preview-content';

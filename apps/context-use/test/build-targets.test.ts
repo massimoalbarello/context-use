@@ -73,9 +73,9 @@ test(
         `
     import { readdir } from 'node:fs/promises';
     import { join } from 'node:path';
-    import { prepareSyncBuild } from './backend/scripts/shared/build-sync.ts';
+    import { getContextUseBuildOptions } from '@context-use/context-use/build';
     const graphs = {};
-    const syncBuild = await prepareSyncBuild();
+    const syncBuild = await getContextUseBuildOptions();
     try {
       for (const entry of ${JSON.stringify(entries)}) {
         const options = entry !== '../landing/src/server.ts'
@@ -153,19 +153,20 @@ test(
     expect(
       graphs['demo/main.ts']!.filter(
         (path) =>
-          /\/(local-analyzer|model-files|seed)\.ts$/.test(path) || path.includes('/fixtures/'),
+          /\/(local-analyzer|model-files|seed)\.ts$/.test(path) ||
+          path.includes('/context-use-demo/fixtures/'),
       ),
     ).toEqual([]);
     expect(
       graphs['demo/main.ts']!.filter((path) =>
-        /backend\/src\/(app\.ts|routes\/(api\/(controller\.ts|auth\/|api-keys\/|mcp\/|owner-registration\/|public-site\/)|auth-discovery\/|mcp\/|public\/|sync-callbacks\.ts))/.test(
+        /packages\/context-use\/src\/(app\.ts|routes\/(api\/(controller\.ts|auth\/|api-keys\/|mcp\/|owner-registration\/|public-site\/)|auth-discovery\/|mcp\/|public\/|sync-callbacks\.ts))/.test(
           path,
         ),
       ),
     ).toEqual([]);
     expect(
       graphs['../landing/src/server.ts']!.filter((path) =>
-        /context-use\/(backend|frontend)\//.test(path),
+        /(?:packages\/context-use\/|apps\/context-use\/(?:frontend|server)\/)/.test(path),
       ),
     ).toEqual([]);
   },
@@ -175,18 +176,14 @@ test(
 const BUILD_PLANS = [
   {
     command: 'build:instance',
-    tasks: [
-      '@repo/context-use#build:client',
-      '@repo/context-use#build:faces',
-      '@repo/context-use#build:instance',
-    ],
+    tasks: ['@repo/context-use#build:client', '@repo/context-use#build:instance'],
   },
   {
     command: 'build:demo',
     tasks: [
       '@repo/context-use#build:demo',
       '@repo/context-use#build:demo:client',
-      '@repo/context-use#build:faces:host',
+      '@context-use/context-use#build:faces:host',
     ],
   },
   { command: 'build:landing', tasks: ['@repo/landing#build'] },
@@ -212,7 +209,7 @@ test.each(BUILD_PLANS)(
         .filter((task) => task.command !== '<NONEXISTENT>')
         .map((task) => task.taskId)
         .sort(),
-    ).toEqual(tasks);
+    ).toEqual(tasks.toSorted());
   },
   BUILD_TEST_TIMEOUT_MS,
 );

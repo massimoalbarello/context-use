@@ -7,12 +7,16 @@
       "outputs": ["dist/**"]
     },
     "build:instance": {
-      "dependsOn": ["^build", "build:client", "build:faces"],
+      "dependsOn": ["^build", "build:client"],
       "env": ["BUILD_TARGET"],
       "outputs": ["dist/context-use"]
     },
     "build:demo": {
-      "dependsOn": ["^build", "build:demo:client", "build:faces:host"],
+      "dependsOn": [
+        "^build",
+        "build:demo:client",
+        "@context-use/context-use#build:faces:host"
+      ],
       "env": ["BUILD_TARGET"],
       "outputs": ["dist/context-use-demo"]
     },
@@ -24,28 +28,10 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/demo/public/**"]
     },
-    "build:faces": {
-      "passThroughEnv": ["FACE_ENGINE_CACHE_HIT"],
-      "outputLogs": "new-only",
-      "inputs": [
-        "backend/native/faces/**",
-        "backend/scripts/build-faces.ts",
-        "backend/scripts/shared/**"
-      ],
-      "env": ["BUILD_TARGET"],
-      "outputs": [
-        "backend/.cache/face-engine-linux/**",
-        "backend/.cache/face-engine-host/**"
-      ]
-    },
     "build:faces:host": {
       "outputLogs": "new-only",
-      "inputs": [
-        "backend/native/faces/**",
-        "backend/scripts/build-faces.ts",
-        "backend/scripts/shared/**"
-      ],
-      "outputs": ["backend/.cache/face-engine-host/**"]
+      "inputs": ["native/faces/**", "scripts/build-faces.ts"],
+      "outputs": [".cache/face-engine-host/**"]
     },
     "check:types": {
       "dependsOn": ["^check:types"]

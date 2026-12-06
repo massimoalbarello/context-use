@@ -1,0 +1,184 @@
+import { expect, test } from 'bun:test';
+import { chmod, cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startBinary } from '@repo/build-tools/binary-check';
+import { StatusMap } from 'elysia';
+import { testPasskey } from '../../packages/context-use/test/support/test-passkey.ts';
+
+// A clean installation compiles OpenCV before building the host.
+const TEST_TIMEOUT_MS = 900_000;
+const MODEL_POLL_INTERVAL_MS = 200;
+const MODEL_CHECK_TIMEOUT_MS = 90_000;
+const EXECUTABLE_MODE = 0o755;
+const origin = 'http://localhost';
+
+function cookies(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+}
+
+test(
+  'an external Bun host can persist private context and reopen it as a standalone binary',
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'cu-pkg-'));
+    const source = join(directory, 'source');
+    const runtime = join(directory, 'runtime');
+    try {
+      await mkdir(runtime);
+      await cp(join(import.meta.dir, 'headless-host'), source, { recursive: true });
+      const packageDirectory = join(import.meta.dir, '../../packages/context-use');
+      await Bun.$`bun pm pack --filename ${join(source, 'headless.tgz')} --quiet`
+        .cwd(packageDirectory)
+        .quiet();
+      await Bun.write(
+        join(source, 'package.json'),
+        JSON.stringify({
+          private: true,
+          type: 'module',
+          devDependencies: { typescript: '^7.0.2', '@types/bun': '^1.4.0' },
+          dependencies: { '@context-use/context-use': 'file:./headless.tgz', elysia: '^1.4.30' },
+        }),
+      );
+      await Bun.$`bun install --registry https://registry.npmjs.org`.cwd(source).quiet();
+      await Bun.$`bun run --bun tsc --noEmit --strict --skipLibCheck --module preserve --target esnext --allowImportingTsExtensions main.ts build.ts`
+        .cwd(source)
+        .quiet();
+      const entry = join(source, 'main.ts');
+      await chmod(entry, EXECUTABLE_MODE);
+      let cookie: string;
+      let path: string;
+      let publicPath: string;
+      const device = testPasskey('localhost');
+      const markdown = '# An external host\n\nA page saved by the owner.';
+      {
+        await using host = await startBinary({ executable: entry, cwd: runtime });
+        expect(await (await host.request({ path: '/' })).text()).toBe('External host');
+        expect(await (await host.request({ path: '/robots.txt' })).text()).toBe(
+          'User-agent: *\nAllow: /\n',
+        );
+        expect((await host.request({ path: '/sitemap.xml' })).status).toBe(StatusMap['Not Found']);
+        const guide = await host.request({ path: '/llms.txt' });
+        expect(guide.status).toBe(StatusMap.OK);
+        const guideText = await guide.text();
+        expect(guideText).toContain('/public/directory');
+        expect(guideText).not.toContain('/sitemap.xml');
+        const homepage = await host.request({ path: '/public' });
+        expect(homepage.headers.get('content-type')).toContain('text/markdown');
+        expect(await homepage.text()).toContain('[Browse public content](/public/directory)');
+        expect((await host.request({ path: '/public/directory' })).status).toBe(StatusMap.OK);
+        expect((await host.request({ path: '/public/entities/unknown' })).status).toBe(
+          StatusMap['Not Found'],
+        );
+        expect((await host.request({ path: '/app/login' })).status).toBe(StatusMap['Not Found']);
+        expect((await host.request({ path: '/api/pages' })).status).toBe(StatusMap.Unauthorized);
+        const options = await host.request({ path: '/api/auth/passkey/generate-register-options' });
+        const { challenge } = await options.json();
+        const registration = await host.request({
+          path: '/api/auth/passkey/verify-registration',
+          method: 'POST',
+          headers: { origin, cookie: cookies(options), 'content-type': 'application/json' },
+          body: JSON.stringify({
+            response: device.registration({ origin, challenge }),
+            createSession: true,
+          }),
+        });
+        expect(registration.status).toBe(StatusMap.OK);
+        cookie = cookies(registration);
+        const created = await host.request({
+          path: '/api/pages',
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ markdown, changeMessage: 'Save a page from the host' }),
+        });
+        expect(created.status).toBe(StatusMap.Created);
+        const { readableId } = await created.json();
+        path = `/api/pages/${readableId}`;
+        const revision = await host.request({ path: `${path}/revisions/1`, headers: { cookie } });
+        expect(revision.status).toBe(StatusMap.OK);
+        expect((await revision.json()).markdown).toBe(markdown);
+        const previewPath = `${path}/revisions/1/publication-preview`;
+        const anonymous = await host.request({ path: previewPath });
+        expect(anonymous.status, await anonymous.text()).toBe(StatusMap.Unauthorized);
+        const preview = await host.request({ path: previewPath, headers: { cookie } });
+        expect(preview.status, await preview.clone().text()).toBe(StatusMap.OK);
+        const projected = await preview.json();
+        expect(projected.markdown.trim()).toBe(markdown);
+        expect(projected.html).toBeUndefined();
+        const approve = await host.request({
+          path: '/api/publications/approvals',
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            resourceType: 'page',
+            action: 'publish',
+            readableId,
+            revisionNumber: 1,
+          }),
+        });
+        expect(approve.status).toBe(StatusMap.OK);
+        const approval = await approve.json();
+        const complete = await host.request({
+          path: `/api/publications/approvals/${approval.approvalId}/complete`,
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            assertion: device.authentication({ origin, challenge: approval.options.challenge }),
+          }),
+        });
+        expect(complete.status).toBe(StatusMap.OK);
+        const directory = await (await host.request({ path: '/public/directory' })).text();
+        publicPath = directory.match(/\[An external host\]\(([^)]+)\)/)?.[1] ?? '';
+        expect(publicPath).toBeTruthy();
+        await host.stop();
+      }
+      await Bun.$`bun run build.ts`.cwd(source).quiet();
+      const executable = join(runtime, 'host');
+      await cp(join(source, 'host'), executable);
+      await rm(source, { recursive: true });
+      await using binary = await startBinary({
+        executable,
+        cwd: runtime,
+        env: { XDG_CACHE_HOME: join(runtime, 'empty-cache') },
+      });
+      expect((await binary.request({ path })).status).toBe(StatusMap.Unauthorized);
+      const published = await binary.request({ path: publicPath });
+      expect(published.headers.get('content-type')).toContain('text/markdown');
+      expect((await published.text()).trim()).toBe(markdown);
+      const restored = await binary.request({ path, headers: { cookie } });
+      expect(restored.status).toBe(StatusMap.OK);
+      expect((await restored.json()).markdown).toBe(markdown);
+      expect((await binary.request({ path: '/mcp', method: 'POST' })).status).toBe(
+        StatusMap.Unauthorized,
+      );
+      const check = await binary.request({
+        path: '/api/face-recognition/model/check',
+        method: 'POST',
+        headers: { origin, cookie },
+      });
+      expect(check.status).toBe(StatusMap.OK);
+      const deadline = AbortSignal.timeout(MODEL_CHECK_TIMEOUT_MS);
+      for (;;) {
+        deadline.throwIfAborted();
+        const status = await binary.request({
+          path: '/api/face-recognition/processing',
+          headers: { cookie },
+        });
+        expect(status.status).toBe(StatusMap.OK);
+        const { model } = await status.json();
+        expect(model.error).toBeNull();
+        if (model.state === 'ready') {
+          expect(model.downloaded).toBe(true);
+          break;
+        }
+        await Bun.sleep(MODEL_POLL_INTERVAL_MS);
+      }
+      await binary.stop();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+  TEST_TIMEOUT_MS,
+);

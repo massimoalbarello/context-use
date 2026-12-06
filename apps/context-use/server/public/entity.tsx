@@ -1,45 +1,30 @@
-import { ENTITY_TYPE_LABELS, type EntityType } from '#backend/models/entities/model.ts';
+import type { PublicHtmlRenderer } from '@context-use/context-use';
+import { ENTITY_TYPE_LABELS } from '@context-use/context-use/client';
 import { publicDocument } from './document.tsx';
 
 export function publicEntityHtml({
   name,
-  publicId,
+  markdownUrl,
   canonicalUrl,
   siteName,
   description,
   entityType,
-  imagePublicId,
+  imageUrl,
   pages,
   modifiedAt,
-}: {
-  modifiedAt: string;
-  name: string;
-  publicId: string;
-  canonicalUrl: string;
-  siteName?: string;
-  description: string;
-  entityType: EntityType | null;
-  imagePublicId: string | null;
-  pages: { publicId: string; title: string }[];
-}): string {
+}: Parameters<PublicHtmlRenderer['entity']>[0]): string {
   return publicDocument({
     title: name,
     description,
     canonicalUrl,
     siteName,
-    markdownUrl: `/public/entities/${encodeURIComponent(publicId)}/markdown`,
+    markdownUrl,
     modifiedAt,
     children: (
       <article>
         <header className="entity-identity">
-          {imagePublicId ? (
-            <img
-              className="entity-portrait"
-              src={`/public/assets/${encodeURIComponent(imagePublicId)}`}
-              alt={name}
-              width="160"
-              height="160"
-            />
+          {imageUrl ? (
+            <img className="entity-portrait" src={imageUrl} alt={name} width="160" height="160" />
           ) : null}
           <div>
             {entityType ? <p className="entity-type">{ENTITY_TYPE_LABELS[entityType]}</p> : null}
@@ -52,8 +37,8 @@ export function publicEntityHtml({
           {pages.length ? (
             <ul>
               {pages.map((page) => (
-                <li key={page.publicId}>
-                  <a href={`/public/pages/${encodeURIComponent(page.publicId)}`}>{page.title}</a>
+                <li key={page.url}>
+                  <a href={page.url}>{page.title}</a>
                 </li>
               ))}
             </ul>

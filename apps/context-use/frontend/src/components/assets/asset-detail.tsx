@@ -1,3 +1,4 @@
+import { publicResourcePath } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { useQuery } from '@tanstack/react-query';
@@ -145,7 +146,7 @@ function AssetPublicationActions({
   return (
     <>
       {publicId && (
-        <ViewPublicLink size="lg" href={`/public/assets/${encodeURIComponent(publicId)}`} />
+        <ViewPublicLink size="lg" href={publicResourcePath({ kind: 'asset', publicId })} />
       )}
       <Button variant="outline" size="lg" disabled={unavailable} onClick={onReview}>
         {isPublic ? 'Unpublish' : 'Publish'}

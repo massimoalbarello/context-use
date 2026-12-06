@@ -1,0 +1,9 @@
+{
+  "extends": "../../apps/context-use/tsconfig.json",
+  "include": [
+    "**/*.ts",
+    "../../apps/context-use/demo",
+    "../../apps/context-use/scripts/build-demo.ts"
+  ],
+  "exclude": ["**/node_modules", "**/.cache"]
+}
