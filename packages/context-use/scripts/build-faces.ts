@@ -1,4 +1,5 @@
-import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { clearLine, cursorTo } from 'node:readline';
 
@@ -25,11 +26,30 @@ async function printFailureDiagnostics({ error, logPath }: { error: unknown; log
   }
 }
 
-async function buildFaceAnalyzer({ host }: { host: boolean }) {
-  const destination = join(packageRoot, '.cache', host ? 'face-engine-host' : 'face-engine-linux');
-  const build = join(packageRoot, '.cache', host ? 'face-build-host' : 'face-build-linux');
+function isHostTarget(target: string) {
+  if (target === 'host') {
+    return true;
+  }
+  if (/^bun-linux-x64(?:-(?:baseline|modern))?(?:-(?:glibc|musl))?$/.test(target)) {
+    return false;
+  }
+  throw new Error(
+    `Unsupported face analyzer target ${target}. Use host or a Bun Linux x64 target.`,
+  );
+}
+
+async function buildFaceAnalyzer({
+  host,
+  build,
+  destination,
+  logPath = join(build, 'build.log'),
+}: {
+  host: boolean;
+  build: string;
+  destination: string;
+  logPath?: string;
+}) {
   await mkdir(build, { recursive: true });
-  const logPath = join(build, 'build.log');
   await writeFile(logPath, '');
   const log = Bun.file(logPath).writer();
   const started = performance.now();
@@ -109,14 +129,6 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
         label: 'Building face recognition engine',
         command: ['cmake', '--build', build, '--target', 'face-analyzer', '-j2'],
       });
-      await mkdir(destination, { recursive: true });
-      const temporary = join(destination, `face-analyzer-${Bun.randomUUIDv7()}`);
-      try {
-        await cp(join(build, 'runtime/face-analyzer'), temporary);
-        await rename(temporary, join(destination, 'face-analyzer'));
-      } finally {
-        await rm(temporary, { force: true });
-      }
     } else {
       try {
         await run({ label: 'Checking Docker', command: ['docker', 'info'] });
@@ -138,10 +150,18 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
           'linux/amd64',
           '--progress=plain',
           '--output',
-          `type=local,dest=${destination}`,
+          `type=local,dest=${join(build, 'runtime')}`,
           '.',
         ],
       });
+    }
+    await mkdir(destination, { recursive: true, mode: 0o700 });
+    const temporary = join(destination, `face-analyzer-${Bun.randomUUIDv7()}`);
+    try {
+      await cp(join(build, 'runtime/face-analyzer'), temporary);
+      await rename(temporary, join(destination, 'face-analyzer'));
+    } finally {
+      await rm(temporary, { force: true });
     }
     console.log(`Face recognition ready · ${elapsed()}.`);
   } catch (error) {
@@ -155,18 +175,59 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
   }
 }
 
+/** Resolve a build artifact independently of the host project and the package installation. */
+export async function prepareFaceAnalyzer(
+  target: 'host' | Bun.Build.CompileTarget,
+): Promise<string> {
+  const host = isHostTarget(target);
+  const hasher = new Bun.CryptoHasher('sha256');
+  hasher.update(await Bun.file(import.meta.path).arrayBuffer());
+  const files = Array.from(
+    new Bun.Glob('**/*').scanSync({ cwd: nativeSource, onlyFiles: true }),
+  ).sort();
+  for (const name of files) {
+    hasher.update(name);
+    hasher.update(await Bun.file(join(nativeSource, name)).arrayBuffer());
+  }
+  const cacheRoot = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
+  // All supported Linux compile targets run the same statically linked x64 executable.
+  const platform = host ? `host-${process.platform}-${process.arch}` : 'linux-x64-static';
+  const destination = join(
+    cacheRoot,
+    'context-use',
+    'face-analyzers',
+    platform,
+    hasher.digest('hex'),
+  );
+  const binary = join(destination, 'face-analyzer');
+  if (await Bun.file(binary).exists()) {
+    return binary;
+  }
+
+  // Separate builds can publish the same artifact atomically without sharing compiler state.
+  const scratch = await mkdtemp(join(tmpdir(), 'context-use-face-build-'));
+  const build = join(scratch, 'build');
+  try {
+    await buildFaceAnalyzer({ host, build, destination, logPath: join(scratch, 'build.log') });
+  } catch (error) {
+    await rm(build, { recursive: true, force: true });
+    throw error;
+  }
+  await rm(scratch, { recursive: true, force: true });
+  return binary;
+}
+
 if (import.meta.main) {
   try {
-    const target = process.env.BUILD_TARGET;
-    const host = Bun.argv.includes('--host') || target === 'host';
-    if (!host && target && !target.startsWith('bun-linux-x64')) {
-      throw new Error('The bundled face analyzer supports Linux x64 or BUILD_TARGET=host.');
-    }
-    if (!host && process.env.FACE_ENGINE_CACHE_HIT === 'true') {
-      console.log('Reusing cached Linux face recognition engine.');
-    } else {
-      await buildFaceAnalyzer({ host });
-    }
+    const target = Bun.argv.includes('--host')
+      ? 'host'
+      : process.env.BUILD_TARGET || 'bun-linux-x64';
+    const host = isHostTarget(target);
+    await buildFaceAnalyzer({
+      host,
+      build: join(packageRoot, '.cache', host ? 'face-build-host' : 'face-build-linux'),
+      destination: join(packageRoot, '.cache', host ? 'face-engine-host' : 'face-engine-linux'),
+    });
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

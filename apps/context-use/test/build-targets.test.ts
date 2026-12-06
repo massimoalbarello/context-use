@@ -176,11 +176,7 @@ test(
 const BUILD_PLANS = [
   {
     command: 'build:instance',
-    tasks: [
-      '@repo/context-use#build:client',
-      '@context-use/context-use#build:faces',
-      '@repo/context-use#build:instance',
-    ],
+    tasks: ['@repo/context-use#build:client', '@repo/context-use#build:instance'],
   },
   {
     command: 'build:demo',

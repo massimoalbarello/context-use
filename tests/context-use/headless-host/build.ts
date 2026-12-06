@@ -1,6 +1,6 @@
 import { getContextUseBuildOptions } from '@context-use/context-use/build';
 
-const build = await getContextUseBuildOptions();
+const build = await getContextUseBuildOptions({ faceRecognition: { target: 'host' } });
 try {
   const result = await Bun.build({
     entrypoints: ['./main.ts'],

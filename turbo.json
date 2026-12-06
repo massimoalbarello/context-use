@@ -7,11 +7,7 @@
       "outputs": ["dist/**"]
     },
     "build:instance": {
-      "dependsOn": [
-        "^build",
-        "build:client",
-        "@context-use/context-use#build:faces"
-      ],
+      "dependsOn": ["^build", "build:client"],
       "env": ["BUILD_TARGET"],
       "outputs": ["dist/context-use"]
     },
@@ -31,13 +27,6 @@
     "build:demo:client": {
       "dependsOn": ["^build"],
       "outputs": ["dist/demo/public/**"]
-    },
-    "build:faces": {
-      "passThroughEnv": ["FACE_ENGINE_CACHE_HIT"],
-      "outputLogs": "new-only",
-      "inputs": ["native/faces/**", "scripts/build-faces.ts"],
-      "env": ["BUILD_TARGET"],
-      "outputs": [".cache/face-engine-linux/**", ".cache/face-engine-host/**"]
     },
     "build:faces:host": {
       "outputLogs": "new-only",

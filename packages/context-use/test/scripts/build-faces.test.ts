@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { chmod, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+import { FACE_ENGINE_ASSET_FOLDER } from '#backend/lib/embedded-folders.ts';
+import { getContextUseBuildOptions } from '../../build.ts';
 
 const backend = resolve(import.meta.dir, '../..');
 const EXECUTABLE_MODE = 0o755;
@@ -58,6 +60,8 @@ if (process.argv[2] === 'info') {
   }
 } else {
   if (!await Bun.file('Dockerfile').exists() || process.argv.at(-1) !== '.') process.exit(1);
+  const output = process.argv[process.argv.indexOf('--output') + 1].split('dest=')[1];
+  await Bun.write(output + '/face-analyzer', 'Linux engine');
   await Bun.write(${JSON.stringify(join(root, 'docker-build-started'))}, 'started');
 }
 `,
@@ -102,6 +106,72 @@ if (process.argv[2] === 'info') {
     close: () => rm(root, { recursive: true, force: true }),
   };
 }
+
+test('the build helper omits the analyzer by default and can embed a supplied executable', async () => {
+  const plain = await getContextUseBuildOptions();
+  try {
+    expect(plain.assets.some((path) => basename(path) === FACE_ENGINE_ASSET_FOLDER)).toBe(false);
+  } finally {
+    await plain.dispose();
+  }
+
+  const root = await mkdtemp(join(tmpdir(), 'context-use-supplied-analyzer-'));
+  try {
+    const input = join(root, 'custom-engine');
+    await Bun.write(input, 'supplied analyzer');
+    const build = await getContextUseBuildOptions({ faceAnalyzerPath: input });
+    try {
+      const folder = build.assets.find((path) => basename(path) === FACE_ENGINE_ASSET_FOLDER);
+      expect(await Bun.file(join(folder!, 'face-analyzer')).text()).toBe('supplied analyzer');
+    } finally {
+      await build.dispose();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('managed builds reuse the matching native inputs and keep host and Linux binaries separate', async () => {
+  const context = await fixture();
+  try {
+    const inspect = `
+      import { prepareFaceAnalyzer } from './scripts/build-faces.ts';
+      const executable = await prepareFaceAnalyzer(process.argv[1]);
+      console.log(await Bun.file(executable).text());
+    `;
+    const prepare = ({ target, offline = false }: { target: string; offline?: boolean }) =>
+      Bun.$`bun -e ${inspect} ${target}`
+        .cwd(context.app)
+        .env({
+          ...process.env,
+          PATH: `${join(context.root, 'bin')}:${process.env.PATH}`,
+          XDG_CACHE_HOME: join(context.root, 'cache'),
+          TMPDIR: context.root,
+          TEST_COMPILER_FAILURE: offline ? '1' : '',
+          TEST_DOCKER_UNAVAILABLE: offline ? '1' : '',
+        })
+        .quiet()
+        .nothrow();
+
+    expect((await prepare({ target: 'host' })).text()).toContain('compiled engine');
+    expect((await prepare({ target: 'bun-linux-x64' })).text()).toContain('Linux engine');
+    expect((await prepare({ target: 'host', offline: true })).text().trim()).toBe(
+      'compiled engine',
+    );
+    expect(
+      (await prepare({ target: 'bun-linux-x64-baseline-musl', offline: true })).text().trim(),
+    ).toBe('Linux engine');
+    expect((await prepare({ target: 'bun-linux-arm64' })).stderr.toString()).toContain(
+      'Unsupported face analyzer target',
+    );
+
+    await appendFile(join(context.app, 'native/faces/main.cpp'), '\n// different build input\n');
+    expect((await prepare({ target: 'host', offline: true })).exitCode).not.toBe(0);
+    expect((await prepare({ target: 'host' })).text()).toContain('compiled engine');
+  } finally {
+    await context.close();
+  }
+});
 
 test('an unavailable Docker daemon reports recovery steps before compiling for Linux', async () => {
   const context = await fixture();

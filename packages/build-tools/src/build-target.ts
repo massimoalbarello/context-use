@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 /**
  * The app is deployed on linux x64 (glibc), so builds target it by default:
  * `bun run build:instance` then produces the same artifact on every machine instead of
@@ -20,12 +19,3 @@ const buildTarget = process.env.BUILD_TARGET || DEFAULT_BUILD_TARGET;
  */
 export const BACKEND_BUILD_TARGET =
   buildTarget === 'host' ? undefined : (buildTarget as Bun.Build.CompileTarget);
-
-/** Native engine produced by the monorepo build for the selected binary. */
-export function faceEngineDirectory({ host }: { host: boolean }) {
-  return resolve(
-    import.meta.dir,
-    '../../context-use/.cache',
-    host ? 'face-engine-host' : 'face-engine-linux',
-  );
-}

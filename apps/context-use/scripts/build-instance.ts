@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { getContextUseBuildOptions } from '@context-use/context-use/build';
-import { BACKEND_BUILD_TARGET, faceEngineDirectory } from '@repo/build-tools/build-target';
+import { BACKEND_BUILD_TARGET } from '@repo/build-tools/build-target';
 
 const output = join(import.meta.dir, '../dist');
 const build = await getContextUseBuildOptions({
-  faceAnalyzerPath: join(faceEngineDirectory({ host: !BACKEND_BUILD_TARGET }), 'face-analyzer'),
+  faceRecognition: { target: BACKEND_BUILD_TARGET ?? 'host' },
 });
 try {
   const result = await Bun.build({

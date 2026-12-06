@@ -3,7 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 root=$PWD
-bun --filter @context-use/context-use build:faces
 
 workspace=$(mktemp -d)
 trap 'rm -rf "$workspace"' EXIT
@@ -13,7 +12,6 @@ cd "$workspace/packages/context-use"
 bun pm pack --filename "$workspace/context-use.tgz" --quiet
 # A dashboard import into the library's workspace must fail this build.
 rm -r src
-ln -s "$root/packages/context-use/.cache" .cache
 
 cd "$workspace/apps/context-use"
 bun pm pkg set 'dependencies.@context-use/context-use=file:../../context-use.tgz'
