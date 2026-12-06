@@ -91,20 +91,23 @@ async function fixture() {
       if (rpc.id === undefined) {
         return new Response(null, { status: 202 });
       }
-      const payload =
-        rpc.method === 'initialize' ? undefined : payloadFor({ rpc, origin: url.origin });
-      const result =
-        rpc.method === 'initialize'
-          ? {
-              protocolVersion: '2025-11-25',
-              capabilities: { tools: {} },
-              serverInfo: { name: 'asset-transfer-fixture', version: '1' },
-            }
-          : {
-              content: [{ type: 'text', text: JSON.stringify(payload) }],
-              structuredContent: payload,
-            };
-      return Response.json({ jsonrpc: '2.0', id: rpc.id, result });
+      if (rpc.method === 'server/discover') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          result: { supportedVersions: ['2026-07-28'], capabilities: { tools: {} } },
+        });
+      }
+      const payload = payloadFor({ rpc, origin: url.origin });
+      return Response.json({
+        jsonrpc: '2.0',
+        id: rpc.id,
+        result: {
+          resultType: 'complete',
+          content: [{ type: 'text', text: JSON.stringify(payload) }],
+          structuredContent: payload,
+        },
+      });
     },
   });
   cleanups.push(async () => {

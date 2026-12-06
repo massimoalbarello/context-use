@@ -3,10 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { createMcpTransport } from '#backend/lib/mcp/transport.ts';
 import type { Entity } from '#backend/models/entities/model.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
-import {
-  createContextUseMcpServer,
-  MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS,
-} from '#backend/routes/mcp/server.ts';
+import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
@@ -18,7 +15,6 @@ import {
   unusedMcpRecordsService,
 } from '../../support/mcp.ts';
 
-const LEGACY_PROTOCOL_VERSION = '2025-06-18';
 const NOW = '2026-09-01T12:00:00.000Z';
 const ACCESS_TOKEN_LIFETIME_SECONDS = 60;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -83,9 +79,7 @@ const principal: McpClientAuthorizationPrincipal = {
   clientAuthorizationName: 'Codex',
 };
 
-test('authenticated 2025-06-18 clients can initialize and call the same tools', async () => {
-  expect(MCP_SUPPORTED_LEGACY_PROTOCOL_VERSIONS).toContain(LEGACY_PROTOCOL_VERSION);
-
+function createTransports() {
   const serverTransport = createMcpTransport({
     createServer: ({ principal: authenticatedPrincipal }) =>
       createContextUseMcpServer({
@@ -116,15 +110,21 @@ test('authenticated 2025-06-18 clients can initialize and call the same tools', 
         }),
     },
   );
+  return { clientTransport, serverTransport };
+}
+
+test('an authenticated modern client discovers and calls tools over HTTP', async () => {
+  const { clientTransport, serverTransport } = createTransports();
   const client = new Client(
-    { name: 'older-codex', version: '1.0.0' },
-    { supportedProtocolVersions: [LEGACY_PROTOCOL_VERSION] },
+    { name: 'context-use-test', version: '1.0.0' },
+    { versionNegotiation: { mode: 'auto' } },
   );
 
   try {
     await client.connect(clientTransport);
-    expect(client.getProtocolEra()).toBe('legacy');
-    expect(clientTransport.protocolVersion).toBe(LEGACY_PROTOCOL_VERSION);
+    expect(client.getProtocolEra()).toBe('modern');
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toContain('read_entity');
 
     const result = await client.callTool({
       name: 'read_entity',
@@ -143,3 +143,22 @@ test('authenticated 2025-06-18 clients can initialize and call the same tools', 
     await serverTransport.close();
   }
 });
+
+test.each(['2025-11-25', '2025-06-18'])(
+  'an authenticated legacy-only client offering %s cannot connect',
+  async (version) => {
+    const { clientTransport, serverTransport } = createTransports();
+    const client = new Client(
+      { name: 'legacy-test', version: '1.0.0' },
+      { versionNegotiation: { mode: 'legacy' }, supportedProtocolVersions: [version] },
+    );
+    try {
+      await expect(client.connect(clientTransport)).rejects.toThrow(
+        `Unsupported protocol version: ${version}`,
+      );
+    } finally {
+      await client.close();
+      await serverTransport.close();
+    }
+  },
+);
