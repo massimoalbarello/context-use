@@ -53,6 +53,7 @@ test(
             createPublicController({
               renderer: publicHtmlRenderer,
               publicOrigin: ORIGIN,
+              publicOwnerId: OWNER_USER_ID,
               publicResourcesService: {
                 ...unusedPublicResourcesService,
                 homepageContent: async () => null,

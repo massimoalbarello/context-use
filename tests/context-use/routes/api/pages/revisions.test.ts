@@ -16,8 +16,7 @@ import { parseKnowledgePageMarkdown } from '#backend/models/knowledge-pages/mark
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { PublicResourcesRepository } from '#backend/repositories/public-resources/repository.ts';
 import { createPageReadableIdController } from '#backend/routes/api/pages/[pageReadableId]/controller.ts';
-import { createPagePublicationPreviewController } from '#backend/routes/public/publication-preview.ts';
-import { ownerPagePreview } from '#backend/routes/publication-reader.ts';
+import { createPagePublicationPreviewController } from '#backend/routes/api/pages/[pageReadableId]/revisions/publication-preview/controller.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
 import { publicPageHtml } from '../../../../../apps/context-use/server/public/page.tsx';
@@ -85,12 +84,10 @@ async function setup() {
         createPagePublicationPreviewController({
           render: (input) =>
             publicPageHtml({ ...input, linkTarget: '_top', fragmentBase: 'about:srcdoc' }),
-          pagePreview: ownerPagePreview({
-            auth,
-            resources: new PublicResourcesService({
-              resources: new PublicResourcesRepository(database),
-              storage,
-            }),
+          auth,
+          publicResourcesService: new PublicResourcesService({
+            resources: new PublicResourcesRepository(database),
+            storage,
           }),
         }),
       );
@@ -461,7 +458,9 @@ test('publication previews render only the authenticated owner’s selected revi
     expect(preview.html).toContain('<h1>Notes</h1>');
     expect(preview.html).toContain('Alpha');
     expect(preview.html).not.toContain('Gamma');
-    expect((await context.previewRequest({ ownerId: null })).status).toBe(StatusMap.Unauthorized);
+    const anonymous = await context.previewRequest({ ownerId: null });
+    expect(anonymous.status).toBe(StatusMap.Unauthorized);
+    expect(anonymous.headers.get('cache-control')).toBe('private, no-store');
     const foreign = await context.previewRequest({ ownerId: OTHER_OWNER_ID });
     const missing = await context.previewRequest({ readableId: 'missing' });
     expect(foreign.status).toBe(StatusMap['Not Found']);

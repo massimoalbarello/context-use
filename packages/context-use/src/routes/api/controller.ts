@@ -13,6 +13,7 @@ import { createHypermediaSearchController } from '#backend/routes/api/hypermedia
 import { createMcpClientsController } from '#backend/routes/api/mcp/clients/controller.ts';
 import { createOwnerRegistrationController } from '#backend/routes/api/owner-registration/controller.ts';
 import { createPageReadableIdController } from '#backend/routes/api/pages/[pageReadableId]/controller.ts';
+import { createPagePublicationPreviewController } from '#backend/routes/api/pages/[pageReadableId]/revisions/publication-preview/controller.ts';
 import { createPagesController } from '#backend/routes/api/pages/controller.ts';
 import { createKnowledgeProfileController } from '#backend/routes/api/profile/controller.ts';
 import { createPublicSiteController } from '#backend/routes/api/public-site/controller.ts';
@@ -57,6 +58,7 @@ export function createApiController({
   mcpServerUrl,
   ownerRegistrationService,
   pagesService,
+  pagePreview,
   profilesService,
   publicationApprovalService,
   publicSiteService,
@@ -75,6 +77,7 @@ export function createApiController({
   mcpServerUrl: string;
   ownerRegistrationService: OwnerRegistrationServiceContract;
   pagesService: KnowledgePagesServiceContract;
+  pagePreview: Omit<Parameters<typeof createPagePublicationPreviewController>[0], 'auth'>;
   profilesService: KnowledgeProfilesServiceContract;
   publicationApprovalService: PublicationApprovalServiceContract;
   publicSiteService: PublicSiteServiceContract;
@@ -103,6 +106,7 @@ export function createApiController({
     .use(createPublicationsController({ auth, publicationApprovalService }))
     .use(createPagesController({ auth, pagesService }))
     .use(createPageReadableIdController({ auth, pagesService }))
+    .use(createPagePublicationPreviewController({ auth, ...pagePreview }))
     .use(createRecordsController({ auth, recordsService }))
     .use(createRecordWriteController({ recordsService, apiKeysService }))
     .use(createRecordReadableIdController({ auth, recordsService }))

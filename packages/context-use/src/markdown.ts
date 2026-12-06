@@ -9,4 +9,3 @@ export {
 } from '#backend/models/markdown/email-signature.ts';
 export { normalizeKnowledgeHeadingId } from '#backend/models/markdown/headings.ts';
 export { remarkTables } from '#backend/models/markdown/tables.ts';
-export { publicPageMarkdown } from '#backend/models/public-resources/markdown.ts';

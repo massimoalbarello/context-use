@@ -23,10 +23,7 @@ import {
   KnowledgePageDiffSchema,
   knowledgePageDiffResponse,
 } from './diff/model.ts';
-import {
-  KnowledgePageRevisionParamsSchema,
-  KnowledgePageRevisionSchema,
-} from './revisions/model.ts';
+import { KnowledgePageRevisionSchema, revisionRouteParams } from './revisions/model.ts';
 
 export function createPageReadableIdController({
   auth,
@@ -89,7 +86,7 @@ export function createPageReadableIdController({
       },
       {
         detail: { tags: ['Pages'], summary: 'Read a saved knowledge page revision' },
-        params: KnowledgePageRevisionParamsSchema,
+        ...revisionRouteParams,
         response: {
           [StatusMap.OK]: KnowledgePageRevisionSchema,
           [StatusMap['Not Found']]: ErrorResponseSchema,

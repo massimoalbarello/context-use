@@ -29,6 +29,7 @@ import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { McpClientAuthorizationsServiceContract } from '#backend/services/mcp-client-authorizations/service.ts';
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
+import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import type { PublicSiteServiceContract } from '#backend/services/public-site/service.ts';
 import type { PublicationApprovalServiceContract } from '#backend/services/publications/approval-service.ts';
 import type {
@@ -37,7 +38,6 @@ import type {
 } from '#backend/services/records/service.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
 import { createPublicController } from './routes/public/controller.ts';
-import { createPagePublicationPreviewController } from './routes/public/publication-preview.ts';
 
 // Pinned rather than left to the plugin's default: the frontend links to it and the dev
 // server proxies it.
@@ -45,7 +45,7 @@ const OPENAPI_PATH = '/openapi';
 
 export function createHeadlessApp({
   publicSite,
-  pagePreview,
+  publicResourcesService,
   requestLogger,
   auth,
   assetsService,
@@ -68,8 +68,8 @@ export function createHeadlessApp({
   syncFetch,
   syncProviderLocation,
 }: {
-  pagePreview: Parameters<typeof createPagePublicationPreviewController>[0]['pagePreview'];
-  publicSite: Parameters<typeof createPublicController>[0];
+  publicResourcesService: PublicResourcesServiceContract;
+  publicSite: Omit<Parameters<typeof createPublicController>[0], 'publicResourcesService'>;
   auth: Auth;
   requestLogger?: RequestLogger;
   syncFetch: SyncFetch;
@@ -167,16 +167,7 @@ export function createHeadlessApp({
         syncProviderLocation,
       }),
     )
-    .use(createPublicController(publicSite))
-    .group('/api', (api) =>
-      api.use(
-        createPagePublicationPreviewController({
-          pagePreview,
-          render: publicSite.renderer?.pagePreview,
-          siteName: publicSite.siteName,
-        }),
-      ),
-    )
+    .use(createPublicController({ ...publicSite, publicResourcesService }))
     .use(createAuthDiscoveryController({ auth }))
     .use(
       createAssetTransferController({
@@ -203,6 +194,11 @@ export function createHeadlessApp({
         mcpServerUrl,
         ownerRegistrationService,
         pagesService,
+        pagePreview: {
+          publicResourcesService,
+          render: publicSite.renderer?.pagePreview,
+          siteName: publicSite.siteName,
+        },
         profilesService,
         publicationApprovalService,
         publicSiteService,

@@ -84,6 +84,17 @@ test(
         expect(created.status).toBe(StatusMap.Created);
         const { readableId } = await created.json();
         path = `/api/pages/${readableId}`;
+        const revision = await host.request({ path: `${path}/revisions/1`, headers: { cookie } });
+        expect(revision.status).toBe(StatusMap.OK);
+        expect((await revision.json()).markdown).toBe(markdown);
+        const previewPath = `${path}/revisions/1/publication-preview`;
+        const anonymous = await host.request({ path: previewPath });
+        expect(anonymous.status, await anonymous.text()).toBe(StatusMap.Unauthorized);
+        const preview = await host.request({ path: previewPath, headers: { cookie } });
+        expect(preview.status, await preview.clone().text()).toBe(StatusMap.OK);
+        const projected = await preview.json();
+        expect(projected.markdown.trim()).toBe(markdown);
+        expect(projected.html).toBeUndefined();
         const approve = await host.request({
           path: '/api/publications/approvals',
           method: 'POST',

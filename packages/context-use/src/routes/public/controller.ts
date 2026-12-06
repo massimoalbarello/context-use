@@ -7,7 +7,7 @@ import {
 } from '#backend/models/public-resources/paths.ts';
 import { AssetContentHeadersSchema } from '#backend/routes/asset-content-response.ts';
 import { revalidatedAssetContentResponse } from '#backend/routes/revalidated-asset-content-response.ts';
-import type { publishedResources } from '../publication-reader.ts';
+import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import { createPublicDiscoveryController } from './discovery-controller.ts';
 import { publicEntityMarkdown } from './markdown.ts';
 import type { PublicHtmlRenderer } from './renderer.ts';
@@ -15,17 +15,19 @@ import { MARKDOWN_CSP, publicNotFound, publicReadingResponse } from './response.
 
 export function createPublicController({
   publicResourcesService,
+  publicOwnerId,
   publicOrigin,
   siteName,
   renderer,
 }: {
-  publicResourcesService: ReturnType<typeof publishedResources>;
+  publicResourcesService: Omit<PublicResourcesServiceContract, 'pagePreview'>;
+  publicOwnerId: string;
   publicOrigin: string;
   siteName?: string;
   renderer?: PublicHtmlRenderer;
 }) {
   const readHomepage = async ({ request }: { request: Request }) => {
-    const content = await publicResourcesService.homepageContent();
+    const content = await publicResourcesService.homepageContent({ ownerId: publicOwnerId });
     const canonicalUrl = new URL('/public', publicOrigin).href;
     const markdownUrl = content
       ? `${publicResourcePath({ kind: 'page', publicId: content.publicId })}/markdown`

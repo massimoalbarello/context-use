@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
-import { publicPageMarkdown } from '@context-use/context-use/markdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -9,10 +8,9 @@ import {
 } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { publicPageHtml } from '../../../server/public/page.tsx';
 import { KnowledgePageMarkdown } from '../../src/components/pages/knowledge-page-markdown';
 import { mockViewport } from '../support/viewport';
+import { headingAnchors } from './heading-anchors.fixture';
 
 let viewport: ReturnType<typeof mockViewport>;
 beforeEach(() => {
@@ -121,34 +119,17 @@ describe('knowledge page Markdown', () => {
     expect(screen.queryByText('(record unavailable)')).toBeNull();
   });
 
-  test('private and public heading anchors use visible Markdown without HTML, comments or attributes', () => {
-    const source =
-      '# Heading parity\n\n[Jump to section](#some-heading)\n\n## Some <em data-private="attribute-token">heading</em><!--comment-token-->\n\nVisible content.\n\n## Café **bold** and `code` ![ignored alt](https://example.com/tracker.png)';
-    const markdown = publicPageMarkdown({ markdown: source, targets: [] });
-    expect(markdown).not.toBeNull();
-    const privateHtml = renderToStaticMarkup(<KnowledgePageMarkdown markdown={source} />);
-    const publicHtml = publicPageHtml({
-      markdownUrl: '/public/pages/page_parity/markdown',
-      canonicalUrl: 'https://example.com/public/pages/page_parity',
-      modifiedAt: '2026-09-25T00:00:00.000Z',
-      title: 'Heading parity',
-      markdown: markdown!,
-    });
-    const headingIds = (html: string) =>
-      [...html.matchAll(/<h2[^>]*id="([^"]*)"/g)].map((match) => match[1]);
-    expect(headingIds(privateHtml)).toEqual(['some-heading', 'cafe-bold-and-code']);
-    expect(headingIds(publicHtml)).toEqual(headingIds(privateHtml));
-    for (const html of [privateHtml, publicHtml]) {
-      expect(html).toContain('href="#some-heading"');
-      expect(html).not.toContain('attribute-token');
-      expect(html).not.toContain('comment-token');
-      expect(html).not.toContain('data-private');
-      expect(html).not.toContain('some-em');
+  test('private page headings preserve the public fragment identifiers', () => {
+    const { container } = render(<KnowledgePageMarkdown markdown={headingAnchors.markdown} />);
+    expect([...container.querySelectorAll('h2')].map((heading) => heading.id)).toEqual(
+      headingAnchors.ids,
+    );
+    expect(screen.getByRole('link', { name: 'Local jump' }).getAttribute('href')).toBe(
+      '#some-heading',
+    );
+    for (const hidden of ['attribute-token', 'comment-token', 'data-private']) {
+      expect(container.innerHTML).not.toContain(hidden);
     }
-    expect(markdown).toContain('[Jump to section](#some-heading)');
-    expect(markdown).not.toContain('attribute-token');
-    expect(markdown).not.toContain('comment-token');
-    expect(markdown).not.toContain('<em');
   });
 
   test('renders asset media by metadata, consumes layout hints, and keeps failed media actionable', async () => {

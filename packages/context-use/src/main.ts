@@ -71,7 +71,6 @@ import { localRecordDestination } from '#backend/services/syncs/destinations/loc
 import { syncEventLogger } from '#backend/services/syncs/logging.ts';
 import { ManagedSyncsService } from '#backend/services/syncs/managed.ts';
 import { syncProviders } from '#backend/services/syncs/sources/index.ts';
-import { ownerPagePreview, publishedResources } from './routes/publication-reader.ts';
 
 const BYTES_PER_KIBIBYTE = 1024;
 const REQUEST_BODY_OVERHEAD_KIBIBYTES = 64;
@@ -250,14 +249,11 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       catalog,
     });
     const app = createHeadlessApp({
-      pagePreview: ownerPagePreview({ auth, resources: publicResourcesService }),
+      publicResourcesService,
       publicSite: {
         ...options.publicSite,
         publicOrigin: publicUrl.origin,
-        publicResourcesService: publishedResources({
-          resources: publicResourcesService,
-          ownerId: OWNER_USER_ID,
-        }),
+        publicOwnerId: OWNER_USER_ID,
       },
       syncProviderLocation,
       requestLogger,

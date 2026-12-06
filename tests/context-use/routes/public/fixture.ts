@@ -16,7 +16,6 @@ import {
 } from '#backend/repositories/publications/repository.ts';
 import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { createPublicController } from '#backend/routes/public/controller.ts';
-import { publishedResources } from '#backend/routes/publication-reader.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
@@ -73,7 +72,8 @@ async function createFixture({
   const app = new Elysia().onError(elysiaErrorHandler).use(
     createPublicController({
       renderer: publicHtmlRenderer,
-      publicResourcesService: publishedResources({ resources: service, ownerId: 'owner-a' }),
+      publicResourcesService: service,
+      publicOwnerId: 'owner-a',
       publicOrigin: 'http://localhost',
     }),
   );

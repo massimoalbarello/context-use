@@ -22,7 +22,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/context-use/.cache/face-engine-linux
-          key: face-engine-linux-amd64-${{ hashFiles('packages/context-use/native/faces/**', 'packages/context-use/scripts/build-faces.ts', 'packages/context-use/scripts/shared/build-assets.ts', 'packages/build-tools/src/build-target.ts') }}
+          key: face-engine-linux-amd64-${{ hashFiles('packages/context-use/native/faces/**', 'packages/context-use/scripts/build-faces.ts') }}
 
       - name: Build and test the dashboard with the packed library
         env:

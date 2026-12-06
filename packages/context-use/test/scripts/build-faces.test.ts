@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { chmod, cp, mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { chmod, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -9,29 +9,27 @@ const SLOW_COMPILER_MS = 16_000;
 const SLOW_BUILD_TIMEOUT_MS = 30_000;
 const PREVIOUS_LOG_LINES = 4096;
 
+let archiveDirectory: string;
+let archive: string;
+beforeAll(async () => {
+  archiveDirectory = await mkdtemp(join(tmpdir(), 'context-use-native-package-'));
+  archive = join(archiveDirectory, 'context-use.tgz');
+  await Bun.$`bun pm pack --ignore-scripts --filename ${archive} --quiet`.cwd(backend).quiet();
+});
+afterAll(() => rm(archiveDirectory, { recursive: true, force: true }));
+
 async function fixture() {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'context-use-dev-build-test-')));
-  const app = join(root, 'packages/context-use');
+  const app = join(root, 'package');
   const bin = join(root, 'bin');
-  await mkdir(join(app, 'scripts/shared'), { recursive: true });
   await mkdir(bin);
-  for (const path of ['build-faces.ts', 'shared/build-assets.ts']) {
-    await cp(join(backend, 'scripts', path), join(app, 'scripts', path));
-  }
-  const tooling = join(root, 'packages/build-tools');
-  await mkdir(join(tooling, 'src'), { recursive: true });
-  for (const file of ['package.json', 'src/build-target.ts']) {
-    await cp(join(backend, '../build-tools', file), join(tooling, file));
-  }
-  const scope = join(app, 'node_modules/@repo');
-  await mkdir(scope, { recursive: true });
-  await symlink(tooling, join(scope, 'build-tools'), 'dir');
-  // Only the slow external compiler is substituted; the actual build script run in Bun.
+  await Bun.$`tar -xzf ${archive} -C ${root}`.quiet();
   await Bun.write(
     join(bin, 'cmake'),
     `#!${process.execPath}
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+if (!await Bun.file('CMakeLists.txt').exists() || !await Bun.file('main.cpp').exists()) process.exit(1);
 console.log('Performing Test HAVE_C_WNON_VIRTUAL_DTOR - Failed');
 if (process.argv.includes('--build')) {
   console.log('[ 20%] Building a compiler dependency');
@@ -59,6 +57,7 @@ if (process.argv[2] === 'info') {
     process.exit(1);
   }
 } else {
+  if (!await Bun.file('Dockerfile').exists() || process.argv.at(-1) !== '.') process.exit(1);
   await Bun.write(${JSON.stringify(join(root, 'docker-build-started'))}, 'started');
 }
 `,
@@ -68,19 +67,19 @@ if (process.argv[2] === 'info') {
     root,
     app,
     engine: join(app, '.cache/face-engine-host/face-analyzer'),
-    log: join(root, '.cache/face-build-host/build.log'),
+    log: join(app, '.cache/face-build-host/build.log'),
     run: async ({
       command,
       fail = false,
       slow = false,
       dockerUnavailable = false,
     }: {
-      command: string[];
+      command: 'build:faces' | 'build:faces:host';
       fail?: boolean;
       slow?: boolean;
       dockerUnavailable?: boolean;
     }) => {
-      const child = Bun.spawn([process.execPath, 'run', ...command], {
+      const child = Bun.spawn([process.execPath, 'run', '--silent', command], {
         cwd: app,
         env: {
           ...process.env,
@@ -110,7 +109,7 @@ test('an unavailable Docker daemon reports recovery steps before compiling for L
     const engine = join(context.app, '.cache/face-engine-linux/face-analyzer');
     await Bun.write(engine, 'previous Linux engine');
     const result = await context.run({
-      command: ['scripts/build-faces.ts'],
+      command: 'build:faces',
       dockerUnavailable: true,
     });
     expect(result.code).toBe(1);
@@ -121,7 +120,7 @@ test('an unavailable Docker daemon reports recovery steps before compiling for L
     expect(result.stderr).not.toContain('Docker client plugin inventory');
     expect(result.stderr).not.toContain('Cannot connect to the Docker daemon at fixture.sock');
     expect(result.stderr).not.toContain('BuildPrerequisiteError');
-    const logPath = join(context.root, '.cache/face-build-linux/build.log');
+    const logPath = join(context.app, '.cache/face-build-linux/build.log');
     expect(result.stderr).toContain(`Full build output: ${logPath}`);
     const log = await Bun.file(logPath).text();
     expect(log).toContain('Docker client plugin inventory');
@@ -137,7 +136,7 @@ test('an unavailable Docker daemon reports recovery steps before compiling for L
 test('an available Docker daemon allows the Linux build to proceed', async () => {
   const context = await fixture();
   try {
-    const result = await context.run({ command: ['scripts/build-faces.ts'] });
+    const result = await context.run({ command: 'build:faces' });
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('Face recognition ready');
     expect(await Bun.file(join(context.root, 'docker-build-started')).exists()).toBe(true);
@@ -149,7 +148,7 @@ test('an available Docker daemon allows the Linux build to proceed', async () =>
 test('the optional native build installs the local engine', async () => {
   const context = await fixture();
   try {
-    const result = await context.run({ command: ['scripts/build-faces.ts', '--host'] });
+    const result = await context.run({ command: 'build:faces:host' });
     expect(result.code).toBe(0);
     expect(await Bun.file(context.engine).text()).toBe('compiled engine');
     expect(result.stdout).toContain('first build can take several minutes');
@@ -172,7 +171,7 @@ test('a failed optional native build preserves the engine and full diagnostics',
   try {
     await Bun.write(context.engine, 'previous working engine');
     await Bun.write(context.log, 'Previous successful build output\n'.repeat(PREVIOUS_LOG_LINES));
-    const result = await context.run({ command: ['scripts/build-faces.ts', '--host'], fail: true });
+    const result = await context.run({ command: 'build:faces:host', fail: true });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('exit 7');
     expect(result.stderr).toContain(context.log);
@@ -197,7 +196,7 @@ test(
     const context = await fixture();
     try {
       const result = await context.run({
-        command: ['scripts/build-faces.ts', '--host'],
+        command: 'build:faces:host',
         slow: true,
       });
       expect(result.code).toBe(0);

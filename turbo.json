@@ -22,12 +22,7 @@
         "@context-use/context-use#build:faces:host"
       ],
       "env": ["BUILD_TARGET"],
-      "outputs": ["dist/context-use-demo"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/fixtures/context-use-demo/**",
-        "!$TURBO_ROOT$/fixtures/context-use-demo/node_modules/**"
-      ]
+      "outputs": ["dist/context-use-demo"]
     },
     "build:client": {
       "dependsOn": ["^build"],
@@ -40,23 +35,13 @@
     "build:faces": {
       "passThroughEnv": ["FACE_ENGINE_CACHE_HIT"],
       "outputLogs": "new-only",
-      "inputs": [
-        "native/faces/**",
-        "scripts/build-faces.ts",
-        "scripts/shared/**",
-        "$TURBO_ROOT$/packages/build-tools/src/build-target.ts"
-      ],
+      "inputs": ["native/faces/**", "scripts/build-faces.ts"],
       "env": ["BUILD_TARGET"],
       "outputs": [".cache/face-engine-linux/**", ".cache/face-engine-host/**"]
     },
     "build:faces:host": {
       "outputLogs": "new-only",
-      "inputs": [
-        "native/faces/**",
-        "scripts/build-faces.ts",
-        "scripts/shared/**",
-        "$TURBO_ROOT$/packages/build-tools/src/build-target.ts"
-      ],
+      "inputs": ["native/faces/**", "scripts/build-faces.ts"],
       "outputs": [".cache/face-engine-host/**"]
     },
     "check:types": {

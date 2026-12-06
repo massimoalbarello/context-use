@@ -1,10 +1,9 @@
 import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { clearLine, cursorTo } from 'node:readline';
-import { BACKEND_BUILD_TARGET, faceEngineDirectory } from '@repo/build-tools/build-target';
 
-const backend = resolve(import.meta.dir, '..');
-const root = resolve(backend, '../..');
+const packageRoot = resolve(import.meta.dir, '..');
+const nativeSource = join(packageRoot, 'native/faces');
 const SPINNER_FRAMES = ['|', '/', '-', '\\'];
 const SPINNER_INTERVAL_MS = 100;
 const STATUS_INTERVAL_MS = 15_000;
@@ -27,8 +26,8 @@ async function printFailureDiagnostics({ error, logPath }: { error: unknown; log
 }
 
 async function buildFaceAnalyzer({ host }: { host: boolean }) {
-  const destination = faceEngineDirectory({ host });
-  const build = join(root, '.cache', host ? 'face-build-host' : 'face-build-linux');
+  const destination = join(packageRoot, '.cache', host ? 'face-engine-host' : 'face-engine-linux');
+  const build = join(packageRoot, '.cache', host ? 'face-build-host' : 'face-build-linux');
   await mkdir(build, { recursive: true });
   const logPath = join(build, 'build.log');
   await writeFile(logPath, '');
@@ -52,7 +51,7 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
       );
     }
     const child = Bun.spawn(command, {
-      cwd: root,
+      cwd: nativeSource,
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
@@ -104,14 +103,7 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
     if (host) {
       await run({
         label: 'Checking build configuration',
-        command: [
-          'cmake',
-          '-S',
-          'packages/context-use/native/faces',
-          '-B',
-          build,
-          '-DCMAKE_BUILD_TYPE=Release',
-        ],
+        command: ['cmake', '-S', '.', '-B', build, '-DCMAKE_BUILD_TYPE=Release'],
       });
       await run({
         label: 'Building face recognition engine',
@@ -145,8 +137,6 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
           '--platform',
           'linux/amd64',
           '--progress=plain',
-          '-f',
-          'packages/context-use/native/faces/Dockerfile',
           '--output',
           `type=local,dest=${destination}`,
           '.',
@@ -167,8 +157,9 @@ async function buildFaceAnalyzer({ host }: { host: boolean }) {
 
 if (import.meta.main) {
   try {
-    const host = Bun.argv.includes('--host') || !BACKEND_BUILD_TARGET;
-    if (!host && !BACKEND_BUILD_TARGET!.startsWith('bun-linux-x64')) {
+    const target = process.env.BUILD_TARGET;
+    const host = Bun.argv.includes('--host') || target === 'host';
+    if (!host && target && !target.startsWith('bun-linux-x64')) {
       throw new Error('The bundled face analyzer supports Linux x64 or BUILD_TARGET=host.');
     }
     if (!host && process.env.FACE_ENGINE_CACHE_HIT === 'true') {

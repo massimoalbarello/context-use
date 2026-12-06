@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { StatusMap } from 'elysia';
+import { headingAnchors } from '../../../../apps/context-use/frontend/test/pages/heading-anchors.fixture.ts';
 import { CHANGE, NOW, withPublicResources } from './fixture.ts';
 
 test('public tables preserve cells, alignment and safe references in HTML and Markdown', async () => {
@@ -236,10 +237,7 @@ test('both formats strip active and hidden destinations, omit external images, p
 
 test('local and managed fragments resolve to safe headings without exposing removed HTML in identifiers', async () => {
   await withPublicResources(async ({ create, publish, request }) => {
-    const target = await create({
-      markdown:
-        '# Linked heading\n\n[Local jump](#some-heading)\n\n## Some <em data-private="attribute-token">heading</em><!--comment-token-->\n\nVisible content.',
-    });
+    const target = await create({ markdown: headingAnchors.markdown });
     const targetId = await publish({ readableId: target.readableId });
     const source = await create({
       markdown: `# Source page\n\n[Section label](context-use://page/${target.readableId}#some-heading)`,
@@ -254,7 +252,8 @@ test('local and managed fragments resolve to safe headings without exposing remo
         markdown ? '[Local jump](#some-heading)' : 'href="#some-heading"',
       );
       if (!markdown) {
-        expect(destination).toContain('id="some-heading"');
+        const ids = [...destination.matchAll(/<h2[^>]*id="([^"]*)"/g)].map((match) => match[1]);
+        expect(ids).toEqual(headingAnchors.ids);
       }
       for (const removed of [
         'attribute-token',

@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { toMarkdown } from 'mdast-util-to-markdown';
 import { publicDirectoryPath, publicResourcePath } from '#backend/models/public-resources/paths.ts';
-import type { publishedResources } from '../publication-reader.ts';
+import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import { DEFAULT_PUBLIC_SITE_NAME, markdownLinks, publicSiteMarkdown } from './markdown.ts';
 import type { PublicHtmlRenderer } from './renderer.ts';
 import { MARKDOWN_CSP, publicNotFound, publicReadingResponse } from './response.ts';
@@ -18,7 +18,7 @@ export function createPublicDiscoveryController({
   siteName = DEFAULT_PUBLIC_SITE_NAME,
   renderer,
 }: {
-  publicResourcesService: ReturnType<typeof publishedResources>;
+  publicResourcesService: Pick<PublicResourcesServiceContract, 'index'>;
   publicOrigin: string;
   siteName?: string;
   renderer?: PublicHtmlRenderer;

@@ -26,9 +26,8 @@
     "src/services/knowledge-pages/*.md",
     "build.ts",
     "cron.ts",
-    "native/faces/CMakeLists.txt",
-    "native/faces/main.cpp",
-    "native/faces/engine",
+    "native/faces",
+    "scripts/build-faces.ts",
     "scripts/shared/build-sync.ts",
     "scripts/shared/build-assets.ts"
   ],
@@ -98,7 +97,6 @@
   },
   "devDependencies": {
     "typescript": "catalog:",
-    "@ilbertt/bun-sqlgen": "^0.5.1",
     "@simplewebauthn/browser": "13.3.0",
     "@elysiajs/eden": "^1.4.9",
     "@octokit/graphql-schema": "15.26.1"
