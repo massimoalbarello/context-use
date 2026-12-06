@@ -2109,7 +2109,7 @@ test('resource results carry current owner-scoped publication status through sea
   }
 });
 
-test('an agent can discover, open and retire the seeded guide without reseeding it on reconnect', async () => {
+test('onboarding resumes a partial seed and retires both linked guides on finish', async () => {
   const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-guided-setup-'));
   const database = await createSqliteDatabase({ dataFolder });
   try {
@@ -2123,6 +2123,19 @@ test('an agent can discover, open and retire the seeded guide without reseeding 
     });
     const profiles = new KnowledgeProfilesRepository(database);
     const seed = () => seedGettingStarted({ ownerId, profiles, pages });
+    // Simulate an interruption after the companion is saved but before the walkthrough is written.
+    const interrupted = {
+      preview: pages.preview.bind(pages),
+      create: (input: Parameters<typeof pages.create>[0]) => {
+        if (input.markdown.startsWith('# Getting started')) {
+          throw new Error('Interrupted seed');
+        }
+        return pages.create(input);
+      },
+    };
+    await expect(seedGettingStarted({ ownerId, profiles, pages: interrupted })).rejects.toThrow(
+      'Interrupted seed',
+    );
     await seed();
     await seed();
     await withMcpClient({
@@ -2138,7 +2151,7 @@ test('an agent can discover, open and retire the seeded guide without reseeding 
             arguments: { query: 'Get me started with Context Use.' },
           });
         const matches = (await search()).structuredContent as { results: { address: string }[] };
-        expect(matches.results).toHaveLength(1);
+
         const address = matches.results[0]!.address;
         const guide = await client.callTool({
           name: 'read_knowledge_page',
@@ -2149,19 +2162,43 @@ test('an agent can discover, open and retire the seeded guide without reseeding 
           revisionNumber: 1,
           publication: { isPublic: false },
         });
+        const { references } = guide.structuredContent as { references: { address: string }[] };
+        expect(references).toHaveLength(1);
+        const companionAddress = references[0]!.address;
+        const companion = await client.callTool({
+          name: 'read_knowledge_page',
+          arguments: { address: companionAddress },
+        });
+        expect(companion.structuredContent).toMatchObject({
+          title: 'Import existing memories',
+          publication: { isPublic: false },
+          revisionNumber: 1,
+          backlinks: [{ address }],
+        });
         const opened = await client.callTool({ name: 'show_resource', arguments: { address } });
         expect(opened._meta).toMatchObject({ address });
-        const archived = await client.callTool({
-          name: 'archive_knowledge_page',
-          arguments: {
-            address,
-            changeMessage: 'Finish the walkthrough',
-            guide_version: await readHypermediaCurationGuideVersion(client),
-          },
-        });
-        expect(archived.structuredContent).toMatchObject({ archived: true, address });
+        const guideVersion = await readHypermediaCurationGuideVersion(client);
+        const archive = (target: string) =>
+          client.callTool({
+            name: 'archive_knowledge_page',
+            arguments: {
+              address: target,
+              changeMessage: 'Finish the walkthrough',
+              guide_version: guideVersion,
+            },
+          });
+        expect(errorCode(await archive(companionAddress))).toBe('resource_in_use');
+        for (const target of [address, companionAddress]) {
+          expect((await archive(target)).structuredContent).toMatchObject({
+            archived: true,
+            address: target,
+          });
+        }
         await seed();
-        expect((await search()).structuredContent).toMatchObject({ results: [] });
+        expect(
+          (await client.callTool({ name: 'list_knowledge_pages', arguments: {} }))
+            .structuredContent,
+        ).toMatchObject({ total: 0, items: [] });
       },
     });
   } finally {

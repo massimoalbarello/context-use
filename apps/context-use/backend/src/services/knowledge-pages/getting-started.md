@@ -4,7 +4,7 @@
 
 Context Use keeps people, project notes, and files together so you can pick things up in another chat. Let’s try it with something you care about.
 
-Show this guide, then take one step per turn. Let the user skip or resume any step. Use `show_resource` for each preview. In text-only chats, show the title and a short excerpt or file description.
+Show this guide, then take one step per turn. Let the user skip or resume any step. Explain that finishing puts both guides away and keeps everything they make. Use `show_resource` for each preview. In text-only chats, show the title and a short excerpt or file description.
 
 ## 2. Introduce yourself
 
@@ -32,8 +32,6 @@ Create or update a private page with their goal and next step. Link their name t
 
 “Want me to suggest a few things I already remember about you that would be worth keeping here?”
 
-If they say yes, start with saved memories and use earlier chats you can access to fill gaps. Use only details you can confidently attribute to this person. Compare them with the profile and pages already here. If nothing new fits, say so and finish.
+If they say yes, open [Import existing memories](context-use://page/import-existing-memories) and walk through it together. If they skip it, go straight to the finish.
 
-**Show what you’d add and where.** Let the user choose or correct the suggestions before saving anything. Save only their selections, then show each new or updated resource.
-
-“Keep this guide for later, or archive it?” If they choose archive, reread this guide at its original address. Archive only this page if it’s still unedited, private, and has no backlinks.
+**Finish.** “Ready to put the two guides away, or pause here?” On pause, keep both. On finish, use this page’s address and the address in its step 6 link, even if the import was skipped. Archive this page first, then the import guide. Check the result of each archive. If a guide has been edited, published, or has other active backlinks, tell the user what needs attention and preserve their work. Leave their profile, projects, files, and imported memories in place.
