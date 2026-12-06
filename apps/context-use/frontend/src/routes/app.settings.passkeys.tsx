@@ -81,8 +81,7 @@ function PasskeySettings() {
             )}
           </div>
           <p className="text-muted-foreground text-sm">
-            Add a passkey on another device so you can use it to sign in to this Context Use
-            instance.
+            To add a passkey, first approve with a registered passkey, then create the new one.
           </p>
         </div>
         {adding && (
@@ -292,7 +291,8 @@ function PasskeyCard({
                     <AlertDialogContent>
                       <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This passkey will no longer be able to sign in to this Context Use instance.
+                        Approve removal with a registered passkey. You’ll no longer be able to sign
+                        in with {name}.
                       </AlertDialogDescription>
                       <AlertDialogFooter>
                         <AlertDialogClose

@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia';
 import { type Auth, SESSION_SECURITY_SCHEME } from '#backend/lib/auth/better-auth.ts';
-import { UnauthorizedError } from '#backend/lib/errors.ts';
+import { ForbiddenError, UnauthorizedError } from '#backend/lib/errors.ts';
 
 export function createAuthPlugin({ auth }: { auth: Auth }) {
   return new Elysia({ name: 'auth' }).macro({
@@ -13,6 +13,12 @@ export function createAuthPlugin({ auth }: { auth: Auth }) {
         const session = await auth.getSession({ headers: request.headers });
         if (!session) {
           throw new UnauthorizedError();
+        }
+        if (
+          !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+          !auth.passkeyOrigins.includes(request.headers.get('origin') ?? '')
+        ) {
+          throw new ForbiddenError();
         }
         return { user: session.user, session: session.session };
       },

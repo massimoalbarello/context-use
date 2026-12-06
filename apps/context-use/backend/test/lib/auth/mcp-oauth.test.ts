@@ -756,6 +756,7 @@ describe('MCP OAuth foundation', () => {
           );
           expect((await access(rotated.access_token)).status).toBe(HTTP_NO_CONTENT);
           const revokeHeaders = new Headers(sessionHeaders);
+          revokeHeaders.set('origin', origin);
           revokeHeaders.set('content-type', 'application/json');
           const revocation = await mcpApp.handle(
             new Request(

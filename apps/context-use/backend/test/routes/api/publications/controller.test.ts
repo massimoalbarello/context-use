@@ -611,7 +611,12 @@ test('the authorization is restricted to the verified owner session and trusted 
     expect(await (await request({ path: '/asset/secondary' })).json()).toMatchObject({
       publishedAt: null,
     });
-    expect((await request({ path, body: {} })).status).toBe(StatusMap.OK);
+    const approved = await request({
+      path,
+      body: {},
+      headers: { cookie, origin: `https://${RP_ID}` },
+    });
+    expect(approved.status).toBe(StatusMap.OK);
   });
 });
 

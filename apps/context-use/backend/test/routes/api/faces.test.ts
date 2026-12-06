@@ -155,7 +155,7 @@ async function fixture({ automatic = true } = {}) {
     onPersonPortraitAvailable: (input) => faces.preparePortrait(input),
   });
   const auth: Auth = {
-    passkeyOrigins: [],
+    passkeyOrigins: ['http://localhost'],
     handler: () => Promise.resolve(new Response(null, { status: 404 })),
     getSession: ({ headers }) => {
       const owner = headers.get('x-test-owner');
@@ -222,7 +222,9 @@ async function fixture({ automatic = true } = {}) {
     entities,
     dependencies,
     request(options: { path: string; method?: string; body?: unknown; owner?: string | null }) {
-      const headers = new Headers();
+      const headers = new Headers(
+        options.method && options.method !== 'GET' ? { origin: 'http://localhost' } : undefined,
+      );
       const body = options.body;
       if (options.owner !== null) {
         headers.set('x-test-owner', options.owner ?? OWNER);

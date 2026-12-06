@@ -1,10 +1,11 @@
-import {
-  type AuthenticationResponseJSON,
-  generateAuthenticationOptions,
-  type PublicKeyCredentialRequestOptionsJSON,
-  type VerifiedAuthenticationResponse,
-  verifyAuthenticationResponse,
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
+import {
+  ownerPasskeyOptions,
+  verifyOwnerAssertion,
+} from '#backend/lib/auth/owner-passkey-approval.ts';
 import type { passkeyConfiguration } from '#backend/lib/auth/passkey-configuration.ts';
 import type {
   PublicationPreparation,
@@ -85,10 +86,9 @@ export class PublicationApprovalService {
     if (!credentials.length) {
       return { state: 'passkey_required' };
     }
-    const options = await generateAuthenticationOptions({
+    const options = await ownerPasskeyOptions({
       rpID: this.passkeys.rpID,
-      userVerification: 'required',
-      allowCredentials: credentials.map((credential) => ({ id: credential.credentialId })),
+      credentialIds: credentials.map((credential) => credential.credentialId),
     });
     const approval = await this.approvals.create({
       request,
@@ -140,30 +140,19 @@ export class PublicationApprovalService {
     if (!credential) {
       return { state: 'assertion_invalid' };
     }
-    let verification: VerifiedAuthenticationResponse;
-    try {
-      verification = await verifyAuthenticationResponse({
-        response: assertion,
-        expectedChallenge: approval.challenge,
-        expectedOrigin: this.passkeys.origins,
-        expectedRPID: this.passkeys.rpID,
-        credential: {
-          id: credential.credentialId,
-          publicKey: Buffer.from(credential.publicKey, 'base64'),
-          counter: credential.counter,
-        },
-        requireUserVerification: true,
-      });
-    } catch {
-      return { state: 'assertion_invalid' };
-    }
-    if (!verification.verified || !verification.authenticationInfo.userVerified) {
+    const newCounter = await verifyOwnerAssertion({
+      passkeys: this.passkeys,
+      challenge: approval.challenge,
+      assertion,
+      credential,
+    });
+    if (newCounter === null) {
       return { state: 'assertion_invalid' };
     }
     return this.approvals.completeVerifiedApproval({
       ...identity,
       credential,
-      newCounter: verification.authenticationInfo.newCounter,
+      newCounter,
       now: this.now().toISOString(),
     });
   }

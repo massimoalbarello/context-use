@@ -33,7 +33,7 @@ async function insertOwner({ database, ownerId }: { database: SQL; ownerId: stri
 function ownerAuth(): Auth {
   const timestamp = new Date(NOW);
   return {
-    passkeyOrigins: [],
+    passkeyOrigins: ['http://localhost'],
     handler: async () => new Response(null, { status: StatusMap['Not Found'] }),
     getSession: async () => ({
       user: {
@@ -224,7 +224,10 @@ test('pages reference owner records across revisions, source deletion and archiv
         app.handle(
           new Request(`http://localhost/api${path}`, {
             method,
-            headers: { 'content-type': 'application/json' },
+            headers: {
+              ...(method === 'GET' ? {} : { origin: 'http://localhost' }),
+              'content-type': 'application/json',
+            },
             body:
               method === 'GET'
                 ? undefined

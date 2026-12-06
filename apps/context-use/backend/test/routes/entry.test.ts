@@ -129,15 +129,23 @@ test(
           await auth.getSession({ headers: new Headers({ cookie: ownerCookie }) }),
         ).not.toBeNull();
         await expectDestination({ destination: '/app', cookie: ownerCookie });
-        const created = await request({
-          path: '/api/profile',
-          cookie: ownerCookie,
-          body: {
-            name: 'Private owner',
-            description: 'Private owner description',
-            changeMessage: 'Create owner profile',
-          },
-        });
+        const submitProfile = (origin?: string) =>
+          app.handle(
+            new Request(`${ORIGIN}/api/profile`, {
+              method: 'POST',
+              headers: { cookie: ownerCookie, ...(origin ? { origin } : {}) },
+              body: new URLSearchParams({
+                name: 'Private owner',
+                description: 'Private owner description',
+                changeMessage: 'Create owner profile',
+              }),
+            }),
+          );
+        for (const origin of [undefined, 'http://localhost:3001']) {
+          expect((await submitProfile(origin)).status).toBe(StatusMap.Forbidden);
+          expect(await profilesService.find({ ownerId: OWNER_USER_ID })).toBeNull();
+        }
+        const created = await submitProfile(ORIGIN);
         expect(created.status).toBe(StatusMap.Created);
         expect((await request({ path: '/api/profile', cookie: ownerCookie })).status).toBe(
           StatusMap.OK,
