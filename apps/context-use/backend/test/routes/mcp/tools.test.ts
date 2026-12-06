@@ -223,7 +223,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
         'read_knowledge_page',
         'update_knowledge_page',
         'archive_knowledge_page',
-        'open_resource',
+        'show_resource',
         'read_record',
       ]);
       expect(tools.find(({ name }) => name === 'read_entity')?.annotations).toMatchObject({
@@ -383,7 +383,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
   });
 });
 
-test('page tools expose a self-contained MCP app without owner data in the resource', async () => {
+test('only show_resource exposes the self-contained MCP app without owner data in the resource', async () => {
   await withMcpClient({
     run: async (client) => {
       const { tools } = await client.listTools();
@@ -391,17 +391,14 @@ test('page tools expose a self-contained MCP app without owner data in the resou
       const uri = resources[0]!.uri;
       expect(uri).toMatch(/^ui:\/\/context-use\/workspace-[a-f0-9]{64}\.html$/);
       expect(tools.filter((tool) => tool._meta?.ui).map((tool) => tool.name)).toEqual([
-        'create_knowledge_page',
-        'update_knowledge_page',
-        'archive_knowledge_page',
-        'open_resource',
+        'show_resource',
       ]);
       for (const address of [
         'context-use://page/notes#summary',
         'context-use://entity/steve-jobs',
         'context-use://asset/original-ipod-photo',
       ]) {
-        const result = await client.callTool({ name: 'open_resource', arguments: { address } });
+        const result = await client.callTool({ name: 'show_resource', arguments: { address } });
         expect(result.isError).not.toBe(true);
         expect(result._meta).toEqual({ address });
         expect(result.structuredContent).toBeUndefined();
