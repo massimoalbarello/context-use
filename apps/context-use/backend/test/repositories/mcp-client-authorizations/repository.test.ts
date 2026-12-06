@@ -45,9 +45,10 @@ test('client names are reusable only after every matching authorization is revok
       await insertOAuthClient({ database, clientId: 'fresh-client', discovery: null });
       await insertOAuthClient({ database, clientId: 'replacement-client', discovery: null });
 
-      const service = new McpClientAuthorizationsService(
-        new McpClientAuthorizationsRepository(database),
-      );
+      const service = new McpClientAuthorizationsService({
+        clientAuthorizations: new McpClientAuthorizationsRepository(database),
+        onApproved: async () => {},
+      });
       const verified = await service.authorizationClient({
         actorId: OWNER_USER_ID,
         clientId: 'verified-client',

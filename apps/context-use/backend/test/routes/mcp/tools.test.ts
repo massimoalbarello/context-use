@@ -24,6 +24,7 @@ import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { HypermediaRetrievalRepository } from '#backend/repositories/hypermedia-retrieval/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
+import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-profiles/repository.ts';
 import { PublicationsRepository } from '#backend/repositories/publications/repository.ts';
 import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { AssetsService, type AssetsServiceContract } from '#backend/services/assets/service.ts';
@@ -33,6 +34,7 @@ import {
 } from '#backend/services/entities/service.ts';
 import type { HypermediaRetrievalServiceContract } from '#backend/services/hypermedia-retrieval/service.ts';
 import { HypermediaRetrievalService } from '#backend/services/hypermedia-retrieval/service.ts';
+import { seedGettingStarted } from '#backend/services/knowledge-pages/seed-getting-started.ts';
 import {
   KnowledgePagesService,
   type KnowledgePagesServiceContract,
@@ -2101,6 +2103,104 @@ test('resource results carry current owner-scoped publication status through sea
       ]({ ownerId: 'foreign-owner', readableId: resource.readableId });
       expect(status?.publishedAt).toBe(NOW);
     }
+  } finally {
+    await database.close();
+    await rm(dataFolder, { recursive: true, force: true });
+  }
+});
+
+test('onboarding resumes a partial seed and retires both linked guides on finish', async () => {
+  const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-guided-setup-'));
+  const database = await createSqliteDatabase({ dataFolder });
+  try {
+    await runMigrations({ db: database });
+    await seedMcpAuthorization(database);
+    const ownerId = OWNER_USER_ID;
+    const storage = new LocalStorage(join(dataFolder, 'objects'));
+    const pages = new KnowledgePagesService({
+      pages: new KnowledgePagesRepository(database),
+      storage,
+    });
+    const profiles = new KnowledgeProfilesRepository(database);
+    const seed = () => seedGettingStarted({ ownerId, profiles, pages });
+    // Simulate an interruption after the companion is saved but before the walkthrough is written.
+    const interrupted = {
+      preview: pages.preview.bind(pages),
+      create: (input: Parameters<typeof pages.create>[0]) => {
+        if (input.markdown.startsWith('# Getting started')) {
+          throw new Error('Interrupted seed');
+        }
+        return pages.create(input);
+      },
+    };
+    await expect(seedGettingStarted({ ownerId, profiles, pages: interrupted })).rejects.toThrow(
+      'Interrupted seed',
+    );
+    await seed();
+    await seed();
+    await withMcpClient({
+      actor: { ...principal, ownerId, clientAuthorizationId: INTERNAL_CLIENT_AUTHORIZATION_ID },
+      pagesService: pages,
+      retrievalService: new HypermediaRetrievalService({
+        retrieval: new HypermediaRetrievalRepository({ database, storage }),
+      }),
+      run: async (client) => {
+        const search = () =>
+          client.callTool({
+            name: 'search_hypermedia',
+            arguments: { query: 'Get me started with Context Use.' },
+          });
+        const matches = (await search()).structuredContent as { results: { address: string }[] };
+
+        const address = matches.results[0]!.address;
+        const guide = await client.callTool({
+          name: 'read_knowledge_page',
+          arguments: { address },
+        });
+        expect(guide.structuredContent).toMatchObject({
+          title: 'Getting started with Context Use',
+          revisionNumber: 1,
+          publication: { isPublic: false },
+        });
+        const { references } = guide.structuredContent as { references: { address: string }[] };
+        expect(references).toHaveLength(1);
+        const companionAddress = references[0]!.address;
+        const companion = await client.callTool({
+          name: 'read_knowledge_page',
+          arguments: { address: companionAddress },
+        });
+        expect(companion.structuredContent).toMatchObject({
+          title: 'Import existing memories',
+          publication: { isPublic: false },
+          revisionNumber: 1,
+          backlinks: [{ address }],
+        });
+        const opened = await client.callTool({ name: 'show_resource', arguments: { address } });
+        expect(opened._meta).toMatchObject({ address });
+        const guideVersion = await readHypermediaCurationGuideVersion(client);
+        const archive = (target: string) =>
+          client.callTool({
+            name: 'archive_knowledge_page',
+            arguments: {
+              address: target,
+              changeMessage: 'Finish the walkthrough',
+              guide_version: guideVersion,
+            },
+          });
+        expect(errorCode(await archive(companionAddress))).toBe('resource_in_use');
+        for (const target of [address, companionAddress]) {
+          expect((await archive(target)).structuredContent).toMatchObject({
+            archived: true,
+            address: target,
+          });
+        }
+        await seed();
+        expect(
+          (await client.callTool({ name: 'list_knowledge_pages', arguments: {} }))
+            .structuredContent,
+        ).toMatchObject({ total: 0, items: [] });
+      },
+    });
   } finally {
     await database.close();
     await rm(dataFolder, { recursive: true, force: true });

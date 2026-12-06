@@ -35,7 +35,13 @@ export function createContextUseMcpServer({
   recordsService: Pick<RecordResourcesServiceContract, 'findResource'>;
   transferCapabilities: AssetTransferCapabilitiesContract;
 }): McpServer {
-  const server = new McpServer({ name: 'context-use', version: '1.0.0' });
+  const server = new McpServer(
+    { name: 'context-use', version: '1.0.0' },
+    {
+      instructions:
+        'Context Use has tools to search and read knowledge pages, organize personal information, and save or retrieve files for later.',
+    },
+  );
   registerAssetTools({ server, principal, assetsService, transferCapabilities });
   registerEntityTools({ server, principal, entitiesService, profilesService });
   registerHypermediaRetrievalTools({ server, principal, retrievalService });

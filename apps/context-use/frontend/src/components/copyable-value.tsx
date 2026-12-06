@@ -6,7 +6,15 @@ import { Input } from './ui/input';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
-export function CopyableValue({ label, value }: { label: string; value: string }) {
+export function CopyableValue({
+  label,
+  value,
+  hideLabel = false,
+}: {
+  label: string;
+  value: string;
+  hideLabel?: boolean;
+}) {
   const inputId = useId();
   const [copyState, setCopyState] = useState<CopyState>('idle');
 
@@ -21,7 +29,9 @@ export function CopyableValue({ label, value }: { label: string; value: string }
 
   return (
     <Field>
-      <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+      <FieldLabel htmlFor={inputId} className={hideLabel ? 'sr-only' : undefined}>
+        {label}
+      </FieldLabel>
       <div className="flex items-center gap-2">
         <Input
           id={inputId}
