@@ -9,6 +9,8 @@ import { ResourceViewer } from '../../src/mcp-app/resource-viewer';
 import { mockViewport } from '../support/viewport';
 
 const page: Page = {
+  collections: null,
+  collectionDefinitions: [],
   address: 'context-use://page/notes',
   readableId: 'notes',
   title: 'Notes',

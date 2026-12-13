@@ -34,3 +34,11 @@ export function entityReadableId(address: string): string {
 export function pageReadableId(address: string): string {
   return address.slice(PAGE_ADDRESS_PREFIX.length);
 }
+
+export const COLLECTION_ADDRESS_PREFIX = 'context-use://collection/';
+export function collectionAddress(readableId: string) {
+  return `${COLLECTION_ADDRESS_PREFIX}${readableId}`;
+}
+export function collectionReadableId(address: string) {
+  return address.slice(COLLECTION_ADDRESS_PREFIX.length);
+}
