@@ -1,5 +1,6 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
+import { HistoryEventSchema } from '#backend/models/history/event.ts';
 import type { ResourceChange } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
@@ -51,10 +52,9 @@ export class HistoryRepository implements HistoryRepositoryContract {
     `;
     const items: ResourceChange[] = rows.slice(0, limit).map((row) => ({
       sequence: Number(row.sequence),
-      resourceType: row.resourceType as ResourceChange['resourceType'],
+      ...HistoryEventSchema.parse(row),
       readableId: row.readableId,
       name: row.name,
-      action: row.action as ResourceChange['action'],
       message: row.message,
       clientName: row.clientName,
       details: JSON.parse(row.details) as string[],
