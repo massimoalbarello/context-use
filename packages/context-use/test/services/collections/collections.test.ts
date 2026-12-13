@@ -6,6 +6,7 @@ import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import { getMigrations } from '#backend/lib/assets.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
+import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { CollectionProperties } from '#backend/models/collections/model.ts';
 import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
@@ -140,4 +141,86 @@ test('query validates filters, scopes membership and sorts missing values last b
     affected: 1,
   });
   expect((await collections.find(key))?.properties).toEqual(properties);
+});
+
+test('page patches preserve unrelated fields, published revision and empty memberships', async () => {
+  await using fixture = await setup();
+  const { pages, collections, db } = fixture;
+  const identity = { ownerId, readableId: 'plan' };
+  const update = { ...identity, actor, message: 'Organize' };
+  await collections.create({ ownerId, title: 'Other', change });
+  await pages.create({ ...update, markdown: '# Plan\n\nContent' });
+  await db`update knowledge_page set public_id=${crypto.randomUUID()}, published_at='2026-12-01',published_revision_id=current_revision_id`;
+  await pages.update({
+    ...update,
+    collections: { projects: { stage: 'Open', note: 'Keep' }, other: {} },
+  });
+  const saved = await pages.update({
+    ...update,
+    collections: { projects: { stage: null, 'due-date': '2028-02-29' } },
+  });
+  expect(saved).toMatchObject({
+    state: 'saved',
+    page: {
+      revisionNumber: 1,
+      publishedRevisionNumber: 1,
+      collections: { projects: { note: 'Keep', 'due-date': '2028-02-29' }, other: {} },
+    },
+  });
+  const extra = { key: 'owner', type: 'text', title: 'Owner' } as const;
+  await collections.update({ ...key, change, properties: [extra, ...properties] });
+  const preview = await pages.preview(identity);
+  expect(preview?.collectionDefinitions[1]?.properties).toEqual([extra, ...properties]);
+  expect(preview?.collections?.projects).not.toHaveProperty('owner');
+  expect(preview?.collections?.projects).not.toHaveProperty('stage');
+  expect(preview?.collectionDefinitions.map((c) => c.title)).toEqual(['Other', 'Projects']);
+  expect(
+    (
+      await db`select page_revision_number from resource_change where resource_type='page' and action='updated'`
+    ).map((r: { page_revision_number: number | null }) => r.page_revision_number),
+  ).toEqual([null, null]);
+  const revised = await pages.update({
+    ...update,
+    markdown: '# Updated\n\nBody',
+    expectedRevisionNumber: 1,
+    collections: { other: null },
+  });
+  expect(revised).toMatchObject({
+    state: 'saved',
+    page: { revisionNumber: 2, collections: { projects: { note: 'Keep' } } },
+  });
+  expect(await pages.update({ ...update, collections: { projects: null } })).toMatchObject({
+    page: { collections: null },
+  });
+});
+
+test('an invalid member or stale revision rejects a combined edit without touching the page', async () => {
+  await using fixture = await setup();
+  const { pages, collections } = fixture;
+  await collections.create({ ownerId: 'b', change, title: 'Secret' });
+  const identity = { ownerId, readableId: 'plan' };
+  const update = {
+    ...identity,
+    actor,
+    message: 'Change',
+    expectedRevisionNumber: 1,
+    markdown: '# Plan\n\nRevised',
+  };
+  await pages.create({ ...update, markdown: '# Plan\n\nOriginal' });
+  const before = await pages.detail(identity);
+  for (const patch of [
+    { secret: {} },
+    { projects: { 'due-date': '2026-02-29' } },
+    { projects: { stage: 'Missing' } },
+    { projects: { missing: null } },
+  ]) {
+    expect(
+      (await pages.update({ ...update, collections: CollectionsPatch.parse(patch) })).state,
+    ).toBe('invalid_collection_property');
+  }
+  expect(
+    (await pages.update({ ...update, expectedRevisionNumber: 2, collections: { projects: {} } }))
+      .state,
+  ).toBe('revision_conflict');
+  expect(await pages.detail(identity)).toEqual(before);
 });
