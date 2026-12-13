@@ -1,8 +1,4 @@
-import {
-  MAX_COLLECTION_TITLE_LENGTH,
-  MEMBER_TYPES,
-  type MemberType,
-} from '@context-use/context-use/client';
+import { MAX_COLLECTION_TITLE_LENGTH } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -12,71 +8,21 @@ import {
   CollectionToolbar,
 } from '../components/knowledge/collection-workspace';
 import { KeywordFilter } from '../components/knowledge/keyword-filter';
-import { KnowledgeFilterPopover } from '../components/knowledge/knowledge-filter-popover';
 import {
   ResourceList,
   ResourceListEmpty,
   resourceCardVariants,
 } from '../components/knowledge/resource-list';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/select';
 import { useNarrowWorkspace } from '../lib/hooks/use-narrow-workspace';
 import { collectionsQueryOptions } from '../queries/collections';
 
 export const Route = createFileRoute('/app/collections/')({ component: Collections });
 
-const memberLabels: Record<MemberType, string> = {
-  entity: 'Entities',
-  page: 'Pages',
-  asset: 'Assets',
-  record: 'Records',
-};
-
-function CollectionFilters() {
-  const { q, memberType } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const apply = (type?: MemberType) =>
-    void navigate({ search: { q, memberType: type }, replace: true });
-  return (
-    <KnowledgeFilterPopover title="Filter collections" filtered={Boolean(memberType)}>
-      <div className="grid gap-1.5">
-        <span className="font-medium text-xs">Contains</span>
-        <Select<MemberType | 'all'>
-          value={memberType ?? 'all'}
-          onValueChange={(value) => apply(value === 'all' ? undefined : (value ?? undefined))}
-        >
-          <SelectTrigger className="w-full" aria-label="Contains">
-            <SelectValue>
-              {memberType ? memberLabels[memberType] : 'All resource types'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All resource types</SelectItem>
-            {MEMBER_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>
-                {memberLabels[type]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <Button type="button" variant="ghost" size="sm" onClick={() => apply()}>
-        Reset filters
-      </Button>
-    </KnowledgeFilterPopover>
-  );
-}
-
 function Collections() {
-  const { q, memberType } = Route.useSearch();
+  const { q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const narrow = useNarrowWorkspace();
-  const list = useInfiniteQuery(collectionsQueryOptions({ search: q, memberType }));
+  const list = useInfiniteQuery(collectionsQueryOptions(q));
   const collections = list.data?.pages.flatMap((batch) => batch.items);
   return (
     <>
@@ -90,13 +36,11 @@ function Collections() {
             placeholder={narrow ? 'Search' : 'Search collections'}
             maxLength={MAX_COLLECTION_TITLE_LENGTH}
             onApply={(search) =>
-              void navigate({ search: { q: search || undefined, memberType }, replace: true })
+              void navigate({ search: { q: search || undefined }, replace: true })
             }
           />
         }
-      >
-        <CollectionFilters />
-      </CollectionToolbar>
+      />
       <CollectionListArea
         title="Collections"
         hasNextPage={list.hasNextPage}
@@ -116,16 +60,10 @@ function Collections() {
         )}
         {collections?.length === 0 && (
           <ResourceListEmpty
-            title={
-              memberType
-                ? 'No collections match these filters.'
-                : q
-                  ? 'No collections match your search.'
-                  : 'No collections yet.'
-            }
+            title={q ? 'No collections match your search.' : 'No collections yet.'}
           >
-            {q || memberType
-              ? 'Clear your search or change the filters.'
+            {q
+              ? 'Try another search or clear the search box.'
               : 'Ask your agent to create a collection and add entities, pages, records or assets to it.'}
           </ResourceListEmpty>
         )}
@@ -135,7 +73,7 @@ function Collections() {
               <Link
                 to="/app/collections/$id"
                 params={{ id: collection.readableId }}
-                search={{ q, memberType }}
+                search={{ q }}
                 className={resourceCardVariants()}
               >
                 <span
@@ -154,9 +92,6 @@ function Collections() {
                     </small>
                   )}
                 </span>
-                <small className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                  {collection.memberCount} {collection.memberCount === 1 ? 'resource' : 'resources'}
-                </small>
               </Link>
             </li>
           ))}
