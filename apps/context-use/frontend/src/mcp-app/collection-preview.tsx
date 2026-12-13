@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { CollectionProperties } from '../components/collections/collection-properties';
 import { CollectionView } from '../components/collections/collection-view';
 import type { McpAppClient, McpCollection, Page } from './client';
+import { InlinePortrait } from './preview-portrait';
 import { resourceQueryKey } from './queries';
 
 export function PreviewCollections({
@@ -56,6 +57,9 @@ export function CollectionPreview({
         results={results}
         query={query}
         onChange={onChange}
+        renderEntityAvatar={({ title, imageAddress }) => (
+          <InlinePortrait client={client} address={imageAddress} name={title} />
+        )}
         renderMember={(member) => (
           <button
             type="button"

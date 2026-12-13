@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
 
 export const collectionsQueryKey = ['collections'] as const;
+export const collectionMembersQueryKey = [...collectionsQueryKey, 'members'] as const;
 
 export const collectionsQueryOptions = infiniteQueryOptions({
   queryKey: [...collectionsQueryKey, 'list'],
@@ -44,7 +45,7 @@ export function membersQueryOptions({
   query: CollectionQuery;
 }) {
   return infiniteQueryOptions({
-    queryKey: [...collectionsQueryKey, 'members', collectionReadableId, query],
+    queryKey: [...collectionMembersQueryKey, collectionReadableId, query],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await api.api

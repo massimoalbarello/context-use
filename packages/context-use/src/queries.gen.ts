@@ -193,6 +193,7 @@ export interface IQueryCollectionMembersResult {
     readableId: string | null;
     title: string | null;
     properties: string | null;
+    imageReadableId: string | null;
     total: unknown;
 }
 

@@ -2,6 +2,7 @@ import { t } from 'elysia';
 import { z } from 'zod';
 import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import { CollectionQuerySchema, MEMBER_TYPES } from '#backend/models/collections/query.ts';
+import { AssetSummarySchema } from '../assets/summary-model.ts';
 import { MAX_LIST_LIMIT, PaginationMetadataSchema, ReadableIdSchema } from '../model.ts';
 
 const field = { key: ReadableIdSchema, title: t.String() };
@@ -33,6 +34,7 @@ export const CollectionResults = t.Object({
       resourceType: t.UnionEnum(MEMBER_TYPES),
       readableId: ReadableIdSchema,
       title: t.String(),
+      image: t.Optional(t.Pick(AssetSummarySchema, ['readableId'])),
       properties: PropertiesResponse,
     }),
   ),

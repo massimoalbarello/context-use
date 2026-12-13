@@ -1419,18 +1419,39 @@ test('HTTP collections expose ordered schemas and member values through query, p
       collectionDefinitions: [{ readableId: 'projects', properties }],
     });
   }
-  const people = await request({
-    method: 'POST',
-    path: '/collections/projects/query',
-    body: { resourceTypes: ['entity'] },
+  const people = async () => {
+    const response = await request({
+      method: 'POST',
+      path: '/collections/projects/query',
+      body: { resourceTypes: ['entity'] },
+    });
+    return response.json();
+  };
+  const ada = {
+    resourceType: 'entity',
+    title: 'Ada',
+    readableId: 'ada',
+    properties: assignment.projects,
+  };
+  expect(await people()).toEqual({ items: [ada], total: 1, nextOffset: null });
+  await fixture.database`
+    insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
+    values ('portrait-id',${OWNER_USER_ID},'portrait','Portrait','image/png',1,
+      ${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'portrait-key',${fixture.timestamp},${fixture.timestamp})
+  `;
+  const assigned = await request({
+    method: 'PUT',
+    path: '/entities/ada/image',
+    body: { assetReadableId: 'portrait' },
   });
-  expect(await people.json()).toEqual({
-    items: [
-      { resourceType: 'entity', title: 'Ada', readableId: 'ada', properties: assignment.projects },
-    ],
+  expect(assigned.status).toBe(StatusMap.OK);
+  expect(await people()).toEqual({
+    items: [{ ...ada, image: { readableId: 'portrait' } }],
     total: 1,
     nextOffset: null,
   });
+  await fixture.database`update asset set archived_at = ${fixture.timestamp} where id = 'portrait-id'`;
+  expect(await people()).toEqual({ items: [ada], total: 1, nextOffset: null });
   const list = await request({ method: 'GET', path: '/collections?limit=1' });
   expect(await list.json()).toMatchObject({ items: [{ memberCount: 2 }], nextOffset: null });
 });

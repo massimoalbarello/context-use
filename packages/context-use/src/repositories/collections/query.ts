@@ -50,8 +50,14 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
         sort_value collate nocase, title collate nocase, resourceType, readableId
       limit ${limit} offset ${offset}
     )
-    select resourceType,readableId, title, properties, total from (select count(*) as total from matches)
+    select result.resourceType, result.readableId, result.title, result.properties,
+      image.readable_id as imageReadableId, total
+    from (select count(*) as total from matches)
     left join result on true
+    left join entity e on result.resourceType = 'entity'
+      and e.owner_id = ${ownerId} and e.readable_id = result.readableId
+    left join asset image on image.owner_id = e.owner_id
+      and image.id = e.image_asset_id and image.archived_at is null
     order by sort_value is null, case when ${descending} then sort_value end collate nocase desc,
       sort_value collate nocase, title collate nocase, resourceType, readableId
   `;
@@ -63,6 +69,7 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
               resourceType: row.resourceType,
               readableId: row.readableId,
               title: row.title!,
+              image: row.imageReadableId ? { readableId: row.imageReadableId } : undefined,
               properties: JSON.parse(row.properties!) as Record<string, string>,
             },
           ]

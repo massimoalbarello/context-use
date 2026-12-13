@@ -367,6 +367,7 @@ test('browses an ordered collection, pages through mixed members and returns to 
   };
   const company = {
     address: 'context-use://entity/studio',
+    imageAddress: 'context-use://asset/studio-logo',
     readableId: 'studio',
     title: 'Studio',
     resourceType: 'entity',
@@ -380,12 +381,34 @@ test('browses an ordered collection, pages through mixed members and returns to 
     properties,
   };
   const queries: unknown[] = [];
+  const logo =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC';
   const user = setup({
     address,
     call: ({ name, arguments: args }) => {
       switch (name) {
         case 'read_collection':
           return Promise.resolve(success(definition));
+        case 'read_asset':
+          expect(args).toMatchObject({ address: company.imageAddress, includePreview: true });
+          return Promise.resolve({
+            content: [{ type: 'image', data: logo, mimeType: 'image/png' }],
+            structuredContent: {
+              address: company.imageAddress,
+              readableId: 'studio-logo',
+              name: 'Studio logo',
+              mediaType: 'image/png',
+              extension: 'png',
+              sizeBytes: 69,
+              publication: { isPublic: false },
+              createdAt: page.createdAt,
+              updatedAt: page.updatedAt,
+              usages: [],
+              depicts: [],
+              collections: null,
+              collectionDefinitions: [],
+            },
+          });
         case 'query_collection': {
           queries.push(args);
           const items = args?.cursor
@@ -449,6 +472,9 @@ test('browses an ordered collection, pages through mixed members and returns to 
   ]);
   await user.click(screen.getByRole('button', { name: 'Deadline' }));
   await user.click(await screen.findByRole('button', { name: 'Load more' }));
+  expect((await screen.findByAltText('')).getAttribute('src')).toBe(
+    `data:image/png;base64,${logo}`,
+  );
   await user.click(await screen.findByRole('button', { name: 'Meeting' }));
   expect(queries.at(-1)).toMatchObject({
     address,

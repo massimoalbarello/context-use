@@ -38,6 +38,7 @@ export const CollectionResultsSchema = z.object({
       resourceType: z.enum(MEMBER_TYPES),
       readableId: McpReadableIdSchema,
       title: z.string(),
+      imageAddress: AssetAddressSchema.optional(),
       properties: z.record(McpReadableIdSchema, PropertyValue),
     }),
   ),

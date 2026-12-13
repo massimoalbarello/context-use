@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { CollectionView, type Member } from '../components/collections/collection-view';
+import { EntityAvatar } from '../components/entities/entity-link';
 import { useKnowledgeWorkspace } from '../components/knowledge/knowledge-workspace';
 import { KnowledgeWorkspaceHeader } from '../components/knowledge/knowledge-workspace-header';
 import { ResourceBrowser } from '../components/knowledge/resource-browser';
@@ -84,6 +85,9 @@ function CollectionDetail() {
             results={results}
             query={query}
             onChange={(next) => void navigate({ search: next, replace: true })}
+            renderEntityAvatar={({ title, image }) => (
+              <EntityAvatar entity={{ name: title, image }} size="sm" />
+            )}
             renderMember={(member) => <MemberLink member={member} />}
           />
         )}

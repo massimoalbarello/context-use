@@ -3,7 +3,6 @@ import { Button } from '@repo/ui/button';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, FileInput, FileText, Image } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { EntityAvatar } from '../entities/entity-link';
 import { InfiniteScrollTrigger } from '../knowledge/infinite-scroll-trigger';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { CollectionControls } from './collection-controls';
@@ -17,19 +16,9 @@ export type Member = {
   properties: Record<string, string>;
 };
 
-function MemberIcon({ member }: { member: Member }) {
-  if (member.resourceType === 'entity') {
-    return (
-      <>
-        <span className="sr-only">entity</span>
-        <EntityAvatar entity={{ name: member.title }} size="sm" />
-      </>
-    );
-  }
-  const Icon = resourceIcons[member.resourceType];
-  return (
-    <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={member.resourceType} />
-  );
+function MemberIcon({ type }: { type: keyof typeof resourceIcons }) {
+  const Icon = resourceIcons[type];
+  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={type} />;
 }
 
 function nextSort({
@@ -50,12 +39,14 @@ export function CollectionView<T extends Member>({
   query,
   onChange,
   results,
+  renderEntityAvatar,
   renderMember,
 }: {
   collection: Collection;
   query: CollectionQuery;
   onChange: (query: CollectionQuery) => void;
   results: UseInfiniteQueryResult<InfiniteData<{ items: T[]; total: number }>>;
+  renderEntityAvatar: (item: T) => ReactNode;
   renderMember: (item: T) => ReactNode;
 }) {
   const total = results.data?.pages[0]?.total;
@@ -107,7 +98,14 @@ export function CollectionView<T extends Member>({
               <TableRow key={`${item.resourceType}/${item.readableId}`}>
                 <TableCell className="max-w-80">
                   <div className="flex items-center gap-2 font-medium">
-                    <MemberIcon member={item} />
+                    {item.resourceType === 'entity' ? (
+                      <>
+                        <span className="sr-only">entity</span>
+                        {renderEntityAvatar(item)}
+                      </>
+                    ) : (
+                      <MemberIcon type={item.resourceType} />
+                    )}
                     {renderMember(item)}
                   </div>
                 </TableCell>

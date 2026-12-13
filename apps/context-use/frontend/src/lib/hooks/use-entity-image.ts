@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { assetsQueryKey } from '../../queries/assets';
+import { collectionMembersQueryKey } from '../../queries/collections';
 import {
   entitiesQueryKey,
   type RemoveEntityImageVariables,
@@ -26,6 +27,7 @@ function useEntityImageMutation<TVariables>({
         queryClient.invalidateQueries({ queryKey: historyQueryKey }),
         queryClient.invalidateQueries({ queryKey: facesQueryKey }),
         queryClient.invalidateQueries({ queryKey: entitiesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: collectionMembersQueryKey }),
         queryClient.invalidateQueries({ queryKey: pagesQueryKey }),
         queryClient.invalidateQueries({ queryKey: assetsQueryKey }),
         queryClient.invalidateQueries({ queryKey: knowledgeSuggestionsQueryKey }),
