@@ -1131,7 +1131,7 @@ test('collection rows open typed previews without losing the table sort or priva
   const user = userEvent.setup();
   try {
     await user.click(await screen.findByRole('link', { name: /Projects/ }));
-    await user.click(await screen.findByRole('button', { name: 'Due' }));
+    await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
     const table = within(await screen.findByRole('table', { name: 'Projects' }));
     for (const [title, kind] of [
       ['Owner', 'entity'],

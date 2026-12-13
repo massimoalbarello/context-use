@@ -478,7 +478,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
   const viewport = mockViewport();
   viewport.automatic = false;
   try {
-    await user.click(screen.getByRole('button', { name: 'Deadline' }));
+    await user.click(screen.getByRole('button', { name: 'Sort by Deadline' }));
     await waitFor(() => expect(viewport.enter.size).toBe(1));
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Meeting' })).toBeNull();

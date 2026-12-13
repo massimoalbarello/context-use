@@ -1,12 +1,12 @@
 import type { Collection, CollectionQuery, MemberType } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, FileInput, FileText, Image } from 'lucide-react';
+import { FileInput, FileText, Image } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InfiniteScrollTrigger } from '../knowledge/infinite-scroll-trigger';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
-import { CollectionControls } from './collection-controls';
-import { PropertyValue, propertyIcons } from './collection-properties';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '../ui/table';
+import { CollectionColumnHeader } from './collection-controls';
+import { PropertyValue } from './collection-properties';
 
 const resourceIcons = { page: FileText, record: FileInput, asset: Image };
 export type Member = {
@@ -19,19 +19,6 @@ export type Member = {
 function MemberIcon({ type }: { type: keyof typeof resourceIcons }) {
   const Icon = resourceIcons[type];
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={type} />;
-}
-
-function nextSort({
-  sort,
-  property,
-}: {
-  sort: CollectionQuery['sort'];
-  property: string;
-}): CollectionQuery['sort'] {
-  if (sort?.property !== property) {
-    return { property, direction: 'asc' };
-  }
-  return sort.direction === 'asc' ? { property, direction: 'desc' } : undefined;
 }
 
 export function CollectionView<T extends Member>({
@@ -52,43 +39,18 @@ export function CollectionView<T extends Member>({
   const total = results.data?.pages[0]?.total;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
-      <CollectionControls collection={collection} query={query} onChange={onChange} />
       <Table aria-label={collection.title}>
         <TableHeader>
           <TableRow className="text-muted-foreground hover:bg-transparent">
-            <TableHead className="min-w-48 text-inherit">Name</TableHead>
-            {collection.properties.map((field) => {
-              const Icon = propertyIcons[field.type];
-              const direction =
-                query.sort?.property === field.key ? query.sort.direction : undefined;
-              return (
-                <TableHead
-                  key={field.key}
-                  aria-sort={
-                    direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'
-                  }
-                  className="min-w-36 border-l text-inherit"
-                >
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ml-1.5 max-w-72"
-                    onClick={() =>
-                      onChange({
-                        ...query,
-                        sort: nextSort({ sort: query.sort, property: field.key }),
-                      })
-                    }
-                  >
-                    <Icon aria-hidden="true" />
-                    <span className="truncate">{field.title}</span>
-                    {direction === 'asc' && <ArrowUp aria-hidden="true" />}
-                    {direction === 'desc' && <ArrowDown aria-hidden="true" />}
-                  </Button>
-                </TableHead>
-              );
-            })}
+            <CollectionColumnHeader query={query} onChange={onChange} />
+            {collection.properties.map((field) => (
+              <CollectionColumnHeader
+                key={field.key}
+                field={field}
+                query={query}
+                onChange={onChange}
+              />
+            ))}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -132,13 +94,25 @@ export function CollectionView<T extends Member>({
           </Button>
         </div>
       )}
-      {total !== undefined && (
-        <p className="text-muted-foreground text-xs">
-          {total === 0
-            ? 'No matching resources'
-            : `${total} ${total === 1 ? 'resource' : 'resources'}`}
-        </p>
-      )}
+      <div className="flex items-center gap-3">
+        {total !== undefined && (
+          <p className="text-muted-foreground text-xs">
+            {total === 0
+              ? 'No matching resources'
+              : `${total} ${total === 1 ? 'resource' : 'resources'}`}
+          </p>
+        )}
+        {(query.filters?.length || query.resourceTypes?.length || query.search) && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => onChange({ sort: query.sort })}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
       <InfiniteScrollTrigger
         hasNextPage={results.hasNextPage}
         isFetchingNextPage={results.isFetchingNextPage}
