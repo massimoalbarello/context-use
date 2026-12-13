@@ -37,7 +37,12 @@ export const Route = createFileRoute('/app/history')({
 });
 
 const resources = {
-  collection: { label: 'Collection', plural: 'Collections', icon: Table2, to: null },
+  collection: {
+    label: 'Collection',
+    plural: 'Collections',
+    icon: Table2,
+    to: '/app/collections/$id',
+  },
   entity: { label: 'Entity', plural: 'Entities', icon: Users, to: '/app/entities/$id' },
   page: { label: 'Page', plural: 'Pages', icon: FileText, to: '/app/pages/$id' },
   asset: { label: 'Asset', plural: 'Assets', icon: Image, to: '/app/assets/$id' },
@@ -120,7 +125,7 @@ function HistoryItem({ entry, changes }: HistoryItemGroup) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="break-words font-semibold text-sm leading-6">
-            {entry.available && resource.to ? (
+            {entry.available ? (
               <Link
                 to={resource.to}
                 params={{ id: entry.readableId }}

@@ -180,6 +180,7 @@ export function KnowledgePageDetail({
         onUnarchived={onArchived}
       >
         <KnowledgePageMarkdown
+          memberships={page}
           markdown={page.markdown}
           mentions={page.mentions}
           recordReferences={page.recordReferences}
@@ -414,6 +415,7 @@ function KnowledgePageDetailContent({
             </TabsList>
             <TabsContent value="preview">
               <KnowledgePageMarkdown
+                memberships={page}
                 markdown={page.markdown}
                 assets={page.assetUsages.map(({ asset }) => asset)}
                 mentions={page.mentions}

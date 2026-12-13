@@ -12,6 +12,7 @@ import { publicationStatusQueryOptions } from '../../queries/publications';
 import { AssetFileActions } from '../assets/asset-file-actions';
 import { AssetMedia } from '../assets/asset-media';
 import { AssetPreviewContent } from '../assets/asset-preview-content';
+import { ResourceCollections } from '../collections/resource-collections';
 import { EntityAvatar } from '../entities/entity-link';
 import { EntityProfile } from '../entities/entity-profile';
 import { KnowledgePageLink } from '../pages/knowledge-page-link';
@@ -131,6 +132,7 @@ function PagePreview({ readableId, publicationStatus, onClose, onExpand }: Previ
         <PreviewError error={error} retry={refetch} />
       ) : page ? (
         <KnowledgePageMarkdown
+          memberships={page}
           markdown={page.markdown}
           mentions={page.mentions}
           recordReferences={page.recordReferences}
@@ -249,6 +251,7 @@ function AssetPreview({ readableId, publicationStatus, onClose, onExpand }: Prev
         <PreviewError error={error} retry={refetch} />
       ) : asset ? (
         <AssetPreviewContent asset={asset} heading="h2">
+          <ResourceCollections resource={asset} />
           <AssetMedia asset={asset} className="max-h-96 w-full rounded-lg object-contain" />
           <AssetFileActions readableId={asset.readableId} includeArchived={!!asset.archivedAt} />
         </AssetPreviewContent>
@@ -276,6 +279,7 @@ function RecordPreview({ readableId, publicationStatus, onClose, onExpand }: Pre
           <p className="text-muted-foreground text-sm">
             {record.source.provider} · {record.source.kind}
           </p>
+          <ResourceCollections resource={record} />
           <ContextRecordMarkdown markdown={record.body} label={record.title} />
           {record.backlinks.length > 0 && (
             <section className="grid gap-2 border-t pt-4">
