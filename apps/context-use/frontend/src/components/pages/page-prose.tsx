@@ -10,11 +10,17 @@ import { markdownTableComponents } from '../markdown/markdown-table';
 const markdownComponents: Components = {
   ...markdownBodyComponents,
   ...markdownTableComponents,
-  h1: ({ children }) => (
-    <h1 id={headingId(children)} className="mb-7 font-semibold text-4xl tracking-tight">
-      {children}
-    </h1>
-  ),
+  h1: function PageTitle({ children }) {
+    const references = useContext(PageReferences);
+    return (
+      <>
+        <h1 id={headingId(children)} className="mb-7 font-semibold text-4xl tracking-tight">
+          {children}
+        </h1>
+        {references?.afterTitle}
+      </>
+    );
+  },
   h2: ({ children }) => (
     <h2
       className="mt-10 scroll-mt-24 border-border border-b pb-2 font-semibold text-2xl tracking-tight"
@@ -52,6 +58,7 @@ export type PageLinkProps = {
 };
 
 type PageRenderers = {
+  afterTitle?: ReactNode;
   renderLink: (props: PageLinkProps) => ReactNode;
   renderAsset: (props: {
     address: string;
@@ -88,13 +95,14 @@ const pageComponents: Components = {
 export function PageProse({
   markdown,
   articleRef,
+  afterTitle,
   className,
   renderLink,
   renderAsset,
 }: PageRenderers & { markdown: string; articleRef?: Ref<HTMLElement>; className?: string }) {
   return (
     <article className={cn('py-3 md:py-5', className)} ref={articleRef}>
-      <PageReferences value={{ renderLink, renderAsset }}>
+      <PageReferences value={{ renderLink, renderAsset, afterTitle }}>
         <ReactMarkdown
           skipHtml
           remarkPlugins={[remarkTables, remarkAssetLayout]}
