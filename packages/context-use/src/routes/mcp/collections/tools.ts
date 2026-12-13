@@ -185,7 +185,7 @@ export function registerCollectionTools({
     {
       title: 'Query collection',
       description:
-        'Find active entities, pages, assets and records by name or title and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for text, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Repeat the same query with nextCursor to continue.',
+        'Find active entities, pages, assets and records by name or title and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for partial matches on any property, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Set sort.property to null to sort by name or title. Repeat the same query with nextCursor to continue.',
       inputSchema: McpListInputSchema.extend({
         address: CollectionAddressSchema,
         ...CollectionQuerySchema.shape,

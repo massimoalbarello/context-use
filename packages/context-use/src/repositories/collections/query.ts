@@ -13,7 +13,7 @@ export type QueryInput = CollectionQuery & {
 export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input: QueryInput }) {
   const { ownerId, readableId, search = '', sort, limit, offset } = input;
   const filters = JSON.stringify(input.filters ?? []);
-  const path = sort ? `$.${sort.property}` : null;
+  const path = sort?.property ? `$.${sort.property}` : null;
   const descending = sort?.direction === 'desc';
   const rows = await db.QueryCollectionMembers`
     /* @notNull total */
@@ -30,7 +30,8 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
       select '$.' || (value ->> 'property') as path, value ->> 'operator' as op, value ->> 'value' as arg
       from json_each(${filters})
     ), matches as (
-      select *, json_extract(properties, ${path}) as sort_value from members
+      select *, case when ${path} is null then title else json_extract(properties, ${path}) end as sort_value
+      from members
       where properties is not null and not exists (
         select 1 from filters where (case op
           when 'isEmpty' then json_extract(properties, path) is null

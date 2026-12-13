@@ -29,14 +29,30 @@ export const CollectionQuerySchema = z.object({
   resourceTypes: z.array(z.enum(MEMBER_TYPES)).min(1).max(MEMBER_TYPES.length).optional(),
   search: z.string().max(MAX_TITLE).optional(),
   filters: z.array(filter).max(MAX_FILTERS).optional(),
-  sort: z.strictObject({ property: CollectionKey, direction: z.enum(['asc', 'desc']) }).optional(),
+  sort: z
+    .strictObject({
+      property: CollectionKey.nullable().describe(
+        'Property key, or null for the member name or title',
+      ),
+      direction: z.enum(['asc', 'desc']),
+    })
+    .optional(),
 });
 export type CollectionQuery = z.infer<typeof CollectionQuerySchema>;
 export type CollectionFilter = z.infer<typeof filter>;
 export const operators: Record<Property['type'], readonly CollectionFilter['operator'][]> = {
   text: ['equals', 'contains', 'isEmpty', 'isNotEmpty'],
-  date: ['equals', 'before', 'after', 'onOrBefore', 'onOrAfter', 'isEmpty', 'isNotEmpty'],
-  category: ['equals', 'in', 'isEmpty', 'isNotEmpty'],
+  date: [
+    'equals',
+    'contains',
+    'before',
+    'after',
+    'onOrBefore',
+    'onOrAfter',
+    'isEmpty',
+    'isNotEmpty',
+  ],
+  category: ['equals', 'contains', 'in', 'isEmpty', 'isNotEmpty'],
 };
 export function queryError({
   collection,
@@ -46,7 +62,7 @@ export function queryError({
   query: CollectionQuery;
 }): string | undefined {
   const properties = new Map(collection.properties.map((p) => [p.key, p]));
-  if (query.sort && !properties.has(query.sort.property)) {
+  if (query.sort?.property && !properties.has(query.sort.property)) {
     return `Unknown sort property: ${query.sort.property}.`;
   }
   for (const filter of query.filters ?? []) {
@@ -65,7 +81,7 @@ function filterError({ property, filter }: { property: Property; filter: Collect
   if (!operators[property.type].includes(filter.operator)) {
     return `Invalid operator for ${property.key}: ${filter.operator}.`;
   }
-  if ('value' in filter) {
+  if ('value' in filter && filter.operator !== 'contains') {
     for (const value of Array.isArray(filter.value) ? filter.value : [filter.value]) {
       const error = valueError({ property, value });
       if (error) {

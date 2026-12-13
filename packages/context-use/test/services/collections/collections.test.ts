@@ -100,6 +100,20 @@ test('query validates filters, scopes membership and sorts missing values last b
     await db`update knowledge_page set collections=${JSON.stringify({ projects: { stage, 'due-date': date } })} where readable_id=${title.toLowerCase()}`;
   }
   expect((await collections.list(query)).items[0]?.memberCount).toBe(MEMBER_COUNT);
+  expect(
+    await collections.query({
+      ...query,
+      sort: { property: null, direction: 'desc' },
+      filters: [
+        { property: 'stage', operator: 'contains', value: 'oP' },
+        { property: 'due-date', operator: 'contains', value: '2026-02' },
+        { property: 'due-date', operator: 'onOrBefore', value: '2026-02-28' },
+      ],
+    }),
+  ).toMatchObject({ page: { items: [{ title: 'B' }], total: 1 } });
+  expect(
+    await collections.query({ ...query, sort: { property: null, direction: 'desc' }, offset: 1 }),
+  ).toMatchObject({ page: { items: [{ title: 'C' }], total: 4, nextOffset: 2 } });
   const sort = { property: 'due-date', direction: 'desc' } as const;
   expect(
     await collections.query({
@@ -120,14 +134,15 @@ test('query validates filters, scopes membership and sorts missing values last b
   expect(
     await collections.query({ ...query, filters: [{ property: 'stage', operator: 'isEmpty' }] }),
   ).toMatchObject({ page: { items: [{ title: 'D' }], total: 1 } });
-  expect(
-    (
-      await collections.query({
-        ...query,
-        filters: [{ property: 'stage', operator: 'before', value: 'Open' }],
-      })
-    ).state,
-  ).toBe('invalid_query');
+  for (const filter of [
+    { property: 'stage', operator: 'before', value: 'Open' },
+    { property: 'stage', operator: 'equals', value: 'Op' },
+    { property: 'due-date', operator: 'onOrBefore', value: '2026-02' },
+  ] as const) {
+    expect(await collections.query({ ...query, filters: [filter] })).toMatchObject({
+      state: 'invalid_query',
+    });
+  }
   await pages.archive({ ownerId, change, readableId: 'c' });
   expect(await collections.query(query)).toMatchObject({ page: { total: 3 } });
   const narrowed = properties.map((p) => (p.type === 'category' ? { ...p, options: ['Open'] } : p));
