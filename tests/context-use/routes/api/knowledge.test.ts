@@ -13,6 +13,7 @@ import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/m
 import { temporalBoundsFrom } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import { READABLE_ID_SUFFIX_LENGTH } from '#backend/models/readable-ids/model.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { HealthRepository } from '#backend/repositories/health/repository.ts';
 import { HistoryRepository } from '#backend/repositories/history/repository.ts';
@@ -20,6 +21,7 @@ import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/
 import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-profiles/repository.ts';
 import { OwnerRegistrationRepository } from '#backend/repositories/owner-registration/repository.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
+import { CollectionsService } from '#backend/services/collections/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
 import { HealthService } from '#backend/services/health/service.ts';
 import { HistoryService } from '#backend/services/history/service.ts';
@@ -114,10 +116,14 @@ function jsonRequest({
   });
 }
 
-test('entity and page APIs maintain owner-scoped knowledge and references', async () => {
+async function knowledgeApp() {
   const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-knowledge-test-'));
   const database = await createSqliteDatabase({ dataFolder });
 
+  const dispose = async () => {
+    await database.close();
+    await rm(dataFolder, { recursive: true, force: true });
+  };
   try {
     await runMigrations({ db: database });
     const timestamp = '2026-01-01T00:00:00.000Z';
@@ -167,11 +173,33 @@ test('entity and page APIs maintain owner-scoped knowledge and references', asyn
         new OwnerRegistrationRepository(database),
       ),
       pagesService,
+      collectionsService: new CollectionsService(new CollectionsRepository(database)),
       profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),
       recordsService: unusedRecordsService,
       apiKeysService: unusedApiKeysService,
     });
 
+    return {
+      app,
+      database,
+      storage,
+      pagesService,
+      entitiesRepository,
+      pagesRepository,
+      timestamp,
+      [Symbol.asyncDispose]: dispose,
+    };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}
+
+test('entity and page APIs maintain owner-scoped knowledge and references', async () => {
+  const fixture = await knowledgeApp();
+  try {
+    const { app, database, storage, pagesService, entitiesRepository, pagesRepository, timestamp } =
+      fixture;
     for (const changeMessage of [undefined, '', '   ']) {
       const response = await app.handle(
         new Request('http://localhost/api/entities', {
@@ -1312,7 +1340,53 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
     expect(olderPage.resourceType).toBe('page');
     expect(olderPage.sequence).toBeLessThan(pageHistory.items[0].sequence);
   } finally {
-    await database.close();
-    await rm(dataFolder, { recursive: true, force: true });
+    await fixture[Symbol.asyncDispose]();
   }
+});
+
+test('HTTP collections expose ordered schemas and page values through query, preview and detail', async () => {
+  await using fixture = await knowledgeApp();
+  const { app } = fixture;
+  const request = (input: Parameters<typeof jsonRequest>[0]) => app.handle(jsonRequest(input));
+  const properties = [
+    { key: 'due', type: 'date', title: 'Deadline' },
+    { key: 'notes', type: 'text', title: 'Notes' },
+  ];
+  const created = await request({
+    method: 'POST',
+    path: '/collections',
+    body: { title: 'Projects', properties },
+  });
+  expect(created.status).toBe(StatusMap.Created);
+  expect(await created.json()).toEqual({ readableId: 'projects', title: 'Projects', properties });
+  const duplicate = await request({
+    method: 'PUT',
+    path: '/collections/projects',
+    body: { properties: properties.concat(properties) },
+  });
+  expect(duplicate.status).toBe(StatusMap['Bad Request']);
+  await request({ method: 'POST', path: '/pages', body: { markdown: '# Launch\n\nA plan.' } });
+  const collections = { projects: { due: '2027-02-01' } };
+  const saved = await request({ method: 'PUT', path: '/pages/launch', body: { collections } });
+  expect(saved.status).toBe(StatusMap.OK);
+  for (const path of ['/pages/launch', '/pages/launch/preview']) {
+    const response = await request({ method: 'GET', path });
+    expect(await response.json()).toMatchObject({
+      collections,
+      collectionDefinitions: [{ properties }],
+      revisionNumber: 1,
+    });
+  }
+  const result = await request({
+    method: 'POST',
+    path: '/collections/projects/query',
+    body: { filters: [{ property: 'due', operator: 'before', value: '2027-03-01' }] },
+  });
+  expect(await result.json()).toEqual({
+    items: [{ title: 'Launch', readableId: 'launch', properties: collections.projects }],
+    total: 1,
+    nextOffset: null,
+  });
+  const list = await request({ method: 'GET', path: '/collections?limit=1' });
+  expect(await list.json()).toMatchObject({ items: [{ pageCount: 1 }], nextOffset: null });
 });

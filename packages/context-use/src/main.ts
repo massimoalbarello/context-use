@@ -32,6 +32,7 @@ import { MAX_ASSET_BYTES } from '#backend/models/assets/model.ts';
 import { LOCAL_RECORD_DESTINATION } from '#backend/models/syncs/managed.ts';
 import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { FacesRepository } from '#backend/repositories/faces/repository.ts';
 import { HealthRepository } from '#backend/repositories/health/repository.ts';
@@ -52,6 +53,7 @@ import type { SyncProviderLocation } from '#backend/routes/sync-callbacks.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetFacesService } from '#backend/services/assets/faces.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
+import { CollectionsService } from '#backend/services/collections/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
 import { HealthService } from '#backend/services/health/service.ts';
 import { HistoryService } from '#backend/services/history/service.ts';
@@ -170,6 +172,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
     const apiKeysService = new ApiKeysService({
       keys: new ApiKeysRepository(database),
     });
+    const collectionsService = new CollectionsService(new CollectionsRepository(database));
     const pagesService = new KnowledgePagesService({
       pages: pagesRepository,
       storage,
@@ -257,6 +260,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       },
       syncProviderLocation,
       requestLogger,
+      collectionsService,
       historyService: new HistoryService(new HistoryRepository(retrievalDatabase)),
       managedSyncsService,
       syncFetch: sync.fetch,
