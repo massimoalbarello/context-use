@@ -49,7 +49,6 @@ export function CollectionView<T extends Member>({
   renderMember: (item: T) => ReactNode;
 }) {
   const empty = results.data?.pages[0]?.total === 0;
-  const filtered = Boolean(query.filters?.length || query.resourceTypes?.length || query.search);
   const fields = order.isPending ? order.variables : collection.properties;
   const header = useRef<HTMLTableRowElement>(null);
   const movedKey = useRef<string | null>(null);
@@ -152,21 +151,7 @@ export function CollectionView<T extends Member>({
           </Button>
         </div>
       )}
-      {(empty || filtered) && (
-        <div className="flex items-center gap-3">
-          {empty && <p className="text-muted-foreground text-xs">No matching resources</p>}
-          {filtered && (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={() => onChange({ sort: query.sort })}
-            >
-              Clear filters
-            </Button>
-          )}
-        </div>
-      )}
+      {empty && <p className="text-muted-foreground text-xs">No matching resources</p>}
       <InfiniteScrollTrigger
         hasNextPage={results.hasNextPage}
         isFetchingNextPage={results.isFetchingNextPage}
