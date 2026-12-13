@@ -7,14 +7,15 @@ import { CollectionColumnHeader } from '../../src/components/collections/collect
 
 afterEach(cleanup);
 
-function renderColumns() {
+function renderColumns(initial: CollectionQuery = {}) {
   const fields: CollectionProperty[] = [
     { type: 'category', key: 'stage', title: 'Stage', options: ['Ready', 'Done'] },
     { type: 'text', key: 'notes', title: 'Notes' },
     { type: 'date', key: 'due', title: 'Due' },
+    { type: 'pageInterval', key: 'period', title: 'Trip dates' },
   ];
   function Columns() {
-    const [query, setQuery] = useState<CollectionQuery>({});
+    const [query, setQuery] = useState(initial);
     return (
       <>
         <table>
@@ -93,6 +94,41 @@ test('column search and filters can be combined and cleared independently', asyn
     ],
     sort: { property: 'due', direction: 'asc' },
   });
+});
+
+test('a named page interval filters by overlap and sorts by the collection key', async () => {
+  const { query, click, user } = renderColumns();
+  await click('Sort by Trip dates');
+  await click('Filter Trip dates');
+  await click('Overlaps date range: Choose dates');
+  await user.click(await screen.findByText('14'));
+  await user.click(screen.getByText('16'));
+  await click('Apply range');
+  expect(query()).toEqual({
+    filters: [
+      {
+        property: 'period',
+        operator: 'overlaps',
+        value: expect.stringMatching(/^\d{4}-\d{2}-14\/\d{4}-\d{2}-16$/),
+      },
+    ],
+    sort: { property: 'period', direction: 'asc' },
+  });
+  expect(screen.getByRole('button', { name: /^Overlaps date range: 14\/.+ – 16\// })).toBeTruthy();
+  await click('Is empty');
+  expect(query().filters).toEqual([{ property: 'period', operator: 'isEmpty' }]);
+});
+
+test('an interval from the URL shows inclusive calendar bounds without changing the expression', async () => {
+  const filters = [
+    { property: 'period', operator: 'overlaps' as const, value: '2024-02?/2024-03~' },
+  ];
+  const { query, click } = renderColumns({ filters });
+  await click('Filter Trip dates');
+  expect(
+    screen.getByRole('button', { name: 'Overlaps date range: 01/02/2024 – 31/03/2024' }),
+  ).toBeTruthy();
+  expect(query().filters).toEqual(filters);
 });
 
 test('each sort button cycles through ascending, descending and unsorted', async () => {

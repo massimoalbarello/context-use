@@ -27,6 +27,7 @@ const properties = CollectionProperties.parse([
 ]);
 const key = { ownerId, readableId: 'projects' };
 const query = { ...key, limit: 1, offset: 0 };
+const interval = { key: 'work-period', title: 'Work period', type: 'pageInterval' } as const;
 
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), 'collections-'));
@@ -159,6 +160,82 @@ test('query validates filters, scopes membership and sorts missing values last b
     affected: 1,
   });
   expect((await collections.find(key))?.properties).toEqual(properties);
+});
+
+test('the interval follows page revisions only in collections that opt in and cannot be patched', async () => {
+  await using fixture = await setup();
+  const { pages, collections } = fixture;
+  const page = { ownerId, actor, markdown: '# Plan\n\nScope', message: 'Plan' };
+  const update = { ownerId, actor, readableId: 'plan', message: 'Update plan' };
+  await pages.create({ ...page, temporalCoverage: '2025~/..' });
+  await collections.create({ ownerId, title: 'Other', description: 'Miscellaneous notes', change });
+  const memberships = { projects: { note: 'Keep' }, other: {} };
+  await pages.update({ ...update, collections: memberships });
+  await collections.update({ ...key, change, properties: [interval, ...properties] });
+  const values = async (readableId = key.readableId) => {
+    const result = await collections.query({ ...query, readableId });
+    return result.state === 'ok' && result.page.items[0]?.properties;
+  };
+  expect(await values()).toEqual({ note: 'Keep', 'work-period': '2025~/..' });
+  expect(await values('other')).toEqual({});
+  for (const value of ['2026', null]) {
+    expect(
+      await pages.update({
+        ...update,
+        collections: { projects: { 'work-period': value, note: 'Reject' } },
+      }),
+    ).toMatchObject({ state: 'invalid_collection_property', property: 'work-period' });
+  }
+  const renamed = { ...interval, title: 'Tenure' };
+  await collections.update({ ...key, change, properties: [...properties, renamed] });
+  const revised = await pages.update({
+    ...page,
+    ...update,
+    expectedRevisionNumber: 1,
+    temporalCoverage: '2025~/2026-04?',
+  });
+  expect(revised).toMatchObject({ state: 'saved', page: { collections: memberships } });
+  expect(await values()).toEqual({ note: 'Keep', 'work-period': '2025~/2026-04?' });
+  expect((await collections.update({ ...key, change, properties })).state).toBe('saved');
+  expect(await values()).toEqual(memberships.projects);
+  expect((await pages.detail(update))?.temporalCoverage).toBe('2025~/2026-04?');
+});
+
+test('intervals sort by start before pagination and overlap inclusive dates at the precision of the page', async () => {
+  await using fixture = await setup();
+  const { pages, collections } = fixture;
+  await collections.update({ ...key, change, properties: [interval] });
+  for (const [title, temporalCoverage] of [
+    ['Undated', null],
+    ['Later', '2025-03/..'],
+    ['Earlier', '2025?/2025-02~'],
+  ] as const) {
+    const input = { ownerId, actor, message: 'Track' };
+    await pages.create({ ...input, markdown: `# ${title}\n\nScope`, temporalCoverage });
+    await pages.update({
+      ...input,
+      readableId: title.toLowerCase(),
+      collections: { projects: {} },
+    });
+  }
+  const property = interval.key;
+  const sort = { property, direction: 'desc' } as const;
+  expect(await collections.query({ ...query, sort })).toMatchObject({
+    page: { items: [{ title: 'Later' }], total: 3, nextOffset: 1 },
+  });
+  expect(await collections.query({ ...query, sort, offset: 2 })).toMatchObject({
+    page: { items: [{ title: 'Undated', properties: {} }] },
+  });
+  const overlap = (value: string) =>
+    collections.query({ ...query, filters: [{ property, operator: 'overlaps', value }] });
+  expect(await overlap('2025-02-28')).toMatchObject({
+    page: { total: 1, items: [{ title: 'Earlier' }] },
+  });
+  expect(await overlap('2025-03-01/..')).toMatchObject({
+    page: { total: 1, items: [{ title: 'Later' }] },
+  });
+  expect(await overlap('2025')).toMatchObject({ page: { total: 2 } });
+  expect(await overlap('2025-02-29')).toMatchObject({ state: 'invalid_query' });
 });
 
 test('page patches preserve unrelated fields, published revision and empty memberships', async () => {

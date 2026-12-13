@@ -19,6 +19,7 @@ const definition = {
     t.Union([
       t.Object({ ...field, type: t.Literal('text') }),
       t.Object({ ...field, type: t.Literal('date') }),
+      t.Object({ ...field, type: t.Literal('pageInterval') }),
       t.Object({ ...field, type: t.Literal('category'), options: t.Array(t.String()) }),
     ]),
   ),

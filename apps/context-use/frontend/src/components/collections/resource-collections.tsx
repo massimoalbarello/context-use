@@ -1,8 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import type { KnowledgePage } from '../../queries/pages';
-import { CollectionProperties } from './collection-properties';
+import { CollectionProperties, type Memberships } from './collection-properties';
 
-export type Memberships = Pick<KnowledgePage, 'collections' | 'collectionDefinitions'>;
 export function ResourceCollections({ resource }: { resource: Memberships }) {
   return (
     <CollectionProperties

@@ -1,6 +1,10 @@
 import type { TypedSQL } from '@ilbertt/bun-sqlgen';
 import { pageFrom } from '#backend/lib/pagination.ts';
-import { type CollectionQuery, MEMBER_TYPES } from '#backend/models/collections/query.ts';
+import {
+  type CollectionQuery,
+  MEMBER_TYPES,
+  type PreparedCollectionQuery,
+} from '#backend/models/collections/query.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
 export type QueryInput = CollectionQuery & {
@@ -10,35 +14,55 @@ export type QueryInput = CollectionQuery & {
   offset: number;
 };
 
-export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input: QueryInput }) {
-  const { ownerId, readableId, search = '', sort, limit, offset } = input;
-  const filters = JSON.stringify(input.filters ?? []);
+export async function queryMembers({
+  db,
+  input,
+}: {
+  db: TypedSQL<Queries>;
+  input: Omit<QueryInput, 'filters'> & PreparedCollectionQuery;
+}) {
+  const { ownerId, readableId, search = '', sort, limit, offset, intervalKey } = input;
+  const filters = JSON.stringify(input.filters);
+  const intervalPath = intervalKey ? `$.${intervalKey}` : null;
   const path = sort?.property ? `$.${sort.property}` : null;
   const descending = sort?.direction === 'desc';
   const rows = await db.QueryCollectionMembers`
     /* @notNull total */
     /* @type resourceType 'entity' | 'page' | 'asset' | 'record' */
     /* @type properties string | null */
-    with members as (
+    with resources as (
       select readable_id as readableId, resource_type as resourceType, title,
-        json_extract(collections, ${`$.${readableId}`}) as properties
+        temporal_coverage, temporal_start_ms, temporal_end_exclusive_ms,
+        json_extract(collections, ${`$.${readableId}`}) as stored
       from collection_resource
       where owner_id = ${ownerId} and unavailable_at is null and collections is not null
         and resource_type in (select value from json_each(${JSON.stringify(input.resourceTypes ?? MEMBER_TYPES)}))
         and instr(lower(title), lower(${search})) > 0
+    ), members as (
+      select readableId, resourceType, title, temporal_start_ms, temporal_end_exclusive_ms,
+        case when ${intervalPath} is not null and temporal_coverage is not null
+          then json_set(stored, ${intervalPath}, temporal_coverage) else stored end as properties
+      from resources where stored is not null
     ), filters as (
-      select '$.' || (value ->> 'property') as path, value ->> 'operator' as op, value ->> 'value' as arg
+      select '$.' || (value ->> 'property') as path, value ->> 'operator' as op, value ->> 'value' as arg,
+        value ->> 'start' as filter_start, value ->> 'end' as filter_end
       from json_each(${filters})
     ), matches as (
-      select *, case when ${path} is null then title else json_extract(properties, ${path}) end as sort_value
+      select readableId, resourceType, title, properties,
+        case when ${path} is null then title
+             when ${path} = ${intervalPath} then temporal_start_ms
+             else json_extract(properties, ${path}) end as sort_value
       from members
-      where properties is not null and not exists (
+      where not exists (
         select 1 from filters where (case op
           when 'isEmpty' then json_extract(properties, path) is null
           when 'isNotEmpty' then json_extract(properties, path) is not null
           when 'equals' then json_extract(properties, path) = arg
           when 'contains' then instr(lower(json_extract(properties, path)), lower(arg)) > 0
           when 'in' then json_extract(properties, path) in (select value from json_each(arg))
+          when 'overlaps' then temporal_start_ms is not null
+            and (filter_end is null or temporal_start_ms < filter_end)
+            and (temporal_end_exclusive_ms is null or temporal_end_exclusive_ms > filter_start)
           when 'before' then json_extract(properties, path) < arg
           when 'after' then json_extract(properties, path) > arg
           when 'onOrBefore' then json_extract(properties, path) <= arg

@@ -82,7 +82,7 @@ const UpdateKnowledgePageInputSchema = GuidedPageAddressInputSchema.extend({
   expectedRevisionNumber: z.number().int().positive().optional(),
   markdown: MarkdownSchema.optional(),
   collections: CollectionsPatch.optional().describe(
-    'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+    'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a writable property to null to clear it. Omit read-only pageInterval keys and edit temporalCoverage to change the interval. Omitted keys are preserved.',
   ),
   temporalCoverage: TemporalCoverageValueSchema.nullable()
     .optional()

@@ -1468,6 +1468,7 @@ test('HTTP collections expose ordered schemas and member values through query, p
   const request = (input: Parameters<typeof jsonRequest>[0]) => app.handle(jsonRequest(input));
   const properties = [
     { key: 'due', type: 'date', title: 'Deadline' },
+    { key: 'window', type: 'pageInterval', title: 'Launch window' },
     { key: 'notes', type: 'text', title: 'Notes' },
   ];
   const description = 'Planned launches';
@@ -1489,7 +1490,18 @@ test('HTTP collections expose ordered schemas and member values through query, p
     body: { properties: properties.concat(properties) },
   });
   expect(duplicate.status).toBe(StatusMap['Bad Request']);
-  await request({ method: 'POST', path: '/pages', body: { markdown: '# Launch\n\nA plan.' } });
+  const secondInterval = await request({
+    method: 'PUT',
+    path: '/collections/projects',
+    body: { properties: [...properties, { key: 'when', type: 'pageInterval', title: 'When' }] },
+  });
+  expect(secondInterval.status).toBe(StatusMap['Bad Request']);
+  const temporalCoverage = '2026-12/2027-02';
+  await request({
+    method: 'POST',
+    path: '/pages',
+    body: { markdown: '# Launch\n\nA plan.', temporalCoverage },
+  });
   const collections = { projects: { due: '2027-02-01' } };
   const saved = await request({ method: 'PUT', path: '/pages/launch', body: { collections } });
   expect(saved.status).toBe(StatusMap.OK);
@@ -1512,7 +1524,7 @@ test('HTTP collections expose ordered schemas and member values through query, p
         resourceType: 'page',
         title: 'Launch',
         readableId: 'launch',
-        properties: collections.projects,
+        properties: { ...collections.projects, window: temporalCoverage },
       },
     ],
     total: 1,

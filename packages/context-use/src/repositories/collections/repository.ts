@@ -10,7 +10,7 @@ import {
   type Property,
   updatedProperties,
 } from '#backend/models/collections/model.ts';
-import { type MemberType, queryError } from '#backend/models/collections/query.ts';
+import { type MemberType, prepareCollectionQuery } from '#backend/models/collections/query.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { prepareMemberships } from '../collection-memberships.ts';
@@ -78,6 +78,9 @@ async function incompatibleValues({
 }) {
   const restrictions: Record<string, string[] | null> = {};
   for (const field of previous) {
+    if (field.type === 'pageInterval') {
+      continue;
+    }
     const replacement = next.find((p) => p.key === field.key);
     if (field.type !== replacement?.type) {
       restrictions[field.key] = null;
@@ -180,11 +183,14 @@ export class CollectionsRepository {
       if (!collection) {
         return { state: 'not_found' as const };
       }
-      const message = queryError({ collection, query: input });
-      if (message) {
-        return { state: 'invalid_query' as const, message };
+      const prepared = prepareCollectionQuery({ collection, query: input });
+      if (typeof prepared === 'string') {
+        return { state: 'invalid_query' as const, message: prepared };
       }
-      return { state: 'ok' as const, page: await queryMembers({ db, input }) };
+      return {
+        state: 'ok' as const,
+        page: await queryMembers({ db, input: { ...input, ...prepared } }),
+      };
     });
   }
   updateMember(input: MemberUpdate & { now: string }) {
