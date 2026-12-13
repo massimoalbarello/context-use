@@ -39,6 +39,8 @@ async function renderInteractivePreview(onClose: () => void) {
       }),
     );
     queryClient.setQueryData(pagePreviewQueryOptions(selection.readableId).queryKey, {
+      collections: null,
+      collectionDefinitions: [],
       archivedAt: null,
       publishedAt: null,
       publishedRevisionNumber: null,

@@ -1,5 +1,6 @@
 import { openapi } from '@elysiajs/openapi';
 import { Elysia } from 'elysia';
+import { z } from 'zod';
 import { type Auth, sessionSecuritySchemes } from '#backend/lib/auth/better-auth.ts';
 import { elysiaErrorHandler } from '#backend/lib/errors.ts';
 import type { McpTransportContract } from '#backend/lib/mcp/transport.ts';
@@ -21,6 +22,7 @@ import type {
   ApiKeysServiceContract,
 } from '#backend/services/api-keys/service.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
+import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { HealthServiceContract } from '#backend/services/health/service.ts';
 import type { HistoryServiceContract } from '#backend/services/history/service.ts';
@@ -51,6 +53,7 @@ export function createHeadlessApp({
   assetsService,
   assetTransferCapabilities,
   entitiesService,
+  collectionsService,
   historyService,
   healthService,
   retrievalService,
@@ -78,6 +81,7 @@ export function createHeadlessApp({
   assetsService: AssetsServiceContract;
   assetTransferCapabilities: AssetTransferCapabilitiesContract;
   entitiesService: EntitiesServiceContract;
+  collectionsService: CollectionsServiceContract;
   historyService: HistoryServiceContract;
   healthService: HealthServiceContract;
   retrievalService: HypermediaRetrievalServiceContract;
@@ -98,6 +102,7 @@ export function createHeadlessApp({
     .use(
       openapi({
         path: OPENAPI_PATH,
+        mapJsonSchema: { zod: z.toJSONSchema },
         documentation: {
           info: {
             title: 'Context Use API',
@@ -116,6 +121,10 @@ export function createHeadlessApp({
             {
               name: 'Entities',
               description: 'Stable coordinates mentioned by knowledge pages.',
+            },
+            {
+              name: 'Collections',
+              description: 'Private collections and their ordered property schemas.',
             },
             {
               name: 'Pages',
@@ -187,6 +196,7 @@ export function createHeadlessApp({
         auth,
         assetsService,
         entitiesService,
+        collectionsService,
         historyService,
         healthService,
         retrievalService,

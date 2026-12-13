@@ -88,6 +88,8 @@ async function renderResourceBrowser({
     source: { provider: 'notion', kind: 'note', id: 'source-record', url: null },
   };
   const page: KnowledgePage = {
+    collections: null,
+    collectionDefinitions: [],
     archivedAt: null,
     publishedAt: unpublishedPage ? timestamp.toISOString() : null,
     publishedRevisionNumber: unpublishedPage ? 1 : null,

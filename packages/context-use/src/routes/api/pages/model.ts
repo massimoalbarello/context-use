@@ -1,4 +1,6 @@
 import { t } from 'elysia';
+import { z } from 'zod';
+import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import {
   KNOWLEDGE_PAGE_INTERVAL_FILTERS,
   type KnowledgePage,
@@ -28,6 +30,8 @@ import {
   ArchivedAtSchema,
   ResourceStatusSchema,
 } from '#backend/routes/api/resource-archiving/state-model.ts';
+import { ChangeMessageSchema } from '../../change-message.ts';
+import { CollectionResponse, PropertiesResponse } from '../collections/model.ts';
 
 export const KnowledgePageSummarySchema = t.Object({
   archivedAt: ArchivedAtSchema,
@@ -71,8 +75,13 @@ const KnowledgePageRecordReferenceSchema = t.Object({
   available: t.Boolean(),
 });
 
+const memberships = {
+  collections: t.Nullable(t.Record(t.String(), PropertiesResponse)),
+  collectionDefinitions: t.Array(CollectionResponse),
+};
 export const KnowledgePageSchema = t.Object({
   ...KnowledgePageSummarySchema.properties,
+  ...memberships,
   markdown: t.String(),
   mentions: t.Array(EntitySchema),
   references: t.Array(KnowledgePageReferenceSchema),
@@ -84,6 +93,7 @@ export const KnowledgePageSchema = t.Object({
 
 export const KnowledgePagePreviewSchema = t.Object({
   ...KnowledgePageSummarySchema.properties,
+  ...memberships,
   markdown: t.String(),
   mentions: t.Array(EntitySchema),
   recordReferences: t.Array(KnowledgePageRecordReferenceSchema),
@@ -95,10 +105,12 @@ export const CreateKnowledgePageBodySchema = t.Object({
   allowDuplicate: t.Optional(t.Boolean()),
 });
 
-export const UpdateKnowledgePageBodySchema = t.Object({
-  expectedRevisionNumber: t.Integer({ minimum: 1 }),
-  markdown: t.String({ minLength: 1 }),
-  temporalCoverage: t.Optional(t.Nullable(t.String({ maxLength: MAX_TEMPORAL_COVERAGE_LENGTH }))),
+export const UpdateKnowledgePageBodySchema = z.object({
+  changeMessage: ChangeMessageSchema,
+  expectedRevisionNumber: z.number().int().positive().optional(),
+  markdown: z.string().min(1).optional(),
+  temporalCoverage: z.string().max(MAX_TEMPORAL_COVERAGE_LENGTH).nullable().optional(),
+  collections: CollectionsPatch.optional(),
 });
 
 export const KnowledgePageParamsSchema = t.Object({ pageReadableId: ReadableIdSchema });
@@ -157,6 +169,8 @@ function pageRevisionResponse(revision: KnowledgePageRevisionSummary) {
 export function knowledgePageResponse(page: KnowledgePage) {
   return {
     ...pageSummaryResponse(page),
+    collections: page.collections,
+    collectionDefinitions: page.collectionDefinitions,
     markdown: page.markdown,
     mentions: page.mentions.map(entityResponse),
     references: page.references.map(pageReferenceResponse),
@@ -173,6 +187,8 @@ export function knowledgePageResponse(page: KnowledgePage) {
 export function knowledgePagePreviewResponse(page: KnowledgePagePreview) {
   return {
     ...pageSummaryResponse(page),
+    collections: page.collections,
+    collectionDefinitions: page.collectionDefinitions,
     markdown: page.markdown,
     mentions: page.mentions.map(entityResponse),
     recordReferences: page.recordReferences.map(recordReferenceResponse),
