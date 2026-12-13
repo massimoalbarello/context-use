@@ -4,7 +4,7 @@ import {
   CollectionProperties,
   type Memberships,
 } from '../components/collections/collection-properties';
-import { CollectionView } from '../components/collections/collection-view';
+import { CollectionHeading, CollectionView } from '../components/collections/collection-view';
 import type { McpAppClient, McpCollection } from './client';
 import { InlinePortrait } from './preview-portrait';
 import { resourceQueryKey } from './queries';
@@ -66,7 +66,9 @@ export function CollectionPreview({
   });
   return (
     <section className="grid grid-cols-1 gap-5">
-      <h1 className="break-words font-semibold text-2xl">{collection.title}</h1>
+      <CollectionHeading description={collection.description} className="text-sm">
+        <h1 className="break-words font-semibold text-2xl">{collection.title}</h1>
+      </CollectionHeading>
       <CollectionView
         collection={collection}
         order={order}

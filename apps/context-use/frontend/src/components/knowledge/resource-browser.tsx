@@ -24,6 +24,32 @@ function focusExpandedResource(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
+export function ExpandedResource({
+  children,
+  onBack,
+}: {
+  children: ReactNode;
+  onBack: () => void;
+}) {
+  const { collapsed } = useKnowledgeWorkspace();
+  return (
+    <section
+      className="absolute inset-0 flex min-h-0 flex-col overflow-clip"
+      aria-label="Expanded resource"
+      tabIndex={-1}
+      ref={focusExpandedResource}
+    >
+      <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
+        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft aria-hidden="true" />
+          Back to browsing
+        </Button>
+      </KnowledgeWorkspaceHeader>
+      <ResourceScrollArea>{children}</ResourceScrollArea>
+    </section>
+  );
+}
+
 export function ResourceBrowser({
   children,
   toolbar,
@@ -34,7 +60,6 @@ export function ResourceBrowser({
   from: '/app/collections/$id' | '/app/entities' | '/app/pages' | '/app/assets' | '/app/records';
 }) {
   const narrow = useNarrowWorkspace();
-  const { collapsed } = useKnowledgeWorkspace();
   const search = useSearch({ strict: false });
   const state = resourceSearch(search);
   const selection = selectedResource(state);
@@ -114,43 +139,32 @@ export function ResourceBrowser({
           </div>
           {selection &&
             (expanded ? (
-              <section
+              <ExpandedResource
                 key={`${selection.kind}:${selection.readableId}`}
-                className="absolute inset-0 flex min-h-0 flex-col overflow-clip"
-                aria-label="Expanded resource"
-                tabIndex={-1}
-                ref={focusExpandedResource}
+                onBack={backToBrowsing}
               >
-                <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-                  <Button type="button" variant="ghost" size="sm" onClick={backToBrowsing}>
-                    <ArrowLeft aria-hidden="true" />
-                    Back to browsing
-                  </Button>
-                </KnowledgeWorkspaceHeader>
-                <ResourceScrollArea>
-                  {selection.kind === 'entity' && (
-                    <EntityDetail id={selection.readableId} onArchived={close} />
-                  )}
-                  {selection.kind === 'page' && (
-                    <KnowledgePageDetail
-                      id={selection.readableId}
-                      view={state.view === 'metadata' ? undefined : state.view}
-                      onViewChange={changeView}
-                      onArchived={close}
-                    />
-                  )}
-                  {selection.kind === 'asset' && (
-                    <AssetDetail id={selection.readableId} onArchived={close} />
-                  )}
-                  {selection.kind === 'record' && (
-                    <RecordDetail
-                      id={selection.readableId}
-                      view={state.view === 'revisions' ? undefined : state.view}
-                      onViewChange={changeView}
-                    />
-                  )}
-                </ResourceScrollArea>
-              </section>
+                {selection.kind === 'entity' && (
+                  <EntityDetail id={selection.readableId} onArchived={close} />
+                )}
+                {selection.kind === 'page' && (
+                  <KnowledgePageDetail
+                    id={selection.readableId}
+                    view={state.view === 'metadata' ? undefined : state.view}
+                    onViewChange={changeView}
+                    onArchived={close}
+                  />
+                )}
+                {selection.kind === 'asset' && (
+                  <AssetDetail id={selection.readableId} onArchived={close} />
+                )}
+                {selection.kind === 'record' && (
+                  <RecordDetail
+                    id={selection.readableId}
+                    view={state.view === 'revisions' ? undefined : state.view}
+                    onViewChange={changeView}
+                  />
+                )}
+              </ExpandedResource>
             ) : (
               <ResourcePreviewPanel
                 selection={selection}

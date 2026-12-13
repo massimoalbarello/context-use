@@ -5,6 +5,10 @@ import { Badge } from '../ui/badge';
 const publicActionClassName =
   'bg-public text-public-foreground hover:bg-public-foreground/15 hover:text-public-foreground focus-visible:border-public-foreground/40 focus-visible:ring-public-foreground/20 dark:hover:bg-public-foreground/15';
 
+export function PrivateBadge() {
+  return <Badge variant="secondary">Private</Badge>;
+}
+
 export function PublicBadge() {
   return (
     <Badge variant="secondary" className="bg-public text-public-foreground">

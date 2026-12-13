@@ -31,6 +31,27 @@ function MemberIcon({ type }: { type: keyof typeof resourceIcons }) {
   return <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={type} />;
 }
 
+export function CollectionHeading({
+  children,
+  description,
+  className,
+}: {
+  children: ReactNode;
+  description: Collection['description'];
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      {children}
+      {description && (
+        <p className="wrap-anywhere mt-3 max-w-2xl whitespace-pre-line text-muted-foreground">
+          {description}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function CollectionView<T extends Member>({
   collection,
   order,
@@ -79,9 +100,6 @@ export function CollectionView<T extends Member>({
   };
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
-      {collection.description && (
-        <p className="wrap-anywhere text-muted-foreground text-sm">{collection.description}</p>
-      )}
       {order.isError && (
         <div role="alert" className="flex items-center gap-2 text-sm">
           Could not save the column order. {order.error.message}

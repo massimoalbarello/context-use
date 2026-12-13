@@ -6,17 +6,12 @@ export const ResourceNavigation = createContext<{
   onSelect: (selection: ResourceSelection & Pick<ResourceSearch, 'view'>) => void;
 } | null>(null);
 
-export function useResourceLink(selection: ResourceSelection & Pick<ResourceSearch, 'view'>) {
-  const navigation = useContext(ResourceNavigation);
+export function previewLinkProps(onSelect?: () => void) {
   return {
-    preload: navigation ? (false as const) : undefined,
-    selected: navigation
-      ? navigation.selection?.kind === selection.kind &&
-        navigation.selection?.readableId === selection.readableId
-      : undefined,
+    preload: onSelect ? (false as const) : undefined,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       if (
-        !navigation ||
+        !onSelect ||
         event.defaultPrevented ||
         event.button !== 0 ||
         event.metaKey ||
@@ -27,7 +22,18 @@ export function useResourceLink(selection: ResourceSelection & Pick<ResourceSear
         return;
       }
       event.preventDefault();
-      navigation.onSelect(selection);
+      onSelect();
     },
+  };
+}
+
+export function useResourceLink(selection: ResourceSelection & Pick<ResourceSearch, 'view'>) {
+  const navigation = useContext(ResourceNavigation);
+  return {
+    ...previewLinkProps(navigation ? () => navigation.onSelect(selection) : undefined),
+    selected: navigation
+      ? navigation.selection?.kind === selection.kind &&
+        navigation.selection?.readableId === selection.readableId
+      : undefined,
   };
 }
