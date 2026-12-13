@@ -46,6 +46,8 @@ async function renderEntity({ isPublic = false, statusError = false } = {}) {
     updatedAt: timestamp,
   });
   const entity: Entity = {
+    collections: null,
+    collectionDefinitions: [],
     archivedAt: null,
     publishedAt: null,
     readableId: 'studio',

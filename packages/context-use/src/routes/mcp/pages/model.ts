@@ -13,7 +13,7 @@ import {
   PageReferenceAddressSchema,
   RecordAddressSchema,
 } from '#backend/routes/mcp/coordinates.ts';
-import { McpEntitySchema, mcpEntity } from '#backend/routes/mcp/entities/model.ts';
+import { McpEntitySummarySchema, mcpEntitySummary } from '#backend/routes/mcp/entities/model.ts';
 import {
   McpPagePublicationSchema,
   mcpPagePublication,
@@ -58,7 +58,7 @@ const McpKnowledgePageRevisionSchema = z.object({
 export const McpKnowledgePageSchema = McpKnowledgePageSummarySchema.extend({
   ...McpMembershipFields,
   markdown: z.string(),
-  mentions: z.array(McpEntitySchema),
+  mentions: z.array(McpEntitySummarySchema),
   references: z.array(McpKnowledgePageReferenceSchema),
   recordReferences: z.array(
     z.object({
@@ -112,7 +112,7 @@ export function mcpKnowledgePage(page: KnowledgePage) {
     ...mcpKnowledgePageSummary(page),
     ...mcpMemberships(page),
     markdown: page.markdown,
-    mentions: page.mentions.map(mcpEntity),
+    mentions: page.mentions.map(mcpEntitySummary),
     references: page.references.map(mcpKnowledgePageReference),
     recordReferences: page.recordReferences.map(
       ({ readableId, title, provider, kind, available }) => ({

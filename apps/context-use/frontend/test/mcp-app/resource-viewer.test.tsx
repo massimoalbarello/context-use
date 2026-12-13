@@ -365,6 +365,13 @@ test('browses an ordered collection, pages through mixed members and returns to 
     collections: { projects: properties },
     collectionDefinitions: [definition],
   };
+  const company = {
+    address: 'context-use://entity/studio',
+    readableId: 'studio',
+    title: 'Studio',
+    resourceType: 'entity',
+    properties,
+  };
   const record = {
     address: 'context-use://record/notes',
     readableId: 'notes',
@@ -382,7 +389,7 @@ test('browses an ordered collection, pages through mixed members and returns to 
         case 'query_collection': {
           queries.push(args);
           const items = args?.cursor
-            ? [record]
+            ? [record, company]
             : [
                 {
                   resourceType: 'page',
@@ -393,9 +400,27 @@ test('browses an ordered collection, pages through mixed members and returns to 
                 },
               ];
           return Promise.resolve(
-            success({ items, total: 2, nextCursor: args?.cursor ? null : 'more' }),
+            success({ items, total: 3, nextCursor: args?.cursor ? null : 'more' }),
           );
         }
+        case 'read_entity':
+          expect(args?.address).toBe(company.address);
+          return Promise.resolve(
+            success({
+              ...memberships,
+              address: company.address,
+              readableId: company.readableId,
+              name: company.title,
+              entityType: 'organization',
+              isSelf: false,
+              description: 'Design customer',
+              publication: { isPublic: false },
+              createdAt: page.createdAt,
+              updatedAt: page.updatedAt,
+            }),
+          );
+        case 'list_knowledge_pages':
+          return Promise.resolve(success({ items: [], total: 0, nextCursor: null }));
         case 'read_record':
           return Promise.resolve(
             success({
@@ -434,6 +459,10 @@ test('browses an ordered collection, pages through mixed members and returns to 
   expect(screen.queryByRole('img')).toBeNull();
   expect(screen.getByText('Ready')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Back' }));
+  await user.click(await screen.findByRole('button', { name: 'Studio' }));
+  await screen.findByRole('heading', { name: 'Studio' });
+  expect(screen.getByText('Ready')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Projects' }));
   await user.click(await screen.findByRole('button', { name: 'Notes' }));
   await screen.findByRole('heading', { name: 'Notes' });
   expect(screen.getAllByRole('term').map((field) => field.textContent)).toEqual([

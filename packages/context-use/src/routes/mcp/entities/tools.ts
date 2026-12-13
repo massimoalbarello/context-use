@@ -16,9 +16,11 @@ import { withChangeMessage } from '#backend/routes/change-message.ts';
 import { AssetAddressSchema, EntityAddressSchema } from '#backend/routes/mcp/coordinates.ts';
 import {
   McpEntitySchema,
+  McpEntitySummarySchema,
   McpEntityTypeFilterSchema,
   McpEntityTypeSchema,
   mcpEntity,
+  mcpEntitySummary,
 } from '#backend/routes/mcp/entities/model.ts';
 import { mcpArchiveBlockers } from '#backend/routes/mcp/pages/model.ts';
 import {
@@ -80,7 +82,7 @@ const UpdateEntityInputSchema = EntityAddressInputSchema.extend({
 });
 
 const EntityListOutputSchema = z.object({
-  items: z.array(McpEntitySchema),
+  items: z.array(McpEntitySummarySchema),
   total: z.number().int().nonnegative(),
   nextCursor: z.string().nullable(),
 });
@@ -242,7 +244,7 @@ export function registerEntityTools({
         entityType,
       });
       return mcpToolSuccess({
-        items: page.items.map(mcpEntity),
+        items: page.items.map(mcpEntitySummary),
         total: page.total,
         nextCursor: encodeMcpCursor({ list: 'entities', offset: page.nextOffset }),
       });
@@ -254,7 +256,7 @@ export function registerEntityTools({
     {
       title: 'Read entity',
       description:
-        'Read one active entity by its exact canonical entity address. Use list_knowledge_pages with mentioningEntity to retrieve the pages that mention it. Use this for background reading. To show this entity in chat, call show_resource.',
+        'Read one active entity and its private collection properties by its exact canonical entity address. Use list_knowledge_pages with mentioningEntity to retrieve the pages that mention it. Use this for background reading. To show this entity in chat, call show_resource.',
       inputSchema: EntityAddressInputSchema,
       outputSchema: McpEntitySchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,

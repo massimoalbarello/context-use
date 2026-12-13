@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { StatusMap } from 'elysia';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
+import { CollectionsService } from '#backend/services/collections/service.ts';
 import { CHANGE, NOW, PNG, withPublicResources } from './fixture.ts';
 
 type Fixture = Parameters<Parameters<typeof withPublicResources>[0]>[0];
@@ -54,6 +56,37 @@ function request({ fixture, id, cookie }: { fixture: Fixture; id: string; cookie
     }),
   );
 }
+
+test('private collection changes leave a published entity and its modification date unchanged', async () => {
+  await withPublicResources(async (fixture) => {
+    const entity = await createEntity({ fixture });
+    const target = {
+      ownerId: 'owner-a',
+      resourceType: 'entity',
+      readableId: entity.readableId,
+    } as const;
+    const id = await fixture.transition({ ...target, action: 'publish' });
+    const before = await (await request({ fixture, id })).text();
+    const collections = new CollectionsService(new CollectionsRepository(fixture.database));
+    await collections.create({
+      ownerId: target.ownerId,
+      change: CHANGE,
+      title: 'Friends',
+      properties: [{ key: 'note', type: 'text', title: 'Note' }],
+    });
+    expect(
+      await collections.updateMember({
+        ...target,
+        change: CHANGE,
+        collections: { friends: { note: 'Private note' } },
+      }),
+    ).toMatchObject({ state: 'saved' });
+    const response = await request({ fixture, id });
+    expect(response.status).toBe(StatusMap.OK);
+    expect(await response.text()).toEqual(before);
+    expect((await fixture.service.entityContent({ publicId: id }))?.modifiedAt).toEqual(NOW);
+  });
+});
 
 test('live public identity uses only the approved current image and safely escaped intended fields', async () => {
   await withPublicResources(async (fixture) => {

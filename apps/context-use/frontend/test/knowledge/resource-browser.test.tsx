@@ -49,18 +49,6 @@ async function renderResourceBrowser({
   entityPagesResponse?: (input: { url: URL; page: KnowledgePage }) => Response;
 } = {}) {
   const timestamp = new Date('2026-01-01T00:00:00Z');
-  const entity: EntityDetail = {
-    archivedAt: null,
-    publishedAt: null,
-    readableId: 'owner',
-    name: 'Owner',
-    description: 'Workspace owner',
-    entityType: null,
-    isSelf: true,
-    image: null,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
   const collection: KnowledgePage['collectionDefinitions'][number] = {
     readableId: 'projects',
     title: 'Projects',
@@ -73,6 +61,19 @@ async function renderResourceBrowser({
   const memberships = path.startsWith('/app/collections')
     ? { collections: { projects: properties }, collectionDefinitions: [collection] }
     : { collections: null, collectionDefinitions: [] };
+  const entity: EntityDetail = {
+    ...memberships,
+    archivedAt: null,
+    publishedAt: null,
+    readableId: 'owner',
+    name: 'Owner',
+    description: 'Workspace owner',
+    entityType: null,
+    isSelf: true,
+    image: null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
   const asset: Asset = {
     archivedAt: null,
     publishedAt: null,
@@ -207,13 +208,14 @@ async function renderResourceBrowser({
     const responses: Record<string, unknown> = {
       '/api/hypermedia/search': { results: [], totalMatches: 0 },
       '/api/collections': {
-        items: [{ ...collection, memberCount: 3 }],
+        items: [{ ...collection, memberCount: 4 }],
         total: 1,
         nextOffset: null,
       },
       '/api/collections/projects': collection,
       '/api/collections/projects/query': {
         items: [
+          { resourceType: 'entity', readableId: entity.readableId, title: entity.name, properties },
           { resourceType: 'page', readableId: page.readableId, title: page.title, properties },
           {
             resourceType: 'record',
@@ -223,7 +225,7 @@ async function renderResourceBrowser({
           },
           { resourceType: 'asset', readableId: asset.readableId, title: asset.name, properties },
         ],
-        total: 3,
+        total: 4,
         nextOffset: null,
       },
       '/api/pages': collectionResponse({ url, item: page }),
@@ -238,6 +240,7 @@ async function renderResourceBrowser({
       '/api/pages/launch/preview': page,
       '/api/entities/owner': entity,
       '/api/entities/owner/preview': {
+        ...memberships,
         archivedAt: entity.archivedAt,
         name: entity.name,
         description: entity.description,
@@ -1098,6 +1101,7 @@ test('collection rows open typed previews without losing the table sort or priva
     await user.click(await screen.findByRole('button', { name: 'Due' }));
     const table = within(await screen.findByRole('table', { name: 'Projects' }));
     for (const [title, kind] of [
+      ['Owner', 'entity'],
       ['Launch plan', 'page'],
       ['Research notes', 'record'],
       ['Launch chart', 'asset'],

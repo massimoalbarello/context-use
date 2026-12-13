@@ -168,6 +168,7 @@ function EntityPreview({ readableId, publicationStatus, onClose, onExpand }: Pre
             portrait={<EntityAvatar entity={entity} className="size-20 text-2xl" />}
             heading={<h2 className="font-semibold text-2xl tracking-tight">{entity.name}</h2>}
           />
+          <ResourceCollections resource={entity} />
           {!entity.archivedAt && <EntityMentioningPages readableId={readableId} />}
         </div>
       ) : (

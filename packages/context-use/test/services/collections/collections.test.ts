@@ -8,6 +8,7 @@ import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { CollectionProperties } from '#backend/models/collections/model.ts';
 import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
+import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { CollectionsService } from '#backend/services/collections/service.ts';
@@ -220,6 +221,74 @@ test('an invalid member or stale revision rejects a combined edit without touchi
   expect(await pages.detail(identity)).toEqual(before);
 });
 
+test('entity memberships are private, survive renames and archiving, and protect stored values', async () => {
+  await using fixture = await setup();
+  const { db, collections } = fixture;
+  const entities = new EntitiesRepository(db);
+  const identity = { ownerId, readableId: 'ada' };
+  const input = { ...identity, change, resourceType: 'entity' } as const;
+  const now = '2026-01-01T00:00:00.000Z';
+  await entities.create({
+    ...identity,
+    id: Bun.randomUUIDv7(),
+    name: 'Ada',
+    description: 'Engineer',
+    entityType: 'person',
+    createdAt: now,
+    change,
+  });
+  await collections.create({ ownerId, change, title: 'Friends' });
+  const patch = { friends: {}, projects: { stage: 'Done' } };
+  expect(await collections.updateMember({ ...input, ownerId: 'b', collections: patch })).toEqual({
+    state: 'not_found',
+  });
+  await collections.updateMember({ ...input, collections: patch });
+  await collections.updateMember({ ...input, collections: patch });
+  expect(
+    await collections.updateMember({
+      ...input,
+      collections: { friends: null, projects: { stage: 'Invalid' } },
+    }),
+  ).toMatchObject({ state: 'invalid_collection_property' });
+  const changes =
+    await db`select name from resource_change where resource_type='entity' and action='updated'`;
+  expect([...changes]).toEqual([{ name: 'Ada' }]);
+  await entities.update({
+    ...identity,
+    change,
+    name: 'Ada Lovelace',
+    description: 'Engineer',
+    updatedAt: now,
+  });
+  const friends = { ...query, readableId: 'friends', search: 'lovelace' };
+  const member = {
+    resourceType: 'entity',
+    readableId: 'ada',
+    title: 'Ada Lovelace',
+    properties: {},
+  };
+  expect(await collections.query(friends)).toMatchObject({ page: { items: [member], total: 1 } });
+
+  await entities.archive({ ...identity, change, archivedAt: now });
+  expect(await collections.query(friends)).toMatchObject({ page: { total: 0 } });
+  expect((await collections.list(query)).items[0]?.memberCount).toBe(0);
+  expect(await collections.updateMember({ ...input, collections: { friends: null } })).toEqual({
+    state: 'not_found',
+  });
+  expect(await collections.update({ ...key, change, properties: [] })).toEqual({
+    state: 'property_in_use',
+    property: 'stage',
+    affected: 1,
+  });
+  await entities.unarchive({ ...identity, change, unarchivedAt: now });
+  expect(await collections.query(friends)).toMatchObject({ page: { items: [member], total: 1 } });
+  expect(await collections.updateMember({ ...input, collections: { friends: null } })).toEqual({
+    state: 'saved',
+    collections: { projects: patch.projects },
+  });
+  expect(await collections.query(friends)).toMatchObject({ page: { total: 0 } });
+});
+
 test('a single sorted result spans resource types and syncs preserve metadata through deletion and restoration', async () => {
   await using fixture = await setup();
   const { db, pages, records, collections } = fixture;
@@ -231,6 +300,14 @@ test('a single sorted result spans resource types and syncs preserve metadata th
   await db`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
    values ('asset-id',${ownerId},'plan','Plan','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key','2026-01-01','2026-01-01')`;
   const plan = { ownerId, readableId: 'plan' };
+  await db`insert into entity(id, owner_id, readable_id, name, description, entity_type, created_at, updated_at)
+    values ('entity-id',${ownerId},'plan','Plan','Customer','organization','2026-01-01','2026-01-01')`;
+  await collections.updateMember({
+    ...plan,
+    resourceType: 'entity',
+    change,
+    collections: { projects: { 'due-date': '2027-01-31' } },
+  });
   await pages.update({
     ...plan,
     actor,
@@ -262,9 +339,9 @@ test('a single sorted result spans resource types and syncs preserve metadata th
     collectionDefinitions: [{ readableId: 'projects' }],
   });
   const sorted = { ...query, sort: { property: 'due-date', direction: 'asc' as const } };
-  for (const [offset, resourceType] of ['record', 'page', 'asset'].entries()) {
+  for (const [offset, resourceType] of ['entity', 'record', 'page', 'asset'].entries()) {
     expect(await collections.query({ ...sorted, offset })).toMatchObject({
-      page: { items: [{ resourceType }], total: 3 },
+      page: { items: [{ resourceType }], total: 4 },
     });
   }
   expect(await collections.query({ ...query, resourceTypes: ['record'] })).toMatchObject({
@@ -278,7 +355,7 @@ test('a single sorted result spans resource types and syncs preserve metadata th
     deletion: { source, sourceUpdatedAt: '2027-01-01T00:00:00.000Z' },
     sync: { ...sync, revision: 3 },
   });
-  expect(await collections.query(query)).toMatchObject({ page: { total: 2 } });
+  expect(await collections.query(query)).toMatchObject({ page: { total: 3 } });
   expect(
     (await collections.updateMember({ ...input, collections: { projects: null } })).state,
   ).toBe('not_found');
@@ -292,7 +369,7 @@ test('a single sorted result spans resource types and syncs preserve metadata th
     ).state,
   ).toBe('property_in_use');
   await records.upsert({ ownerId, record, change, sync: { ...sync, revision: 4 } });
-  expect(await collections.query(sorted)).toMatchObject({
-    page: { items: [{ properties: patch.projects }], total: 3 },
+  expect(await collections.query({ ...sorted, offset: 1 })).toMatchObject({
+    page: { items: [{ properties: patch.projects }], total: 4 },
   });
 });

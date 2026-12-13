@@ -21,6 +21,7 @@ export const Route = createFileRoute('/app/collections/$id')({
 });
 
 const paths = {
+  entity: '/app/entities/$id',
   page: '/app/pages/$id',
   asset: '/app/assets/$id',
   record: '/app/records/$id',

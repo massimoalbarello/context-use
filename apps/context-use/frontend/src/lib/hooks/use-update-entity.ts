@@ -1,4 +1,5 @@
 import { type UseMutationResult, useMutation, useQueryClient } from '@tanstack/react-query';
+import { collectionsQueryKey } from '../../queries/collections';
 import { entitiesQueryKey, type UpdateEntityVariables, updateEntity } from '../../queries/entities';
 import { facesQueryKey } from '../../queries/faces';
 import { historyQueryKey } from '../../queries/history';
@@ -16,6 +17,7 @@ export function useUpdateEntity(): UseMutationResult<void, Error, UpdateEntityVa
         queryClient.invalidateQueries({ queryKey: historyQueryKey }),
         queryClient.invalidateQueries({ queryKey: facesQueryKey }),
         queryClient.invalidateQueries({ queryKey: entitiesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: collectionsQueryKey }),
         queryClient.invalidateQueries({ queryKey: knowledgeSuggestionsQueryKey }),
         queryClient.invalidateQueries({ queryKey: pagesQueryKey }),
         queryClient.invalidateQueries({ queryKey: profileQueryKey }),

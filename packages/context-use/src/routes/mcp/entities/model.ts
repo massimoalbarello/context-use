@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import {
   ENTITY_TYPE_DESCRIPTION,
   ENTITY_TYPE_FILTERS,
@@ -7,6 +8,7 @@ import {
   type EntityReference,
 } from '#backend/models/entities/model.ts';
 import { assetAddress, entityAddress } from '#backend/models/readable-ids/addresses.ts';
+import { McpMembershipFields, mcpMemberships } from '#backend/routes/mcp/collections/model.ts';
 import {
   AssetAddressSchema,
   EntityAddressSchema,
@@ -34,11 +36,13 @@ export const McpEntityReferenceSchema = z.object({
   isSelf: z.boolean(),
 });
 
-export const McpEntitySchema = McpEntityReferenceSchema.extend({
+export const McpEntitySummarySchema = McpEntityReferenceSchema.extend({
   imageAddress: AssetAddressSchema.optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+export const McpEntitySchema = McpEntitySummarySchema.extend(McpMembershipFields);
 
 export function mcpEntityReference(entity: EntityReference) {
   return {
@@ -52,11 +56,15 @@ export function mcpEntityReference(entity: EntityReference) {
   };
 }
 
-export function mcpEntity(entity: Entity) {
+export function mcpEntitySummary(entity: Entity) {
   return {
     ...mcpEntityReference(entity),
     imageAddress: entity.image ? assetAddress(entity.image.readableId) : undefined,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };
+}
+
+export function mcpEntity(entity: Entity & ResourceMemberships) {
+  return { ...mcpEntitySummary(entity), ...mcpMemberships(entity) };
 }

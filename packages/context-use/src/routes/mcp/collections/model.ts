@@ -13,6 +13,7 @@ import { collectionAddress } from '#backend/models/readable-ids/addresses.ts';
 import {
   AssetAddressSchema,
   CollectionAddressSchema,
+  EntityAddressSchema,
   McpReadableIdSchema,
   PageAddressSchema,
   RecordAddressSchema,
@@ -25,6 +26,7 @@ export const CollectionListSchema = z.object({
   ...pagination,
 });
 export const MemberAddressSchema = z.union([
+  EntityAddressSchema,
   PageAddressSchema,
   RecordAddressSchema,
   AssetAddressSchema,

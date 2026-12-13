@@ -137,6 +137,7 @@ async function knowledgeApp() {
     const pagesRepository = new KnowledgePagesRepository(database);
     const assetsRepository = new AssetsRepository(database);
     const entitiesRepository = new EntitiesRepository(database);
+    const collectionsService = new CollectionsService(new CollectionsRepository(database));
     const storage = new LocalStorage(join(dataFolder, 'objects'));
     const retrieval = createTestHypermediaRetrievalService({ database, storage });
     const pagesService = new KnowledgePagesService({
@@ -173,7 +174,7 @@ async function knowledgeApp() {
         new OwnerRegistrationRepository(database),
       ),
       pagesService,
-      collectionsService: new CollectionsService(new CollectionsRepository(database)),
+      collectionsService,
       profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),
       recordsService: unusedRecordsService,
       apiKeysService: unusedApiKeysService,
@@ -184,6 +185,7 @@ async function knowledgeApp() {
       database,
       storage,
       pagesService,
+      collectionsService,
       entitiesRepository,
       pagesRepository,
       timestamp,
@@ -750,6 +752,8 @@ Every observation changes the next action.`,
     );
     expect(temporalEntityPreviewResponse.status).toBe(StatusMap.OK);
     expect(await temporalEntityPreviewResponse.json()).toEqual({
+      collections: null,
+      collectionDefinitions: [],
       archivedAt: null,
       name: 'Temporal subject',
       description: 'Subject used to verify related history.',
@@ -1344,7 +1348,7 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
   }
 });
 
-test('HTTP collections expose ordered schemas and page values through query, preview and detail', async () => {
+test('HTTP collections expose ordered schemas and member values through query, preview and detail', async () => {
   await using fixture = await knowledgeApp();
   const { app } = fixture;
   const request = (input: Parameters<typeof jsonRequest>[0]) => app.handle(jsonRequest(input));
@@ -1394,6 +1398,39 @@ test('HTTP collections expose ordered schemas and page values through query, pre
     total: 1,
     nextOffset: null,
   });
+  await request({
+    method: 'POST',
+    path: '/entities',
+    body: { name: 'Ada', description: 'Lead', entityType: 'person' },
+  });
+  const assignment = { projects: { notes: 'Project lead' } };
+  await fixture.collectionsService.updateMember({
+    ownerId: OWNER_USER_ID,
+    change: { clientName: null, message: 'Assign project lead' },
+    resourceType: 'entity',
+    readableId: 'ada',
+    collections: assignment,
+  });
+  for (const path of ['/entities/ada', '/entities/ada/preview']) {
+    const response = await request({ method: 'GET', path });
+    expect(await response.json()).toMatchObject({
+      name: 'Ada',
+      collections: assignment,
+      collectionDefinitions: [{ readableId: 'projects', properties }],
+    });
+  }
+  const people = await request({
+    method: 'POST',
+    path: '/collections/projects/query',
+    body: { resourceTypes: ['entity'] },
+  });
+  expect(await people.json()).toEqual({
+    items: [
+      { resourceType: 'entity', title: 'Ada', readableId: 'ada', properties: assignment.projects },
+    ],
+    total: 1,
+    nextOffset: null,
+  });
   const list = await request({ method: 'GET', path: '/collections?limit=1' });
-  expect(await list.json()).toMatchObject({ items: [{ memberCount: 1 }], nextOffset: null });
+  expect(await list.json()).toMatchObject({ items: [{ memberCount: 2 }], nextOffset: null });
 });

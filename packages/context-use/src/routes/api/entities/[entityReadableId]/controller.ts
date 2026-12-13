@@ -4,9 +4,11 @@ import { createAuthPlugin } from '#backend/lib/auth/plugin.ts';
 import { ErrorResponseSchema } from '#backend/lib/errors.ts';
 import { changeMessagePlugin } from '#backend/routes/api/change-message.ts';
 import {
+  EntityDetailSchema,
   EntityParamsSchema,
   EntityPreviewSchema,
   EntitySchema,
+  entityDetailResponse,
   entityPreviewResponse,
   entityResponse,
   SetEntityImageBodySchema,
@@ -43,7 +45,7 @@ export function createEntityReadableIdController({
           includeArchived: query.includeArchived,
         });
         return entity
-          ? status(StatusMap.OK, entityResponse(entity))
+          ? status(StatusMap.OK, entityDetailResponse(entity))
           : status(StatusMap['Not Found'], { error: 'Entity not found' });
       },
       {
@@ -51,7 +53,7 @@ export function createEntityReadableIdController({
         params: EntityParamsSchema,
         query: ResourceReadQuerySchema,
         response: {
-          [StatusMap.OK]: EntitySchema,
+          [StatusMap.OK]: EntityDetailSchema,
           [StatusMap['Not Found']]: ErrorResponseSchema,
         },
       },
