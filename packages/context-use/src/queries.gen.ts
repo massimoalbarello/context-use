@@ -532,7 +532,7 @@ export interface IListResourceHistoryResult {
 /** Result of query `SearchHypermedia`. */
 export interface ISearchHypermediaResult {
     total: number;
-    resourceType: "entity" | "knowledge_page" | "asset" | "record" | "collection";
+    resourceType: import("#backend/models/hypermedia-retrieval/model.ts").HypermediaResourceType;
     readableId: string;
     collectionTitle: string | null;
     collectionDescription: string | null;

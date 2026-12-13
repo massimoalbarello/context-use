@@ -305,7 +305,7 @@ test('concurrent searches coexist with canonical writes on a read-only connectio
       });
     }
     await expect(
-      Promise.resolve(reader.unsafe('delete from hypermedia_search_document')),
+      Promise.resolve(reader.unsafe('delete from hypermedia_search_resource')),
     ).rejects.toThrow(/readonly/i);
   }));
 
@@ -808,7 +808,7 @@ test('source titles share the page title field and outrank body-only record matc
     ).toBe('saved');
     const rows = await database<Array<{ resourceType: string }>>`
       select document."resource_type" as "resourceType" from "hypermedia_search_fts"
-      join "hypermedia_search_document" document on document."id" = "hypermedia_search_fts"."rowid"
+      join "hypermedia_search_resource" document on document."id" = "hypermedia_search_fts"."rowid"
       where "hypermedia_search_fts" match 'label:photometry'
       order by document."resource_type"
     `;
@@ -866,7 +866,7 @@ test('persistent search contains no stored text and hydrates only the top K file
     });
     const columns = await database<
       Array<{ name: string }>
-    >`pragma table_info('hypermedia_search_document')`;
+    >`pragma table_info('hypermedia_search_resource')`;
     expect(columns.map((column) => column.name)).toEqual([
       'id',
       'owner_id',

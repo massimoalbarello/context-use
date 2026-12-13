@@ -28,10 +28,10 @@ function missingCollections({ db, ownerId, after }: { db: SQL; ownerId: string; 
     from collections c
     where c.owner_id = ${ownerId} and c.readable_id > ${after}
       and not exists (
-        select 1 from hypermedia_search_document d
-        join hypermedia_search_fts f on f.rowid = d.id
-        where d.owner_id = c.owner_id and d.resource_type = 'collection'
-          and d.readable_id = c.readable_id
+        select 1 from hypermedia_search_resource r
+        join hypermedia_search_fts f on f.rowid = r.id
+        where r.owner_id = c.owner_id and r.resource_type = 'collection'
+          and r.readable_id = c.readable_id
       )
     order by c.readable_id limit ${BATCH_SIZE}
   `;

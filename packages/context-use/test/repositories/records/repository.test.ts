@@ -337,7 +337,7 @@ test('storage integrity and search publication fail atomically; unpublished file
       record: record(),
     });
     const retrieval = createTestHypermediaRetrievalService({ database, storage });
-    await database`create trigger "fail_record_index" before insert on "hypermedia_search_document" when new."resource_type" = 'record' begin select raise(abort, 'index unavailable'); end`;
+    await database`create trigger "fail_record_index" before insert on "hypermedia_search_resource" when new."resource_type" = 'record' begin select raise(abort, 'index unavailable'); end`;
     await expect(
       service.upsert({
         change: { clientName: null, message: 'Updated test context' },

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { runMigrations } from '#backend/db/migrate.ts';
 import { getMigrations } from '#backend/lib/assets.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
-import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { withAuthTestDatabase } from '../../lib/auth/auth-test-database.ts';
 import { seedOwner } from './seed-owner.ts';
 
@@ -13,22 +12,21 @@ test('resetting history discards all old events, preserves resources, and runs o
     migrations: new Map([...getMigrations()].filter(([name]) => name < HISTORY_MIGRATION_NAME)),
     run: async (database) => {
       const now = new Date().toISOString();
-      const entities = new EntitiesRepository(database);
       for (const ownerId of [OWNER_USER_ID, 'other-owner']) {
         await database`
           insert into "auth_user"
             ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
           values (${ownerId}, ${'Owner'}, ${`${ownerId}@example.invalid`}, ${true}, ${now}, ${now})
         `;
-        await entities.create({
-          id: Bun.randomUUIDv7(),
-          ownerId,
-          readableId: 'colleague',
-          name: 'Colleague',
-          description: 'Preserved resource',
-          createdAt: now,
-          change: { clientName: null, message: 'Added a colleague' },
-        });
+        await database`
+          insert into entity (id, owner_id, readable_id, name, description, created_at, updated_at)
+          values (${Bun.randomUUIDv7()}, ${ownerId}, 'colleague', 'Colleague', 'Preserved resource', ${now}, ${now})
+        `;
+        await database`
+          insert into resource_change
+            (owner_id, resource_type, readable_id, name, action, message, details, created_at)
+          values (${ownerId}, 'entity', 'colleague', 'Colleague', 'created', 'Added a colleague', '[]', ${now})
+        `;
       }
       const ownersBefore = await database`select * from "auth_user" order by "id"`;
       const entitiesBefore = await database`select * from "entity" order by "owner_id"`;

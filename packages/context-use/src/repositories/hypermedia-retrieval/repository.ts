@@ -290,7 +290,7 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
       /* @notNull resourceType readableId createdAt updatedAt total */
       /* @type total number */
       /* @type archivedAt string | null */
-      /* @type resourceType 'entity' | 'knowledge_page' | 'asset' | 'record' | 'collection' */
+      /* @type resourceType import('#backend/models/hypermedia-retrieval/model.ts').HypermediaResourceType */
       /* @type isSelf number */
       /* @type revisionNumber number */
       /* @type storageKey string */
@@ -304,7 +304,7 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
         select document."id", document."resource_type", document."readable_id",
           bm25("hypermedia_search_fts", 8.0, 6.0, 3.0, 1.0, 2.0) as "relevance"
         from "hypermedia_search_fts"
-        join "hypermedia_search_document" document
+        join "hypermedia_search_resource" document
           on document."id" = "hypermedia_search_fts"."rowid"
         left join "collections" collection
           on document."resource_type" = 'collection'
@@ -441,7 +441,7 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
           else asset."updated_at"
         end as "updatedAt"
       from selected_document
-      join "hypermedia_search_document" document on document."id" = selected_document."id"
+      join "hypermedia_search_resource" document on document."id" = selected_document."id"
       left join "collections" collection
         on document."resource_type" = 'collection'
        and collection."owner_id" = document."owner_id"
