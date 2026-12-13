@@ -1,9 +1,14 @@
 import { expect, test } from 'bun:test';
 import type { SyncContext } from '@context-use/open-sync/definition';
+import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
+import { SyncCatalog } from '#backend/services/syncs/catalog.ts';
+import { ManagedSyncsService } from '#backend/services/syncs/managed.ts';
 import { googleCalendarEvents } from '#backend/services/syncs/sources/googlecalendar/definition.ts';
 import { step } from '#backend/services/syncs/sources/googlecalendar/events.ts';
 import { initialCheckpoint } from '#backend/services/syncs/sources/googlecalendar/models.ts';
+import { googleCalendarProvider } from '#backend/services/syncs/sources/googlecalendar/provider.ts';
 import { fixture, unused } from '../engine-fixture.ts';
+import { connectedProviders } from '../provider-fixture.ts';
 import { calendarFixture, event } from './googlecalendar-fixture.ts';
 
 const backfillCount = 3;
@@ -99,6 +104,61 @@ test('Calendar commits no partial page on malformed events and restarts from the
     await f.finish();
     expect(f.records).toHaveLength(backfillCount);
     expect(f.records.some(({ id }) => id === '["a","three"]')).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test('Calendar retries the interrupted page once after reauthorization and still allows manual resume', async () => {
+  const source = calendarFixture();
+  const f = await fixture({
+    registration: googleCalendarEvents,
+    provider: source.provider,
+    ownerId: OWNER_USER_ID,
+  });
+  const callback = {
+    actorId: OWNER_USER_ID,
+    providerId: googleCalendarProvider.id,
+    connectionId: 'connection',
+  };
+  const service = new ManagedSyncsService({
+    catalog: new SyncCatalog([googleCalendarProvider]),
+    sync: {
+      api: f.engine.api,
+      providers: connectedProviders([
+        {
+          id: callback.connectionId,
+          service: callback.providerId,
+          account: 'owner@example.com',
+          status: 'active',
+          authType: 'oauth2',
+        },
+      ]),
+    },
+  });
+  try {
+    await f.engine.tick();
+    const checkpoint = f.saved.checkpoint;
+    source.intercept = ({ path }) =>
+      path.endsWith('/events')
+        ? Promise.resolve({ status: 403, headers: {}, body: {} })
+        : undefined;
+    await f.engine.tick();
+    expect(f.saved).toMatchObject({ enabled: false, errorCode: 'source_http_403' });
+    source.requests.length = 0;
+    await service.completeConnection(callback);
+    await f.engine.tick();
+    await f.engine.tick();
+    expect(source.eventRequests.map(({ query }) => query.pageToken)).toEqual(['a-empty']);
+    expect(f.saved).toMatchObject({ enabled: false, checkpoint });
+    source.intercept = undefined;
+    await service.update({
+      actorId: OWNER_USER_ID,
+      key: googleCalendarEvents.definition.id,
+      action: 'resume',
+    });
+    await f.finish();
+    expect(f.records).toHaveLength(backfillCount);
   } finally {
     await f.close();
   }

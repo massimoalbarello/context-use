@@ -535,6 +535,12 @@ test.each([HISTORY_NOT_FOUND, HISTORY_BAD_REQUEST])(
       expect(f.saved.checkpoint).toEqual(checkpoint);
       expect(f.saved.errorCode).toBe('gmail_checkpoint_invalid_resync_required');
       expect(source.requests.some(({ path }) => path === '/users/me/threads')).toBe(false);
+      await service.completeConnection({
+        ...actor,
+        providerId: 'gmail',
+        connectionId: 'connection',
+      });
+      expect(f.saved).toMatchObject({ enabled: false, checkpoint });
       expect((await service.list(actor))[0]?.syncs[0]?.state).toBe('reprocess-required');
       for (const action of ['resume', 'run'] as const) {
         await expect(service.update({ ...sync, action })).rejects.toThrow('Reprocess history');

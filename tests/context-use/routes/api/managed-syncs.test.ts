@@ -94,7 +94,7 @@ test('historical reprocessing validates the action and uses the authenticated ow
 });
 
 test('management rejects unauthenticated and cross-origin mutations; OAuth completion remains owner-bound', async () => {
-  const completed: string[] = [];
+  const completed: Parameters<ManagedSyncsServiceContract['completeConnection']>[0][] = [];
   const configured: string[] = [];
   const reauthorized: { actorId: string; providerId: string }[] = [];
   const services: ManagedSyncsServiceContract = {
@@ -110,8 +110,8 @@ test('management rejects unauthenticated and cross-origin mutations; OAuth compl
       return Promise.resolve({ authorizationUrl: 'https://github.com/login/oauth/authorize' });
     },
     update: () => Promise.resolve(),
-    completeConnection: ({ actorId }) => {
-      completed.push(actorId);
+    completeConnection: (input) => {
+      completed.push(input);
       return Promise.resolve();
     },
   };
@@ -196,8 +196,8 @@ test('management rejects unauthenticated and cross-origin mutations; OAuth compl
   }
   expect(configured).toEqual([OWNER_USER_ID]);
 
-  const callback =
-    'http://host/api/open-sync/providers/github/return/connection_00000000-0000-0000-0000-000000000000';
+  const connectionId = 'connection_00000000-0000-0000-0000-000000000000';
+  const callback = `http://host/api/open-sync/providers/github/return/${connectionId}`;
   expect((await app.handle(new Request(callback))).status).toBe(StatusMap.Unauthorized);
   expect(completed).toEqual([]);
   const result = await app.handle(new Request(callback, { headers: { cookie: 'owner-session' } }));
@@ -205,7 +205,7 @@ test('management rejects unauthenticated and cross-origin mutations; OAuth compl
   expect(result.headers.get('location')).toBe(
     '/app/syncs/github?tab=authorization&authorization=connected',
   );
-  expect(completed).toEqual([OWNER_USER_ID]);
+  expect(completed).toEqual([{ actorId: OWNER_USER_ID, providerId: 'github', connectionId }]);
   expect(
     (
       await app.handle(

@@ -15,11 +15,8 @@ export function ProviderAccount(input: {
   if (!provider.oauthApp) {
     return null;
   }
-  const access = providerAuthorization(provider);
-  const paused = provider.syncs.filter((sync) => sync.state === 'paused');
-  const showResume = input.authorization === 'connected' && !access.setup && paused.length > 0;
+  const { guidance, paused, syncing } = accountFeedback(input);
   const configured = provider.oauthApp.configured || provider.oauthApp.automaticRegistration;
-  const guidance = input.authorization === 'failed' ? retryMessage(provider) : access.guidance;
   return (
     <section aria-label="Account" className="grid gap-5">
       <ResourceDetailHeading
@@ -38,7 +35,7 @@ export function ProviderAccount(input: {
               )}
               <Button
                 size="lg"
-                variant={!showResume && guidance ? 'default' : 'outline'}
+                variant={guidance ? 'default' : 'outline'}
                 disabled={input.pending}
                 onClick={input.onReauthorize}
               >
@@ -50,7 +47,7 @@ export function ProviderAccount(input: {
       >
         Account
       </ResourceDetailHeading>
-      {!showResume && guidance && (
+      {guidance && (
         <p role="alert" className="text-destructive text-sm">
           {guidance}
         </p>
@@ -61,10 +58,15 @@ export function ProviderAccount(input: {
           <strong>{provider.account.name}</strong>
         </p>
       )}
-      {showResume && (
+      {syncing && (
+        <p role="status" className="text-sm">
+          Syncing…
+        </p>
+      )}
+      {paused && (
         <div className="grid justify-items-start gap-3">
           <p role="status" className="text-sm">
-            Syncing is still paused. Resume to check access and continue where you left off.
+            Syncing is still paused. You can resume where you left off.
           </p>
           {paused.map((sync) => (
             <Button
@@ -82,8 +84,30 @@ export function ProviderAccount(input: {
   );
 }
 
-function retryMessage(provider: SyncProvider) {
-  return provider.account.status === 'disconnected'
-    ? 'Authorization did not finish. Select Connect account to try again.'
-    : 'Authorization did not finish. Select Reauthorize account and approve the requested permissions.';
+function accountFeedback({
+  provider,
+  authorization,
+}: {
+  provider: SyncProvider;
+  authorization?: 'failed' | 'connected';
+}) {
+  if (authorization === 'failed') {
+    return {
+      guidance:
+        provider.account.status === 'disconnected'
+          ? 'Authorization did not finish. Select Connect account to try again.'
+          : 'Authorization did not finish. Select Reauthorize account and approve the requested permissions.',
+    };
+  }
+  const access = providerAuthorization(provider);
+  if (authorization === 'connected' && !access.setup) {
+    const paused = provider.syncs.filter((sync) => sync.state === 'paused');
+    if (paused.length) {
+      return { paused };
+    }
+    if (provider.syncs.some((sync) => sync.state === 'syncing')) {
+      return { syncing: true };
+    }
+  }
+  return { guidance: access.guidance };
 }

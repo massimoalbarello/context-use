@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProviderApi } from '@context-use/open-sync';
+import type { ProviderOperations } from '@context-use/open-sync/definition';
 import { createSyncRuntime } from '@context-use/open-sync/engine';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { SyncCatalog } from '#backend/services/syncs/catalog.ts';
@@ -27,6 +28,8 @@ test('Granola validates API keys before replacing its OAuth connection and keeps
     { id: 'old-oauth', account: 'Owner', service: 'granola', authType: 'oauth2', status: 'active' },
   ];
   let fail = false;
+  const cursors: unknown[] = [];
+  let expired = false;
   let saved = 0;
   const providers: ProviderApi = {
     configure: unexpected,
@@ -73,6 +76,18 @@ test('Granola validates API keys before replacing its OAuth connection and keeps
       return Promise.resolve({ connected: true });
     },
   };
+  const get: ProviderOperations['get'] = ({ query }) => {
+    cursors.push(query?.cursor);
+    if (expired) {
+      return Promise.resolve({ status: 401, headers: {}, body: {} });
+    }
+    const hasMore = !query?.cursor;
+    return Promise.resolve({
+      status: 200,
+      headers: {},
+      body: { notes: [], hasMore, cursor: hasMore ? 'page-two' : null },
+    });
+  };
   const options = {
     databasePath: join(directory, 'sync.db'),
     definitions: [granolaMeetings],
@@ -83,7 +98,7 @@ test('Granola validates API keys before replacing its OAuth connection and keeps
       },
     },
     connector: {
-      bind: () => Promise.resolve({ get: unexpected, post: unexpected, action: unexpected }),
+      bind: () => Promise.resolve({ get, post: unexpected, action: unexpected }),
     },
   };
   let runtime = createSyncRuntime(options);
@@ -129,6 +144,15 @@ test('Granola validates API keys before replacing its OAuth connection and keeps
       oauthApp: null,
       account: { status: 'connected' },
     });
+    await runtime.tick();
+    expired = true;
+    await runtime.tick();
+    expect((await service().list(actor))[0]?.syncs[0]?.state).toBe('paused');
+    expired = false;
+    await service().configureApiKey(key);
+    await runtime.tick();
+    expect(cursors).toEqual([undefined, 'page-two', 'page-two']);
+    expect((await service().list(actor))[0]?.syncs[0]?.state).toBe('ready');
     await service().update({ ...actor, key: 'granola.meetings', action: 'pause' });
     await service().configureApiKey(key);
     expect(runtime.api.sync({ ...scope, id: original.id }).enabled).toBe(false);

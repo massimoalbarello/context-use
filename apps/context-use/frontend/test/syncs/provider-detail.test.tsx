@@ -147,6 +147,11 @@ test.each(['connected', 'error', 'reauthorization-required'] as const)(
     expect(view.getByRole('alert').textContent).toContain('Select Reauthorize account');
     expect(view.queryByRole('button', { name: 'Resume sync' })).toBeNull();
     const resume = mock(() => {});
+    provider.syncs[0]!.state = 'syncing';
+    view.rerender(<ProviderDetail {...props} authorization="connected" onAction={resume} />);
+    expect(view.getByRole('status').textContent).toContain('Syncing');
+    expect(view.queryByRole('button', { name: 'Resume sync' })).toBeNull();
+    provider.syncs[0]!.state = 'paused';
     view.rerender(<ProviderDetail {...props} authorization="connected" onAction={resume} />);
     await user.click(view.getByRole('button', { name: 'Resume sync' }));
     expect(resume).toHaveBeenCalledWith({ key: provider.syncs[0]!.key, action: 'resume' });
@@ -193,7 +198,7 @@ test.each([
     const view = render(<RouterProvider router={router} />);
     const alert = await view.findByRole('alert');
     expect(alert.textContent).toContain(label);
-    expect(alert.textContent).toContain('Resume');
+    expect(alert.textContent).not.toContain('select Resume');
     expect(view.queryByRole('button', { name: 'Reprocess history' })).toBeNull();
     await userEvent
       .setup({ document })
