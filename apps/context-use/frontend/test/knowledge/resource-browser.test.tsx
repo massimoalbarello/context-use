@@ -463,8 +463,8 @@ test('side previews preserve the collection and filters while navigating related
   }
 });
 
-test('narrow screens open expanded detail directly and restore browsing on return', async () => {
-  const matchMedia = spyOn(window, 'matchMedia').mockImplementation((query) => ({
+function mockNarrowWorkspace() {
+  return spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches: query === '(max-width: 767px)',
     media: query,
     onchange: null,
@@ -474,6 +474,10 @@ test('narrow screens open expanded detail directly and restore browsing on retur
     removeEventListener() {},
     dispatchEvent: () => true,
   }));
+}
+
+test('narrow screens open expanded detail directly and restore browsing on return', async () => {
+  const matchMedia = mockNarrowWorkspace();
   const app = await renderResourceBrowser();
   try {
     const user = userEvent.setup();
@@ -1123,7 +1127,7 @@ test('changing status preserves visibility and page search criteria while cleari
   }
 });
 
-test('collections ignore old type filters and restore description search after browsing a sorted table', async () => {
+test('collections preserve description search and table sorting from preview through expansion', async () => {
   const app = await renderResourceBrowser({ path: '/app/collections?memberType=entity' });
   const user = userEvent.setup();
   try {
@@ -1143,21 +1147,112 @@ test('collections ignore old type filters and restore description search after b
     await screen.findByText('No collections match your search.');
     await user.clear(search);
     await user.type(search, '  launches  {Enter}');
-    await user.click(await list.findByRole('link', { name: /Projects/ }));
-    await screen.findByRole('row', { name: /Owner/ });
-    expect(screen.getByText('Upcoming launches')).toBeTruthy();
+    const link = await list.findByRole('link', { name: /Projects/ });
+    await user.click(link);
+    const panel = within(await screen.findByRole('complementary', { name: 'Collection preview' }));
+    await panel.findByRole('row', { name: /Owner/ });
+    expect(panel.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+    expect(panel.getByText('Upcoming launches')).toBeTruthy();
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(app.router.state.location.pathname).toBe('/app/collections');
     expect(screen.queryByText('5 resources')).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
+    await user.click(panel.getByRole('button', { name: 'Sort by Due' }));
+    expect(screen.getByRole('searchbox', { name: 'Search collections' })).toBe(search);
+    await user.click(panel.getByRole('button', { name: 'Expand' }));
+    const expanded = await screen.findByRole('region', { name: 'Expanded resource' });
+    const detail = within(expanded);
+    await detail.findByRole('table', { name: 'Projects' });
+    expect(document.activeElement).toBe(expanded);
+    expect(detail.getByText('Collection')).toBeTruthy();
+    expect(detail.getByText('Private')).toBeTruthy();
+    expect(detail.getByText('Upcoming launches')).toBeTruthy();
+    expect(detail.getByRole('heading', { name: 'Projects', level: 1 })).toBeTruthy();
+    expect(detail.getByRole('columnheader', { name: 'Due' }).getAttribute('aria-sort')).toBe(
+      'ascending',
+    );
+    expect(app.router.state.location.pathname).toBe('/app/collections/projects');
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(app.router.state.location.search).toMatchObject({
       q: 'launches',
       sort: { property: 'deadline', direction: 'asc' },
     });
-    await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
+    await user.click(detail.getByRole('button', { name: 'Back to browsing' }));
+    const restored = within(
+      await screen.findByRole('complementary', { name: 'Collection preview' }),
+    );
+    expect(restored.getByRole('columnheader', { name: 'Due' }).getAttribute('aria-sort')).toBe(
+      'ascending',
+    );
     expect(await screen.findByDisplayValue('launches')).toBeTruthy();
     expect(app.router.state.location.search).not.toHaveProperty('memberType');
   } finally {
     app.dispose();
+  }
+});
+
+test('invalid preview URLs leave the collection list unselected', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections?preview=bad%20id' });
+  try {
+    await screen.findByRole('link', { name: /Projects/ });
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
+    expect(app.requests.some((url) => url.pathname.startsWith('/api/collections/'))).toBe(false);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('a restored collection preview stays open while searching the list', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections?preview=projects' });
+  const user = userEvent.setup();
+  try {
+    const panel = within(await screen.findByRole('complementary', { name: 'Collection preview' }));
+    await panel.findByRole('row', { name: /Owner/ });
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search collections' }),
+      'Missing{Enter}',
+    );
+    await screen.findByText('No collections match your search.');
+    expect(panel.getByRole('table', { name: 'Projects' })).toBeTruthy();
+    await user.click(panel.getByRole('button', { name: 'Close preview' }));
+    expect(app.router.state.location.search).toEqual({ q: 'Missing' });
+  } finally {
+    app.dispose();
+  }
+});
+
+test('closing a collection preview returns focus to its card and clears table state', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections?q=launches' });
+  const user = userEvent.setup();
+  try {
+    const link = await screen.findByRole('link', { name: /Projects/ });
+    await user.click(link);
+    await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
+    expect(link.getAttribute('aria-current')).toBeNull();
+    expect(app.router.state.location.search).toEqual({ q: 'launches' });
+  } finally {
+    app.dispose();
+  }
+});
+
+test('narrow screens open a collection directly on its full page', async () => {
+  const matchMedia = mockNarrowWorkspace();
+  const app = await renderResourceBrowser({ path: '/app/collections?q=launches' });
+  const user = userEvent.setup();
+  try {
+    await user.click(await screen.findByRole('link', { name: /Projects/ }));
+    await screen.findByRole('table', { name: 'Projects' });
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
+    expect(app.router.state.location.pathname).toBe('/app/collections/projects');
+    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    expect(await screen.findByDisplayValue('launches')).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
+  } finally {
+    app.dispose();
+    matchMedia.mockRestore();
   }
 });
 
@@ -1174,7 +1269,7 @@ test('moving a column refreshes the collection summary without reloading the mem
         { propertyOrder: ['deadline', 'status'], changeMessage: expect.any(String) },
       ]),
     );
-    await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
+    await user.click(screen.getByRole('button', { name: 'Close preview' }));
     await user.click(await screen.findByRole('link', { name: /Projects .*Due · Status/ }));
     await screen.findByRole('row', { name: /Owner/ });
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
@@ -1222,13 +1317,13 @@ test('collection rows open typed previews without losing the table sort or priva
   try {
     await user.click(await screen.findByRole('link', { name: /Projects/ }));
     await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
-    const table = within(await screen.findByRole('table', { name: 'Projects' }));
     for (const [title, kind] of [
       ['Owner', 'entity'],
       ['Launch plan', 'page'],
       ['Research notes', 'record'],
       ['Launch chart', 'asset'],
     ] as const) {
+      const table = within(await screen.findByRole('table', { name: 'Projects' }));
       await user.click(await table.findByRole('link', { name: title }));
       const preview = within(await screen.findByRole('complementary', { name: /preview/ }));
       await preview.findByRole('link', { name: 'Projects' });

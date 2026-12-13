@@ -1,7 +1,7 @@
 import type { CollectionProperty, CollectionQuery } from '@context-use/context-use/client';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CollectionProperties } from '../components/collections/collection-properties';
-import { CollectionView } from '../components/collections/collection-view';
+import { CollectionHeading, CollectionView } from '../components/collections/collection-view';
 import type { McpAppClient, McpCollection, Page } from './client';
 import { InlinePortrait } from './preview-portrait';
 import { resourceQueryKey } from './queries';
@@ -63,7 +63,9 @@ export function CollectionPreview({
   });
   return (
     <section className="grid grid-cols-1 gap-5">
-      <h1 className="break-words font-semibold text-2xl">{collection.title}</h1>
+      <CollectionHeading description={collection.description} className="text-sm">
+        <h1 className="break-words font-semibold text-2xl">{collection.title}</h1>
+      </CollectionHeading>
       <CollectionView
         collection={collection}
         order={order}

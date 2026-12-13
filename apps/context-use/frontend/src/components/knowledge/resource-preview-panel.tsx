@@ -29,7 +29,7 @@ function focusPreviewPanel(panel: HTMLElement | null) {
   panel?.focus({ preventScroll: true });
 }
 
-function PreviewPanelShell({
+export function PreviewPanelShell({
   label,
   publicationStatus,
   context,
@@ -38,7 +38,7 @@ function PreviewPanelShell({
   children,
 }: {
   label: string;
-  publicationStatus: ReactNode;
+  publicationStatus?: ReactNode;
   context?: ReactNode;
   onExpand: () => void;
   onClose: () => void;
