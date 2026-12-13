@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CollectionsPatch, ResourceCollections } from '#backend/models/collections/membership.ts';
+import { MAX_TITLE } from '#backend/models/collections/model.ts';
 import { CollectionQuerySchema } from '#backend/models/collections/query.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
@@ -110,7 +111,7 @@ export function registerCollectionTools({
     {
       title: 'Update collection',
       description:
-        'Rename a collection or replace its entire ordered property list. Omit properties to preserve them. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
+        'Rename a collection, reorder its existing properties with propertyOrder, or replace its entire property list with properties. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
       inputSchema: UpdateCollectionSchema.extend({ address: CollectionAddressSchema }),
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -124,6 +125,13 @@ export function registerCollectionTools({
       });
       if (result.state === 'not_found') {
         return notFound();
+      }
+      if (result.state === 'invalid_property_order') {
+        return mcpToolError({
+          code: result.state,
+          message:
+            'Read the collection again. Send each existing key once in propertyOrder and omit properties.',
+        });
       }
       if (result.state === 'property_in_use') {
         return mcpToolError({
@@ -141,24 +149,34 @@ export function registerCollectionTools({
     {
       title: 'List collections',
       description:
-        'Discover private collections, ordered property definitions and active member counts. Pass nextCursor unchanged to continue.',
-      inputSchema: McpListInputSchema,
+        'Discover private collections by title, with ordered property definitions and active member counts. Repeat the same search with nextCursor to continue.',
+      inputSchema: McpListInputSchema.extend({
+        search: z.string().trim().max(MAX_TITLE).optional(),
+      }),
       outputSchema: CollectionListSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
     },
-    async ({ cursor, limit = DEFAULT_MCP_LIST_LIMIT }) => {
-      const decoded = decodeMcpCursor({ cursor, list: 'collections' });
+    async ({ cursor, limit = DEFAULT_MCP_LIST_LIMIT, search }) => {
+      const scope = search
+        ? new Bun.CryptoHasher('sha256').update(search).digest('hex')
+        : undefined;
+      const decoded = decodeMcpCursor({ cursor, list: 'collections', scope });
       if (decoded.state === 'invalid') {
         return invalidCursor();
       }
-      const page = await collectionsService.list({ ownerId, limit, offset: decoded.offset });
+      const page = await collectionsService.list({
+        ownerId,
+        search,
+        limit,
+        offset: decoded.offset,
+      });
       return mcpToolSuccess({
         items: page.items.map((item) => ({
           ...mcpCollection(item),
           memberCount: item.memberCount,
         })),
         total: page.total,
-        nextCursor: encodeMcpCursor({ list: 'collections', offset: page.nextOffset }),
+        nextCursor: encodeMcpCursor({ list: 'collections', scope, offset: page.nextOffset }),
       });
     },
   );

@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initialNotice, launchResource, McpAppClient, type Page } from '../../src/mcp-app/client';
 import { resourceQueryKey } from '../../src/mcp-app/queries';
@@ -347,6 +347,76 @@ test('renders untrusted Markdown without running HTML or fetching remote images'
   );
   await user.click(screen.getByRole('link', { name: 'External' }));
   expect(opened).toEqual(['https://example.com']);
+});
+
+test('moving a property saves only the order, keeps cells and sort aligned and rolls back a failed move', async () => {
+  const address = 'context-use://collection/projects';
+  const fields = [
+    { key: 'stage', title: 'Stage', type: 'text' },
+    { key: 'notes', title: 'Notes', type: 'text' },
+  ];
+  const definition = { address, readableId: 'projects', title: 'Projects', properties: fields };
+  const member = {
+    address: page.address,
+    readableId: page.readableId,
+    resourceType: 'page',
+    title: 'Project plan',
+    properties: { stage: 'Ready', notes: 'Review' },
+  };
+  const pending = Promise.withResolvers<ReturnType<typeof failure>>();
+  const writes: unknown[] = [];
+  const user = setup({
+    address,
+    call: ({ name, arguments: args }) => {
+      switch (name) {
+        case 'read_collection':
+          return Promise.resolve(success(definition));
+        case 'query_collection':
+          return Promise.resolve(success({ items: [member], total: 1, nextCursor: null }));
+        case 'update_collection':
+          writes.push(args);
+          if (writes.length === 1) {
+            return pending.promise;
+          }
+          definition.properties = [...fields].reverse();
+          return Promise.resolve(success(definition));
+        default:
+          throw new Error(name);
+      }
+    },
+  });
+  const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent);
+  const values = () =>
+    within(screen.getByRole('row', { name: /Project plan/ }))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+  await user.click(await screen.findByRole('button', { name: 'Sort by Stage' }));
+  await screen.findByText('Ready');
+  expect(screen.queryByRole('button', { name: 'Reorder Name' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Reorder Stage' }));
+  await user.click(await screen.findByRole('button', { name: 'Move right' }));
+  await waitFor(() => expect(headers()).toEqual(['Name', 'Notes', 'Stage']));
+  expect(values()).toEqual(['Project plan', 'Review', 'Ready']);
+  pending.resolve(failure({ code: 'unavailable', message: 'Please try again.' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Please try again.');
+  expect(headers()).toEqual(['Name', 'Stage', 'Notes']);
+  expect(values()).toEqual(['Project plan', 'Ready', 'Review']);
+  screen.getByRole('button', { name: 'Reorder Notes' }).focus();
+  await user.keyboard('{Enter}');
+  await user.click(await screen.findByRole('button', { name: 'Move left' }));
+  await waitFor(() => expect(headers()).toEqual(['Name', 'Notes', 'Stage']));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('columnheader', { name: 'Stage' }).getAttribute('aria-sort')).toBe(
+    'ascending',
+  );
+  expect(writes).toHaveLength(2);
+  for (const write of writes) {
+    expect(write).toEqual({
+      address,
+      propertyOrder: ['notes', 'stage'],
+      changeMessage: expect.any(String),
+    });
+  }
 });
 
 test('scrolling a collection appends mixed members and preserves the sort across previews', async () => {

@@ -5,7 +5,11 @@ import type {
   CollectionsPatch,
   ResourceCollections,
 } from '#backend/models/collections/membership.ts';
-import type { Collection, Property } from '#backend/models/collections/model.ts';
+import {
+  type Collection,
+  type Property,
+  updatedProperties,
+} from '#backend/models/collections/model.ts';
 import { type MemberType, queryError } from '#backend/models/collections/query.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
@@ -15,7 +19,31 @@ import { type QueryInput, queryMembers } from './query.ts';
 
 type Key = { ownerId: string; readableId: string };
 type Change = Key & { change: ChangeContext; now: string };
-export type UpdateCollection = { title?: string; properties?: Property[] };
+export type UpdateCollection = {
+  title?: string;
+  properties?: Property[];
+  propertyOrder?: string[];
+};
+
+function collectionChanges({
+  previous,
+  title = previous.title,
+  properties,
+  propertyOrder,
+}: UpdateCollection & { previous: Collection }) {
+  const next = updatedProperties({ previous: previous.properties, properties, propertyOrder });
+  if (!next) {
+    return;
+  }
+  const details: string[] = [];
+  if (title !== previous.title) {
+    details.push('Title updated');
+  }
+  if (JSON.stringify(next) !== JSON.stringify(previous.properties)) {
+    details.push(propertyOrder ? 'Properties reordered' : 'Properties updated');
+  }
+  return { title, properties: next, details };
+}
 
 async function find({
   db,
@@ -88,30 +116,55 @@ export class CollectionsRepository {
   find(input: Key) {
     return find({ ...input, db: this.sql });
   }
-  async list({ ownerId, limit, offset }: { ownerId: string; limit: number; offset: number }) {
+  async list({
+    ownerId,
+    search = '',
+    memberType,
+    limit,
+    offset,
+  }: {
+    ownerId: string;
+    search?: string;
+    memberType?: MemberType;
+    limit: number;
+    offset: number;
+  }) {
     const rows = await this.sql.ListCollections`
-      /* @notNull readableId title properties memberCount */
-      with selected as (
-        select readable_id, title, properties from collections where owner_id = ${ownerId}
-        order by title collate nocase, readable_id limit ${limit} offset ${offset}
-      ), counts as (
-        select c.key, count(*) as members from collection_resource p, json_each(p.collections) c
+      /* @notNull total */
+      with counts as (
+        select c.key, count(*) as members, max(p.resource_type = ${memberType ?? null}) as has_type
+        from collection_resource p, json_each(p.collections) c
         where p.owner_id = ${ownerId} and p.unavailable_at is null and p.collections is not null
         group by c.key
+      ), matches as (
+        select readable_id, title, coalesce(members, 0) as memberCount
+        from collections left join counts on counts.key = collections.readable_id
+        where owner_id = ${ownerId} and instr(lower(title), lower(${search})) > 0
+          and (${memberType ?? null} is null or has_type = 1)
+      ), selected as (
+        select * from matches order by title collate nocase, readable_id
+        limit ${limit} offset ${offset}
       )
-      select readable_id as readableId, title, properties, coalesce(members,0) as memberCount
-      from selected left join counts on counts.key = selected.readable_id
-      order by title collate nocase, readable_id
+      select selected.readable_id as readableId, selected.title, c.properties, memberCount, total
+      from (select count(*) as total from matches)
+      left join selected on true
+      left join collections c on c.owner_id = ${ownerId} and c.readable_id = selected.readable_id
+      order by selected.title collate nocase, selected.readable_id
     `;
-    const [count] = await this.sql
-      .CountCollections`select count(*) as total from collections where owner_id=${ownerId}`;
     return pageFrom({
-      items: rows.map((row) => ({
-        ...row,
-        memberCount: Number(row.memberCount),
-        properties: JSON.parse(row.properties) as Property[],
-      })),
-      total: Number(count!.total),
+      items: rows.flatMap((row) =>
+        row.readableId
+          ? [
+              {
+                readableId: row.readableId,
+                title: row.title!,
+                memberCount: Number(row.memberCount),
+                properties: JSON.parse(row.properties!) as Property[],
+              },
+            ]
+          : [],
+      ),
+      total: Number(rows[0]!.total),
       offset,
     });
   }
@@ -215,19 +268,16 @@ export class CollectionsRepository {
       if (!previous) {
         return { state: 'not_found' as const };
       }
-      const {
-        ownerId,
-        readableId,
-        change,
-        now,
-        title = previous.title,
-        properties = previous.properties,
-      } = input;
-      const changed = JSON.stringify(properties) !== JSON.stringify(previous.properties);
-      if (!changed && previous.title === title) {
+      const { ownerId, readableId, change, now } = input;
+      const update = collectionChanges({ ...input, previous });
+      if (!update) {
+        return { state: 'invalid_property_order' as const };
+      }
+      const { title, properties, details } = update;
+      if (!details.length) {
         return { state: 'saved' as const, collection: previous };
       }
-      if (changed) {
+      if (input.properties) {
         const conflict = await incompatibleValues({
           db,
           input,
@@ -248,10 +298,7 @@ export class CollectionsRepository {
         readableId,
         name: title,
         action: 'updated',
-        details: [
-          ...(previous.title !== title ? ['Title updated'] : []),
-          ...(changed ? ['Properties updated'] : []),
-        ],
+        details,
         createdAt: now,
       });
       return { state: 'saved' as const, collection: { readableId, title, properties } };

@@ -1,26 +1,33 @@
-import type { CollectionQuery } from '@context-use/context-use/client';
+import type {
+  CollectionProperty,
+  CollectionQuery,
+  MemberType,
+} from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
 
 export const collectionsQueryKey = ['collections'] as const;
 export const collectionMembersQueryKey = [...collectionsQueryKey, 'members'] as const;
+export const collectionListsQueryKey = [...collectionsQueryKey, 'list'] as const;
 
-export const collectionsQueryOptions = infiniteQueryOptions({
-  queryKey: [...collectionsQueryKey, 'list'],
-  initialPageParam: 0,
-  queryFn: async ({ pageParam, signal }) => {
-    const { data, error } = await api.api.collections.get({
-      query: { offset: pageParam },
-      fetch: { signal },
-    });
-    if (error) {
-      throw new Error(apiErrorMessage(error));
-    }
-    return data;
-  },
-  getNextPageParam: (batch) => batch.nextOffset,
-});
+export function collectionsQueryOptions(filters: { search?: string; memberType?: MemberType }) {
+  return infiniteQueryOptions({
+    queryKey: [...collectionListsQueryKey, filters],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await api.api.collections.get({
+        query: { ...filters, offset: pageParam },
+        fetch: { signal },
+      });
+      if (error) {
+        throw new Error(apiErrorMessage(error));
+      }
+      return data;
+    },
+    getNextPageParam: (batch) => batch.nextOffset,
+  });
+}
 
 export function collectionQueryOptions(collectionReadableId: string) {
   return queryOptions({
@@ -35,6 +42,23 @@ export function collectionQueryOptions(collectionReadableId: string) {
       return data;
     },
   });
+}
+
+export async function reorderCollection({
+  collectionReadableId,
+  fields,
+}: {
+  collectionReadableId: string;
+  fields: CollectionProperty[];
+}) {
+  const { data, error } = await api.api.collections({ collectionReadableId }).put({
+    propertyOrder: fields.map((field) => field.key),
+    changeMessage: 'Reordered collection columns',
+  });
+  if (error) {
+    throw new Error(apiErrorMessage(error));
+  }
+  return data;
 }
 
 export function membersQueryOptions({

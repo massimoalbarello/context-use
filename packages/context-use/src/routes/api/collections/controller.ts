@@ -4,9 +4,10 @@ import { createAuthPlugin } from '#backend/lib/auth/plugin.ts';
 import { ErrorResponseSchema } from '#backend/lib/errors.ts';
 import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
 import { CreateCollectionSchema, UpdateCollectionSchema } from '../../collections.ts';
-import { DEFAULT_LIST_LIMIT, PaginationQuerySchema } from '../model.ts';
+import { DEFAULT_LIST_LIMIT } from '../model.ts';
 import {
   CollectionList,
+  CollectionListQuery,
   CollectionParams,
   CollectionQueryBody,
   CollectionResponse,
@@ -29,12 +30,14 @@ export function createCollectionsController({
       ({ user, query }) =>
         collectionsService.list({
           ownerId: user.id,
+          search: query.search?.trim(),
+          memberType: query.memberType,
           limit: query.limit ?? DEFAULT_LIST_LIMIT,
           offset: query.offset ?? 0,
         }),
       {
         detail: { tags: ['Collections'], summary: 'List collections' },
-        query: PaginationQuerySchema,
+        query: CollectionListQuery,
         response: { [StatusMap.OK]: CollectionList },
       },
     )
@@ -90,6 +93,11 @@ export function createCollectionsController({
         });
         if (result.state === 'not_found') {
           return status(StatusMap['Not Found'], missing);
+        }
+        if (result.state === 'invalid_property_order') {
+          return status(StatusMap.Conflict, {
+            error: 'The order must include each current property exactly once.',
+          });
         }
         if (result.state === 'property_in_use') {
           return status(StatusMap.Conflict, {
