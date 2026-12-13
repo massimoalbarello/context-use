@@ -2261,6 +2261,7 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         const address = 'context-use://collection/projects';
         const properties = [
           { key: 'stage', title: 'Stage', type: 'category', options: ['Open', 'Done'] },
+          { key: 'notes', title: 'Notes', type: 'text' },
         ];
         const created = await client.callTool({
           name: 'create_collection',
@@ -2444,6 +2445,14 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
             },
           ],
           total: 3,
+        });
+        const reordered = await client.callTool({
+          name: 'update_collection',
+          arguments: { address, changeMessage, propertyOrder: ['notes', 'stage'] },
+        });
+        expect(reordered.structuredContent).toMatchObject({
+          address,
+          properties: [...properties].reverse(),
         });
         const [stored] = await database`select id from collections where readable_id='projects'`;
         expect(JSON.stringify([created, list, second, first, next, blocked, read])).not.toContain(

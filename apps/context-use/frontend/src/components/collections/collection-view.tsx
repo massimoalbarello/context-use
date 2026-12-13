@@ -1,12 +1,22 @@
-import type { Collection, CollectionQuery, MemberType } from '@context-use/context-use/client';
+import type {
+  Collection,
+  CollectionProperty,
+  CollectionQuery,
+  MemberType,
+} from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
-import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+  UseMutationResult,
+} from '@tanstack/react-query';
 import { FileInput, FileText, Image } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { InfiniteScrollTrigger } from '../knowledge/infinite-scroll-trigger';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '../ui/table';
 import { CollectionColumnHeader } from './collection-controls';
 import { PropertyValue } from './collection-properties';
+import { ColumnDragArea, type ColumnOrder } from './column-order';
 
 const resourceIcons = { page: FileText, record: FileInput, asset: Image };
 export type Member = {
@@ -23,6 +33,7 @@ function MemberIcon({ type }: { type: keyof typeof resourceIcons }) {
 
 export function CollectionView<T extends Member>({
   collection,
+  order,
   query,
   onChange,
   results,
@@ -30,6 +41,7 @@ export function CollectionView<T extends Member>({
   renderMember,
 }: {
   collection: Collection;
+  order: UseMutationResult<Collection, Error, CollectionProperty[]>;
   query: CollectionQuery;
   onChange: (query: CollectionQuery) => void;
   results: UseInfiniteQueryResult<InfiniteData<{ items: T[]; total: number }>>;
@@ -37,49 +49,88 @@ export function CollectionView<T extends Member>({
   renderMember: (item: T) => ReactNode;
 }) {
   const total = results.data?.pages[0]?.total;
+  const fields = order.isPending ? order.variables : collection.properties;
+  const header = useRef<HTMLTableRowElement>(null);
+  const movedKey = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!movedKey.current) {
+      return;
+    }
+    const index = fields.findIndex((field) => field.key === movedKey.current);
+    movedKey.current = null;
+    // The first cell is always the member name.
+    if (index >= 0) {
+      header.current?.cells[index + 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [fields]);
+  const columns: ColumnOrder = {
+    fields,
+    pending: order.isPending,
+    move({ from, to }) {
+      if (order.isPending || !fields[from] || !fields[to] || from === to) {
+        return;
+      }
+      const next = [...fields];
+      movedKey.current = fields[from].key;
+      next.splice(from, 1);
+      next.splice(to, 0, fields[from]);
+      order.mutate(next);
+    },
+  };
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
-      <Table aria-label={collection.title}>
-        <TableHeader>
-          <TableRow className="text-muted-foreground hover:bg-transparent">
-            <CollectionColumnHeader query={query} onChange={onChange} />
-            {collection.properties.map((field) => (
-              <CollectionColumnHeader
-                key={field.key}
-                field={field}
-                query={query}
-                onChange={onChange}
-              />
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {results.data?.pages
-            .flatMap((batch) => batch.items)
-            .map((item) => (
-              <TableRow key={`${item.resourceType}/${item.readableId}`}>
-                <TableCell className="max-w-80">
-                  <div className="flex items-center gap-2 font-medium">
-                    {item.resourceType === 'entity' ? (
-                      <>
-                        <span className="sr-only">entity</span>
-                        {renderEntityAvatar(item)}
-                      </>
-                    ) : (
-                      <MemberIcon type={item.resourceType} />
-                    )}
-                    {renderMember(item)}
-                  </div>
-                </TableCell>
-                {collection.properties.map((field) => (
-                  <TableCell className="max-w-72 truncate border-l" key={field.key}>
-                    <PropertyValue property={field} values={item.properties} />
+      {order.isError && (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          Could not save the column order. {order.error.message}
+          <Button size="sm" variant="ghost" onClick={order.reset}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+      <ColumnDragArea order={columns}>
+        <Table aria-label={collection.title}>
+          <TableHeader>
+            <TableRow ref={header} className="text-muted-foreground hover:bg-transparent">
+              <CollectionColumnHeader query={query} onChange={onChange} />
+              {fields.map((field) => (
+                <CollectionColumnHeader
+                  key={field.key}
+                  field={field}
+                  order={fields.length > 1 ? columns : undefined}
+                  query={query}
+                  onChange={onChange}
+                />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {results.data?.pages
+              .flatMap((batch) => batch.items)
+              .map((item) => (
+                <TableRow key={`${item.resourceType}/${item.readableId}`}>
+                  <TableCell className="max-w-80">
+                    <div className="flex items-center gap-2 font-medium">
+                      {item.resourceType === 'entity' ? (
+                        <>
+                          <span className="sr-only">entity</span>
+                          {renderEntityAvatar(item)}
+                        </>
+                      ) : (
+                        <MemberIcon type={item.resourceType} />
+                      )}
+                      {renderMember(item)}
+                    </div>
                   </TableCell>
-                ))}
-              </TableRow>
-            ))}
-        </TableBody>
-      </Table>
+                  {fields.map((field) => (
+                    <TableCell className="max-w-72 truncate border-l" key={field.key}>
+                      <PropertyValue property={field} values={item.properties} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </ColumnDragArea>
       {results.isPending && <p role="status">Loading members…</p>}
       {results.isLoadingError && (
         <div role="alert">

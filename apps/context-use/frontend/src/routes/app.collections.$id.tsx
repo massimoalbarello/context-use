@@ -10,6 +10,7 @@ import { useKnowledgeWorkspace } from '../components/knowledge/knowledge-workspa
 import { KnowledgeWorkspaceHeader } from '../components/knowledge/knowledge-workspace-header';
 import { ResourceBrowser } from '../components/knowledge/resource-browser';
 import { useResourceLink } from '../components/knowledge/resource-navigation';
+import { useReorderCollection } from '../lib/hooks/use-reorder-collection';
 import { type ResourceSearch, resourceSearch } from '../lib/resource-selection';
 import { collectionQueryOptions, membersQueryOptions } from '../queries/collections';
 
@@ -56,6 +57,7 @@ function CollectionDetail() {
   const navigate = Route.useNavigate();
   const { collapsed } = useKnowledgeWorkspace();
   const collection = useQuery(collectionQueryOptions(id));
+  const order = useReorderCollection(id);
   const results = useInfiniteQuery(membersQueryOptions({ collectionReadableId: id, query }));
   return (
     <ResourceBrowser
@@ -89,6 +91,7 @@ function CollectionDetail() {
         {collection.data && (
           <CollectionView
             collection={collection.data}
+            order={order}
             results={results}
             query={query}
             onChange={(next) =>

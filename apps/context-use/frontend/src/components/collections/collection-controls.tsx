@@ -14,6 +14,7 @@ import { DateRangeFilter } from '../knowledge/date-range-filter';
 import { KeywordFilter } from '../knowledge/keyword-filter';
 import { TableHead } from '../ui/table';
 import { propertyIcons } from './collection-properties';
+import { ColumnHandle, type ColumnOrder, useColumnDrop } from './column-order';
 
 function Choices<T extends string>({
   title,
@@ -304,16 +305,27 @@ function ColumnActions({ field, query, onChange, sort }: ColumnProps & { sort: R
   );
 }
 
-export function CollectionColumnHeader({ field, query, onChange }: ColumnProps) {
+export function CollectionColumnHeader({
+  field,
+  query,
+  onChange,
+  order,
+}: ColumnProps & { order?: ColumnOrder }) {
   const title = field?.title ?? 'Name';
   const property = field?.key ?? null;
   const Icon = field && propertyIcons[field.type];
   const direction = query.sort?.property === property ? query.sort.direction : undefined;
+  const drop = useColumnDrop({ field, order });
   return (
     <TableHead
+      ref={drop.ref}
       aria-label={title}
       aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
-      className={cn('text-inherit', field ? 'min-w-36 border-l' : 'min-w-36 sm:min-w-48')}
+      className={cn(
+        'text-inherit',
+        field ? 'group/column min-w-36 border-l' : 'min-w-36 sm:min-w-48',
+        drop.className,
+      )}
     >
       <div className="flex items-center max-sm:[&>button]:size-6">
         {Icon && <Icon aria-hidden="true" className="mr-1 size-4 shrink-0" />}
@@ -334,6 +346,7 @@ export function CollectionColumnHeader({ field, query, onChange }: ColumnProps) 
             />
           }
         />
+        {field && order && <ColumnHandle field={field} order={order} />}
       </div>
     </TableHead>
   );

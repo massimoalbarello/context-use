@@ -1375,6 +1375,36 @@ test('collection search matches titles before counting and paginating the result
   });
 });
 
+test('reordering columns preserves the latest field definitions and rejects stale or partial orders', async () => {
+  await using fixture = await knowledgeApp();
+  const path = '/collections/projects';
+  const update = (body: unknown) => fixture.app.handle(jsonRequest({ method: 'PUT', path, body }));
+  const due = { key: 'due', type: 'date', title: 'Deadline' } as const;
+  const stage = { key: 'stage', type: 'category' as const, title: 'Stage', options: ['Open'] };
+  await fixture.collectionsService.create({
+    ownerId: OWNER_USER_ID,
+    title: 'Projects',
+    properties: [due, stage],
+    change: { clientName: null, message: 'Track projects' },
+  });
+  const updated = { ...stage, title: 'Status', options: ['Open', 'Done'] };
+  await update({ properties: [due, updated] });
+  const propertyOrder = ['stage', 'due'];
+  const saved = await update({ propertyOrder });
+  expect(saved.status).toBe(StatusMap.OK);
+  expect(await saved.json()).toMatchObject({ properties: [updated, due] });
+  for (const body of [
+    { propertyOrder: ['due'] },
+    { propertyOrder: ['due', 'due'] },
+    { propertyOrder: ['due', 'removed'] },
+    { propertyOrder, properties: [due, stage] },
+  ]) {
+    expect((await update(body)).status).toBe(StatusMap.Conflict);
+  }
+  const read = await fixture.app.handle(jsonRequest({ method: 'GET', path }));
+  expect(await read.json()).toMatchObject({ properties: [updated, due] });
+});
+
 test('HTTP collections expose ordered schemas and member values through query, preview and detail', async () => {
   await using fixture = await knowledgeApp();
   const { app } = fixture;
