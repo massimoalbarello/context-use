@@ -3,6 +3,13 @@ export const LOCAL_RECORD_DESTINATION = 'local-records';
 export const MANAGED_SYNC_ACTIONS = ['pause', 'resume', 'run', 'resync'] as const;
 export type ManagedSyncAction = (typeof MANAGED_SYNC_ACTIONS)[number];
 
+export const SYNC_ACCOUNT_STATUSES = [
+  'disconnected',
+  'connected',
+  'reauthorization-required',
+  'error',
+] as const;
+
 export const MANAGED_SYNC_STATES = [
   'setup-required',
   'disconnected',
@@ -35,6 +42,6 @@ export interface SyncProviderSummary {
     createAppUrl: string | null;
     automaticRegistration: boolean;
   } | null;
-  account: { name: string | null; status: 'disconnected' | 'connected' | 'error' };
+  account: { name: string | null; status: (typeof SYNC_ACCOUNT_STATUSES)[number] };
   syncs: ManagedSyncSummary[];
 }

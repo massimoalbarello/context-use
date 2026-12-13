@@ -14,11 +14,14 @@ import { managedSyncsQueryOptions } from '../queries/managed-syncs';
 
 export function syncProviderSearch(search: Record<string, unknown>): {
   tab: SyncProviderTab;
-  authorization?: 'failed';
+  authorization?: 'failed' | 'connected';
 } {
   return {
     tab: search.tab === 'authorization' ? 'authorization' : 'sync',
-    authorization: search.authorization === 'failed' ? ('failed' as const) : undefined,
+    authorization:
+      search.authorization === 'failed' || search.authorization === 'connected'
+        ? search.authorization
+        : undefined,
   };
 }
 export const Route = createFileRoute('/app/syncs/$providerId')({
@@ -55,7 +58,7 @@ function SyncProviderRoute() {
           key={provider.id}
           provider={provider}
           tab={tab}
-          authorizationFailed={authorization === 'failed'}
+          authorization={authorization}
           pending={
             connect.isPending ||
             reauthorize.isPending ||
@@ -68,6 +71,9 @@ function SyncProviderRoute() {
           onSaveApiKey={async (value) => {
             await apiKey.mutateAsync({ providerId: provider.id, apiKey: value });
             apiKey.reset();
+            if (provider.syncs.some((sync) => sync.state === 'paused')) {
+              void navigate({ search: { tab: 'sync' } });
+            }
           }}
           onTabChange={(value) => {
             void navigate({ search: { tab: value } });
@@ -86,7 +92,15 @@ function SyncProviderRoute() {
             await configure.mutateAsync({ providerId: provider.id, credentials });
             configure.reset();
           }}
-          onAction={(action) => update.mutate(action)}
+          onAction={(action) =>
+            update.mutate(action, {
+              onSuccess: () => {
+                if (authorization && action.action === 'resume') {
+                  void navigate({ search: { tab: 'sync' }, replace: true });
+                }
+              },
+            })
+          }
         />
       )}
     </div>

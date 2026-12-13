@@ -1,8 +1,9 @@
 import { Button, buttonVariants } from '@repo/ui/button';
 import { Link } from '@tanstack/react-router';
-import { ArrowUpRight, History, Pause, Play, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CircleAlert, History, Pause, Play, RefreshCw } from 'lucide-react';
 import type { ManagedSync, ManagedSyncAction } from '../../queries/managed-syncs';
 import { Badge } from '../ui/badge';
+import { LastSuccessfulSync } from './last-successful-sync';
 
 const stateLabels = {
   'setup-required': 'Waiting for app setup',
@@ -13,16 +14,19 @@ const stateLabels = {
   'reprocess-required': 'Paused',
   error: 'Needs attention',
 } as const;
+type Recovery = { label: string; guidance: string; action: string; onClick: () => void };
 export function ManagedSyncCard(input: {
   sync: ManagedSync;
   pending: boolean;
   onAction: (action: ManagedSyncAction) => void;
+  recovery?: Recovery;
 }) {
-  const { sync } = input;
+  const { sync, recovery } = input;
   const connected = sync.state !== 'setup-required' && sync.state !== 'disconnected';
   const needsReprocessing = sync.state === 'reprocess-required';
   const paused = sync.state === 'paused' || needsReprocessing;
   const busy = input.pending || sync.state === 'syncing';
+  const canRun = !paused && !recovery;
   return (
     <section aria-label={sync.name} className="grid gap-6 py-2">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -34,18 +38,14 @@ export function ManagedSyncCard(input: {
           {stateLabels[sync.state]}
         </Badge>
       </div>
-      {sync.state !== 'ready' && (
-        <p role="status" className="text-muted-foreground text-sm">
-          {sync.message}
-        </p>
-      )}
+      <SyncNotice sync={sync} pending={input.pending} recovery={recovery} />
       {connected && (
         <>
           <dl className="grid gap-5 sm:grid-cols-2">
             <div>
-              <dt className="text-muted-foreground text-xs">Last synced</dt>
+              <dt className="text-muted-foreground text-xs">Last successful sync</dt>
               <dd className="mt-1 text-sm">
-                {sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toLocaleString() : 'Not yet'}
+                <LastSuccessfulSync syncs={[sync]} />
               </dd>
             </div>
             <div>
@@ -65,13 +65,13 @@ export function ManagedSyncCard(input: {
               View records
               <ArrowUpRight aria-hidden="true" />
             </Link>
-            {!paused && (
+            {canRun && (
               <Button variant="outline" disabled={busy} onClick={() => input.onAction('run')}>
                 <RefreshCw aria-hidden="true" />
                 Sync now
               </Button>
             )}
-            {sync.state !== 'paused' && (
+            {(canRun || needsReprocessing) && (
               <Button variant="outline" disabled={busy} onClick={() => input.onAction('resync')}>
                 <History aria-hidden="true" />
                 Reprocess history
@@ -92,7 +92,7 @@ export function ManagedSyncCard(input: {
               </Button>
             )}
           </div>
-          {!paused && (
+          {canRun && (
             <p className="text-muted-foreground text-sm">
               Reprocess history fetches available source history again and updates saved records.
             </p>
@@ -100,5 +100,42 @@ export function ManagedSyncCard(input: {
         </>
       )}
     </section>
+  );
+}
+
+function SyncNotice({
+  sync,
+  pending,
+  recovery,
+}: {
+  sync: ManagedSync;
+  pending: boolean;
+  recovery?: Recovery;
+}) {
+  return (
+    <>
+      {recovery && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border p-4">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <div className="grid justify-items-start gap-3">
+            <div className="grid gap-1 text-sm">
+              <h3 className="font-medium">{recovery.label}</h3>
+              <p className="text-muted-foreground">
+                {recovery.guidance}
+                {sync.state === 'paused' && ' Then select Resume to continue syncing.'}
+              </p>
+            </div>
+            <Button disabled={pending} onClick={recovery.onClick}>
+              {recovery.action}
+            </Button>
+          </div>
+        </div>
+      )}
+      {sync.state !== 'ready' && (!recovery || sync.state === 'reprocess-required') && (
+        <p role="status" className="text-muted-foreground text-sm">
+          {sync.message}
+        </p>
+      )}
+    </>
   );
 }

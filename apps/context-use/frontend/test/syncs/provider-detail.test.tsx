@@ -38,7 +38,6 @@ test('Authorization separates configured app status from account connection and 
         pending={false}
         error={null}
         appError={null}
-        authorizationFailed={false}
         onAction={() => {}}
         onConnect={connect}
         onReauthorize={() => {}}
@@ -98,7 +97,7 @@ test('Authorization separates configured app status from account connection and 
   );
 });
 
-test.each(['connected', 'error'] as const)(
+test.each(['connected', 'error', 'reauthorization-required'] as const)(
   'an existing %s account can be reauthorized',
   async (status) => {
     const provider = providerFixture();
@@ -113,7 +112,6 @@ test.each(['connected', 'error'] as const)(
       pending: false,
       error: null,
       appError: null,
-      authorizationFailed: false,
       onAction: () => {},
       onSaveApiKey: () => Promise.resolve(),
       onConnect: () => {},
@@ -145,10 +143,62 @@ test.each(['connected', 'error'] as const)(
     expect(
       (view.getByRole('button', { name: 'Reauthorize account' }) as HTMLButtonElement).disabled,
     ).toBe(false);
+    view.rerender(<ProviderDetail {...props} authorization="failed" />);
+    expect(view.getByRole('alert').textContent).toContain('Select Reauthorize account');
+    expect(view.queryByRole('button', { name: 'Resume sync' })).toBeNull();
+    const resume = mock(() => {});
+    view.rerender(<ProviderDetail {...props} authorization="connected" onAction={resume} />);
+    await user.click(view.getByRole('button', { name: 'Resume sync' }));
+    expect(resume).toHaveBeenCalledWith({ key: provider.syncs[0]!.key, action: 'resume' });
     provider.syncs[0]!.state = 'disconnected';
     view.rerender(<ProviderDetail {...props} />);
     expect(view.getByRole('button', { name: 'Start sync' })).toBeTruthy();
     expect(view.getByRole('button', { name: 'Reauthorize account' })).toBeTruthy();
+  },
+);
+
+test.each([
+  { status: 'reauthorization-required', label: 'Reauthorization needed' },
+  { status: 'error', label: 'Check authorization' },
+] as const)(
+  'the sync tab guides recovery for $status without reprocessing history',
+  async ({ status, label }) => {
+    const provider = providerFixture();
+    provider.oauthApp.configured = true;
+    provider.account.status = status;
+    provider.syncs[0]!.state = 'paused';
+    const reauthorize = mock(() => {});
+    const root = createRootRoute({
+      component: () => (
+        <ProviderDetail
+          provider={provider}
+          tab="sync"
+          pending={false}
+          error={null}
+          appError={null}
+          onReauthorize={reauthorize}
+          onTabChange={() => {}}
+          onAction={() => {}}
+          onConnect={() => {}}
+          onSaveApiKey={() => Promise.resolve()}
+          onSaveApp={() => Promise.resolve()}
+        />
+      ),
+    });
+    const router = createRouter({
+      routeTree: root,
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await router.load();
+    const view = render(<RouterProvider router={router} />);
+    const alert = await view.findByRole('alert');
+    expect(alert.textContent).toContain(label);
+    expect(alert.textContent).toContain('Resume');
+    expect(view.queryByRole('button', { name: 'Reprocess history' })).toBeNull();
+    await userEvent
+      .setup({ document })
+      .click(view.getByRole('button', { name: 'Reauthorize account' }));
+    expect(reauthorize).toHaveBeenCalledTimes(1);
   },
 );
 
@@ -168,7 +218,6 @@ test('Granola uses an API key form and clears submitted keys on success and fail
     pending: false,
     error: null,
     appError: null,
-    authorizationFailed: false,
     onAction: () => {},
     onConnect: () => {},
     onReauthorize: () => {},
