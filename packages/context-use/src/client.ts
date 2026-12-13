@@ -1,6 +1,12 @@
-import type { passkeyChangeApproval } from '#backend/lib/auth/passkey-changes.ts';
-export type PasskeyChangePlugin = ReturnType<typeof passkeyChangeApproval>;
-export type { PasskeyChange } from '#backend/lib/auth/passkey-changes.ts';
+import type { Elysia } from 'elysia';
+import type { z } from 'zod';
+import type { passkeyPlugin, routes } from './browser-contract.gen.d.ts';
+
+export type ContextUseApi = Elysia & { '~Routes': typeof routes };
+export type PasskeyChangePlugin = typeof passkeyPlugin;
+export type PasskeyChange = z.infer<
+  PasskeyChangePlugin['endpoints']['beginPasskeyChange']['options']['body']
+>;
 export { MAX_API_KEY_NAME_LENGTH } from '#backend/models/api-keys/model.ts';
 export {
   MAX_ASSET_BYTES,

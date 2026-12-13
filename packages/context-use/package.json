@@ -90,9 +90,12 @@
     "postpack": "rm ./LICENSE",
     "build:faces": "bun run scripts/build-faces.ts",
     "build:faces:host": "bun run scripts/build-faces.ts --host",
+    "build:client-types": "bun run --bun tsc -p scripts/tsconfig.browser-contract.json",
+    "generate:client-types": "bun run build:client-types && cp .cache/browser-contract/scripts/browser-contract.d.ts src/browser-contract.gen.d.ts",
+    "check:client-types": "bun run build:client-types && diff -q src/browser-contract.gen.d.ts .cache/browser-contract/scripts/browser-contract.d.ts",
     "generate:queries": "bun-sqlgen generate 'src/repositories/**/*.ts' --migrations src/db/migrations",
     "check:queries": "bun run generate:queries --check",
-    "check:types": "bun run check:queries && bun run --bun tsc -b",
+    "check:types": "bun run check:client-types && bun run check:queries && bun run --bun tsc -b",
     "test": "bun test ./test"
   },
   "devDependencies": {
