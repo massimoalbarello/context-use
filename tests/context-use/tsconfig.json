@@ -8,5 +8,6 @@
       "#backend/*": ["../../packages/context-use/src/*"]
     }
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  "exclude": ["browser-client", "node_modules"]
 }

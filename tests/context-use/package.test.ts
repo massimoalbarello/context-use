@@ -21,7 +21,7 @@ function cookies(response: Response) {
 }
 
 test(
-  'an external Bun host can persist private context and reopen it as a standalone binary',
+  'the packed library supports a DOM-only frontend and a persistent standalone Bun host',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cu-pkg-'));
     const source = join(directory, 'source');
@@ -29,10 +29,21 @@ test(
     try {
       await mkdir(runtime);
       await cp(join(import.meta.dir, 'headless-host'), source, { recursive: true });
-      const packageDirectory = join(import.meta.dir, '../../packages/context-use');
-      await Bun.$`bun pm pack --filename ${join(source, 'headless.tgz')} --quiet`
-        .cwd(packageDirectory)
-        .quiet();
+      const tarball = join(source, 'headless.tgz');
+      if (process.env.CONTEXT_USE_TARBALL) {
+        await cp(process.env.CONTEXT_USE_TARBALL, tarball);
+      } else {
+        await Bun.$`bun pm pack --filename ${tarball} --quiet`
+          .cwd(join(import.meta.dir, '../../packages/context-use'))
+          .quiet();
+      }
+
+      const browser = join(directory, 'browser');
+      await cp(join(import.meta.dir, 'browser-client'), browser, { recursive: true });
+      await Bun.$`bun install --registry https://registry.npmjs.org`.cwd(browser).quiet();
+      await Bun.$`bun run --bun tsc -p tsconfig.json`.cwd(browser).quiet();
+      await Bun.$`bun build app.ts --target browser --outdir dist`.cwd(browser).quiet();
+
       await Bun.write(
         join(source, 'package.json'),
         JSON.stringify({

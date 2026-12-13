@@ -1,0 +1,14 @@
+{
+  "name": "external-browser-client",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@context-use/context-use": "file:../source/headless.tgz",
+    "@elysiajs/eden": "^1.4.9",
+    "better-auth": "^1.7.2",
+    "elysia": "^1.4.30"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

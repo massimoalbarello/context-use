@@ -21,6 +21,7 @@
   },
   "files": [
     "src/**/*.ts",
+    "dist/types/browser-contract.d.ts",
     "src/db/migrations/*.sql",
     "src/routes/mcp/pages/*.md",
     "src/services/knowledge-pages/*.md",
@@ -86,10 +87,12 @@
     "directory": "packages/context-use"
   },
   "scripts": {
-    "prepack": "cp ../../LICENSE ./LICENSE",
+    "prepack": "bun run build && cp ../../LICENSE ./LICENSE",
     "postpack": "rm ./LICENSE",
     "build:faces": "bun run scripts/build-faces.ts",
     "build:faces:host": "bun run scripts/build-faces.ts --host",
+    "build": "bun run --bun tsc -p tsconfig.browser-contract.json",
+    "dev": "bun run build --watch",
     "generate:queries": "bun-sqlgen generate 'src/repositories/**/*.ts' --migrations src/db/migrations",
     "check:queries": "bun run generate:queries --check",
     "check:types": "bun run check:queries && bun run --bun tsc -b",

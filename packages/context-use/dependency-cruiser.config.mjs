@@ -24,6 +24,15 @@ export default {
       },
     },
     {
+      name: 'frontend-uses-browser-exports',
+      severity: 'error',
+      from: { path: '^apps/context-use/frontend/src/' },
+      to: {
+        path: '^packages/context-use/',
+        pathNot: [`${backend}(client|markdown|mcp)\\.ts$`],
+      },
+    },
+    {
       name: 'demo-overrides-stay-isolated',
       severity: 'error',
       comment:

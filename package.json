@@ -16,7 +16,8 @@
     }
   },
   "scripts": {
-    "dev": "bun run --bun turbo dev --filter=@repo/context-use",
+    "prepare": "bun run --cwd packages/context-use build",
+    "dev": "bun run --bun turbo dev --filter=@repo/context-use...",
     "dev:isolated": "bun run scripts/dev-isolated.ts",
     "dev:isolated:seeded": "bun run scripts/dev-isolated.ts --seed",
     "build:instance": "bun run --bun turbo build:instance --filter=@repo/context-use",

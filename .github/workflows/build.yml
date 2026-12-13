@@ -36,6 +36,8 @@ jobs:
         run: bun --filter @repo/context-use test:binary:instance
 
       - name: Verify packed headless library
+        env:
+          CONTEXT_USE_TARBALL: ${{ github.workspace }}/packages/context-use/dist/context-use.tgz
         run: bun --filter @repo/context-use-integration test:package
 
       - name: Prepare nibrun binary
