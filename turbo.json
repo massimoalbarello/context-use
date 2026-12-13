@@ -6,6 +6,16 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@context-use/context-use#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/typescript-config/base.json"
+      ],
+      "outputs": ["dist/types/browser-contract.d.ts"]
+    },
+    "@context-use/context-use#check:types": {
+      "dependsOn": ["build", "^check:types"]
+    },
     "build:instance": {
       "dependsOn": ["^build", "build:client"],
       "env": ["BUILD_TARGET"],

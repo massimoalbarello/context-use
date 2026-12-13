@@ -1,6 +1,6 @@
 import type { Elysia } from 'elysia';
 import type { z } from 'zod';
-import type { passkeyPlugin, routes } from './browser-contract.gen.d.ts';
+import type { passkeyPlugin, routes } from '../dist/types/browser-contract.d.ts';
 
 export type ContextUseApi = Elysia & { '~Routes': typeof routes };
 export type PasskeyChangePlugin = typeof passkeyPlugin;

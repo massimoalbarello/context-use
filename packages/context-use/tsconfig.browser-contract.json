@@ -1,11 +1,11 @@
 {
-  "extends": "../tsconfig.json",
+  "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "rootDir": "..",
-    "outDir": "../.cache/browser-contract"
+    "rootDir": ".",
+    "outDir": "./dist/types"
   },
   "include": ["browser-contract.ts"]
 }
