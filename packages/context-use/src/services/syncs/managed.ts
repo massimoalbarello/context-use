@@ -20,6 +20,55 @@ const HEALTHY_STATES = new Set([
 type Scope = { actorId: string; ownerId: string };
 type Queue = { blocked: string[]; pending: number };
 type ConfiguredSync = ReturnType<OpenSyncRuntime['api']['syncs']>[number];
+type ProviderConnection = Awaited<
+  ReturnType<OpenSyncRuntime['providers']['status']>
+>['connections'][number];
+
+function boundConnection<T extends { id: string }>({
+  connections,
+  syncs,
+}: {
+  connections: T[];
+  syncs: ConfiguredSync[];
+}) {
+  return (
+    connections.find((item) => syncs.some((sync) => sync.connection?.id === item.id)) ??
+    connections[0]
+  );
+}
+
+function accountStatus({
+  connection,
+  syncs,
+}: {
+  connection: ProviderConnection | undefined;
+  syncs: ConfiguredSync[];
+}): SyncProviderSummary['account']['status'] {
+  if (!connection) {
+    return 'disconnected';
+  }
+  const stopped = syncs.filter((sync) => !sync.enabled && sync.connection?.id === connection.id);
+  if (
+    connection.status === 'reauth_required' ||
+    stopped.some((sync) => sync.errorCode === 'source_http_401')
+  ) {
+    return 'reauthorization-required';
+  }
+  // A failed refresh can leave the connector marked active. A rejected request alone
+  // cannot distinguish expired credentials from other access or provider failures.
+  if (
+    connection.status !== 'active' ||
+    stopped.some(
+      ({ errorCode }) =>
+        errorCode === 'connector_request_failed' ||
+        errorCode === 'connection_unavailable' ||
+        errorCode === 'source_http_403',
+    )
+  ) {
+    return 'error';
+  }
+  return 'connected';
+}
 
 function requiresReprocessing({
   sync,
@@ -125,6 +174,20 @@ export class ManagedSyncsService {
       before = page.nextCursor;
     }
   }
+  private lastSyncedAt(input: Scope & { id: string }): string | null {
+    let before: number | undefined;
+    while (true) {
+      const { polls, nextCursor } = this.input.sync.api.polls({ ...input, before });
+      const success = polls.find((poll) => poll.state === 'succeeded' && poll.completedAt !== null);
+      if (success?.completedAt != null) {
+        return new Date(success.completedAt).toISOString();
+      }
+      if (nextCursor === null) {
+        return null;
+      }
+      before = nextCursor;
+    }
+  }
   async list(input: { actorId: string }): Promise<SyncProviderSummary[]> {
     const scope = this.scope(input.actorId);
     const configuredSyncs = this.input.sync.api.syncs(scope);
@@ -138,16 +201,12 @@ export class ManagedSyncsService {
         const connections = status.connections.filter(
           (connection) => provider.oauth || connection.authType === 'api_key',
         );
-        const connection = connections[0];
+        const connection = boundConnection({ connections, syncs: configuredSyncs });
         const syncs = provider.syncs.map((sync): ManagedSyncSummary => {
           const configuredSync = configuredSyncs.find(
             (item) => item.definition === sync.registration.definition.id,
           );
           const bound = connections.find((item) => item.id === configuredSync?.connection?.id);
-          const polls = configuredSync
-            ? this.input.sync.api.polls({ ...scope, id: configuredSync.id }).polls
-            : [];
-          const lastSuccess = polls.find((poll) => poll.state === 'succeeded');
           return {
             key: sync.registration.definition.id,
             name: sync.name,
@@ -167,8 +226,8 @@ export class ManagedSyncsService {
                 ? this.queue({ ...scope, syncId: configuredSync.id })
                 : { blocked: [], pending: 0 },
             }),
-            lastSyncedAt: lastSuccess?.completedAt
-              ? new Date(lastSuccess.completedAt).toISOString()
+            lastSyncedAt: configuredSync
+              ? this.lastSyncedAt({ ...scope, id: configuredSync.id })
               : null,
           };
         });
@@ -188,11 +247,7 @@ export class ManagedSyncsService {
               : null,
           account: {
             name: connection?.account ?? null,
-            status: connection
-              ? connection.status === 'active'
-                ? 'connected'
-                : 'error'
-              : 'disconnected',
+            status: accountStatus({ connection, syncs: configuredSyncs }),
           },
           syncs,
         };
@@ -264,9 +319,12 @@ export class ManagedSyncsService {
       throw new BadRequestError('Save a new API key to reauthorize this provider.');
     }
     return await this.serial(async () => {
-      const connection = (await this.input.sync.providers.connections(scope)).find(
-        (item) => item.service === provider.id,
-      );
+      const connection = boundConnection({
+        connections: (await this.input.sync.providers.connections(scope)).filter(
+          (item) => item.service === provider.id,
+        ),
+        syncs: this.input.sync.api.syncs(scope),
+      });
       if (!connection) {
         throw new NotFoundError('Connect your account first.');
       }
@@ -286,7 +344,10 @@ export class ManagedSyncsService {
     }
     await this.serial(async () => {
       const status = await this.input.sync.providers.status({ ...scope, service: provider.id });
-      const connection = status.connections.find((item) => item.authType === 'api_key');
+      const connection = boundConnection({
+        connections: status.connections.filter((item) => item.authType === 'api_key'),
+        syncs: this.input.sync.api.syncs(scope),
+      });
       // Validate and save through the provider owner before touching the running sync.
       try {
         await this.input.sync.providers.credentials({
@@ -300,7 +361,9 @@ export class ManagedSyncsService {
         throw new BadRequestError('Could not save your API key. Check its access and try again.');
       }
       const updated = await this.input.sync.providers.status({ ...scope, service: provider.id });
-      const replacement = updated.connections.find((item) => item.authType === 'api_key');
+      const replacement = updated.connections.find(
+        (item) => item.authType === 'api_key' && (!connection || item.id === connection.id),
+      );
       if (!replacement) {
         throw new BadRequestError('API key connection is unavailable. Try saving it again.');
       }
