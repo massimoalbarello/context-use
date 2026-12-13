@@ -3,6 +3,7 @@ import type { AssetPreview } from '../../queries/assets';
 import type { EntitySummary } from '../../queries/entities';
 import type { KnowledgePage } from '../../queries/pages';
 import { AssetMarkdownEmbed, AssetMarkdownLink } from '../assets/asset-markdown';
+import { type Memberships, ResourceCollections } from '../collections/resource-collections';
 import { EntityLink } from '../entities/entity-link';
 import { markdownTextContent } from '../markdown/markdown-heading';
 import { RecordLink } from '../records/record-link';
@@ -82,11 +83,13 @@ function MarkdownLink({
 }
 
 export function KnowledgePageMarkdown({
+  memberships,
   markdown,
   mentions = [],
   recordReferences = [],
   assets = [],
 }: {
+  memberships?: Memberships;
   markdown: string;
   mentions?: EntityMention[];
   recordReferences?: RecordReference[];
@@ -95,6 +98,7 @@ export function KnowledgePageMarkdown({
   const assetsById = new Map(assets.map((asset) => [asset.readableId, asset]));
   return (
     <PageProse
+      afterTitle={memberships && <ResourceCollections resource={memberships} />}
       markdown={markdown}
       renderLink={(props) => (
         <MarkdownLink {...props} mentions={mentions} recordReferences={recordReferences} />

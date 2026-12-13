@@ -5,6 +5,7 @@ import { usePublicationApproval } from '../../lib/hooks/use-publication-approval
 import { useRecord } from '../../lib/hooks/use-records';
 import { publicationStatusQueryOptions } from '../../queries/publications';
 import type { ContextRecord } from '../../queries/records';
+import { ResourceCollections } from '../collections/resource-collections';
 import { DetailHeader, DetailShell } from '../knowledge/detail-shell';
 import { ResourceDetailHeading } from '../knowledge/resource-detail-heading';
 import { ResourceList } from '../knowledge/resource-list';
@@ -143,6 +144,7 @@ function RecordDetailContent({
         </TabsList>
         <TabsContent value="preview" className="pt-7">
           <h1 className="font-semibold text-3xl tracking-tight md:text-4xl">{record.title}</h1>
+          <ResourceCollections resource={record} />
           <ContextRecordMarkdown markdown={record.body} label={record.title} />
         </TabsContent>
         <TabsContent value="metadata" className="py-7">
