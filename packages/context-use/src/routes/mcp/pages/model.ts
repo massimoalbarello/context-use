@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { ResourceCollections } from '#backend/models/collections/membership.ts';
 import type {
   KnowledgePage,
   KnowledgePageReference,
@@ -19,7 +18,7 @@ import {
   McpPagePublicationSchema,
   mcpPagePublication,
 } from '#backend/routes/mcp/publications/model.ts';
-import { McpCollectionSchema, mcpCollection } from '../collections/model.ts';
+import { McpMembershipFields, mcpMemberships } from '../collections/model.ts';
 
 export const McpKnowledgePageSummarySchema = z.object({
   address: PageAddressSchema,
@@ -57,8 +56,7 @@ const McpKnowledgePageRevisionSchema = z.object({
 });
 
 export const McpKnowledgePageSchema = McpKnowledgePageSummarySchema.extend({
-  collections: ResourceCollections,
-  collectionDefinitions: z.array(McpCollectionSchema),
+  ...McpMembershipFields,
   markdown: z.string(),
   mentions: z.array(McpEntitySchema),
   references: z.array(McpKnowledgePageReferenceSchema),
@@ -112,8 +110,7 @@ function mcpKnowledgePageRevision(revision: KnowledgePageRevisionSummary) {
 export function mcpKnowledgePage(page: KnowledgePage) {
   return {
     ...mcpKnowledgePageSummary(page),
-    collections: page.collections,
-    collectionDefinitions: page.collectionDefinitions.map(mcpCollection),
+    ...mcpMemberships(page),
     markdown: page.markdown,
     mentions: page.mentions.map(mcpEntity),
     references: page.references.map(mcpKnowledgePageReference),

@@ -267,6 +267,11 @@ test('a single sorted result spans resource types and syncs preserve metadata th
     change,
     sync: { ...sync, revision: 2 },
   });
+  expect(await records.findResource({ ownerId, readableId })).toMatchObject({
+    body: 'Revised',
+    collections: patch,
+    collectionDefinitions: [{ readableId: 'projects' }],
+  });
   const sorted = { ...query, sort: { property: 'due-date', direction: 'asc' as const } };
   for (const [offset, resourceType] of ['record', 'page', 'asset'].entries()) {
     expect(await collections.query({ ...sorted, offset })).toMatchObject({

@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  ResourceCollections,
+  type ResourceMemberships,
+} from '#backend/models/collections/membership.ts';
+import {
   type Collection,
   CollectionSchema,
   PropertyValue,
@@ -39,4 +43,12 @@ export const CollectionResultsSchema = z.object({
 });
 export function mcpCollection({ readableId, title, properties }: Collection) {
   return { address: collectionAddress(readableId), readableId, title, properties };
+}
+
+export const McpMembershipFields = {
+  collections: ResourceCollections,
+  collectionDefinitions: z.array(McpCollectionSchema),
+};
+export function mcpMemberships({ collections, collectionDefinitions }: ResourceMemberships) {
+  return { collections, collectionDefinitions: collectionDefinitions.map(mcpCollection) };
 }

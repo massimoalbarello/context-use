@@ -49,6 +49,8 @@ async function renderAsset({ statusError = false }: { statusError?: boolean } = 
     updatedAt: timestamp,
     usages: [],
     depicts: [],
+    collections: null,
+    collectionDefinitions: [],
   };
   const state = {
     publication: {

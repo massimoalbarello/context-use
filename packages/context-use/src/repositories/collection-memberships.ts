@@ -55,3 +55,23 @@ export async function prepareMemberships({
     changed: JSON.stringify(result.collections) !== JSON.stringify(resource.collections),
   };
 }
+
+export async function resourceMemberships({
+  db,
+  ownerId,
+  raw,
+}: {
+  db: Database;
+  ownerId: string;
+  raw: string | null;
+}) {
+  const collections = raw ? (JSON.parse(raw) as ResourceCollections) : null;
+  return {
+    collections,
+    collectionDefinitions: await collectionDefinitions({
+      db,
+      ownerId,
+      keys: Object.keys(collections ?? {}),
+    }),
+  };
+}

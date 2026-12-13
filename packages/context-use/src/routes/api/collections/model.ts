@@ -1,5 +1,6 @@
 import { t } from 'elysia';
 import { z } from 'zod';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import { CollectionQuerySchema, MEMBER_TYPES } from '#backend/models/collections/query.ts';
 import { MAX_LIST_LIMIT, PaginationMetadataSchema, ReadableIdSchema } from '../model.ts';
 
@@ -37,3 +38,12 @@ export const CollectionResults = t.Object({
   ),
   ...PaginationMetadataSchema.properties,
 });
+
+export const memberships = {
+  collections: t.Nullable(t.Record(t.String(), PropertiesResponse)),
+  collectionDefinitions: t.Array(CollectionResponse),
+};
+
+export function membershipResponse({ collections, collectionDefinitions }: ResourceMemberships) {
+  return { collections, collectionDefinitions };
+}

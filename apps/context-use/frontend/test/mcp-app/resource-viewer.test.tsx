@@ -115,6 +115,8 @@ test('renders a private CSV using the download capability returned by read_asset
             updatedAt: page.updatedAt,
             usages: [],
             depicts: [],
+            collections: null,
+            collectionDefinitions: [],
           }),
         );
       },
@@ -166,6 +168,8 @@ test('visible audio and video embeds request a download only for the selected cl
             updatedAt: page.updatedAt,
             usages: [],
             depicts: [],
+            collections: null,
+            collectionDefinitions: [],
           }),
         );
       },

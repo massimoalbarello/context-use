@@ -4,6 +4,7 @@ import type {
   PublicationStatus,
   PublicationVisibility,
 } from '#backend/models/publications/model.ts';
+import type { ResourceMemberships } from '../collections/membership.ts';
 
 export const MAX_RECORD_BODY_LENGTH = 2_000_000;
 const MAX_SOURCE_LABEL_LENGTH = 160;
@@ -48,7 +49,8 @@ export type RecordSummary = Omit<NativeRecord, 'body'> &
     createdAt: string;
     updatedAt: string;
   };
-export type RecordResource = RecordSummary & { body: string; backlinks: KnowledgePageSummary[] };
+export type RecordResource = RecordSummary &
+  ResourceMemberships & { body: string; backlinks: KnowledgePageSummary[] };
 export type RecordSourceFilters = {
   provider?: string;
   kind?: string;
