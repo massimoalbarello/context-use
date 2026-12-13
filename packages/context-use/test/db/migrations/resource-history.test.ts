@@ -4,6 +4,7 @@ import { getMigrations } from '#backend/lib/assets.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { withAuthTestDatabase } from '../../lib/auth/auth-test-database.ts';
+import { seedOwner } from './seed-owner.ts';
 
 const HISTORY_MIGRATION_NAME = '0016_reset_resource_history_for_unarchiving.sql';
 
@@ -53,7 +54,8 @@ test('resetting history discards all old events, preserves resources, and runs o
         historyBefore,
       );
 
-      await runMigrations({ db: database });
+      const migrations = new Map([[HISTORY_MIGRATION_NAME, migration]]);
+      await runMigrations({ db: database, migrations });
 
       expect(await database`select * from "resource_change"`).toHaveLength(0);
       expect(await database`select * from "auth_user" order by "id"`).toEqual(ownersBefore);
@@ -77,7 +79,7 @@ test('resetting history discards all old events, preserves resources, and runs o
         insertAction({ action: 'unarchived', ownerId: 'missing-owner' }),
       ).rejects.toThrow();
       const newHistory = await database`select * from "resource_change"`;
-      await runMigrations({ db: database });
+      await runMigrations({ db: database, migrations });
       expect(await database`select * from "resource_change"`).toEqual(newHistory);
       expect(await database.unsafe('pragma foreign_key_check')).toHaveLength(0);
       expect(
@@ -85,6 +87,64 @@ test('resetting history discards all old events, preserves resources, and runs o
           (column: { name: string }) => column.name,
         ),
       ).toEqual(['owner_id', 'created_at', 'sequence']);
+    },
+  });
+});
+
+test('the collections upgrade resets only history and preserves new events on restart', async () => {
+  const name = '0019_collection_history.sql';
+  const migrations = getMigrations();
+  const migration = migrations.get(name);
+  if (!migration) {
+    throw new Error('Missing collection history migration');
+  }
+  await withAuthTestDatabase({
+    migrations: new Map([...migrations].filter(([file]) => file < name)),
+    run: async (db) => {
+      for (const ownerId of ['first', 'second']) {
+        await seedOwner({ database: db, ownerId });
+        await db`insert into resource_change
+          (owner_id, resource_type, readable_id, name, action, message, details, created_at)
+          values (${ownerId}, 'page', ${`${ownerId}-source`}, 'Page', 'created', 'Added page', '[]', '2026-01-01')`;
+      }
+      await db`insert into collections (id, owner_id, readable_id, title, created_at, updated_at)
+        values ('launch', 'first', 'launch', 'Launch', '2026-01-01', '2026-01-01')`;
+      await db`update knowledge_page set collections = '{"launch":{}}' where id = 'first-source'`;
+      const resources = async () => ({
+        owners: await db`select * from auth_user order by id`,
+        pages: await db`select * from knowledge_page order by id`,
+        revisions: await db`select * from knowledge_page_revision order by id`,
+        entities: await db`select * from entity order by id`,
+        records: await db`select * from record order by owner_id`,
+        assets: await db`select * from asset order by id`,
+        collections: await db`select * from collections order by id`,
+      });
+      const before = await resources();
+      const history = await db`select * from resource_change order by sequence`;
+      expect(history).toHaveLength(2);
+
+      const failing = new Blob([
+        await migration.text(),
+        '\ncreate table resource_change (id text);',
+      ]);
+      await expect(runMigrations({ db, migrations: new Map([[name, failing]]) })).rejects.toThrow(
+        'already exists',
+      );
+      expect(await db`select * from resource_change order by sequence`).toEqual(history);
+
+      const upgrade = new Map([[name, migration]]);
+      await runMigrations({ db, migrations: upgrade });
+      expect(await db`select * from resource_change`).toHaveLength(0);
+      expect(await resources()).toEqual(before);
+      expect(await db.unsafe('pragma foreign_key_check')).toHaveLength(0);
+
+      await db`insert into resource_change
+        (owner_id, resource_type, readable_id, name, action, message, details, created_at)
+        values ('first', 'collection', 'launch', 'Launch', 'updated', 'Renamed', '[]', '2026-01-02')`;
+      await runMigrations({ db });
+      const events = await db`select message from resource_change`;
+      expect(events).toHaveLength(1);
+      expect(events[0].message).toBe('Renamed');
     },
   });
 });

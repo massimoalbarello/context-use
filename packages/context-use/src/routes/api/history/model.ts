@@ -1,12 +1,7 @@
 import { t } from 'elysia';
+import { HISTORY_ACTIONS, HISTORY_RESOURCE_TYPES } from '#backend/models/history/event.ts';
 
-const ResourceTypeSchema = t.Union([
-  t.Literal('entity'),
-  t.Literal('page'),
-  t.Literal('asset'),
-  t.Literal('record'),
-  t.Literal('collection'),
-]);
+const ResourceTypeSchema = t.UnionEnum(HISTORY_RESOURCE_TYPES, { default: undefined });
 
 export const HistoryQuerySchema = t.Object({
   resourceType: t.Optional(ResourceTypeSchema),
@@ -21,13 +16,7 @@ export const HistoryPageSchema = t.Object({
       resourceType: ResourceTypeSchema,
       readableId: t.String(),
       name: t.String(),
-      action: t.Union([
-        t.Literal('created'),
-        t.Literal('updated'),
-        t.Literal('archived'),
-        t.Literal('unarchived'),
-        t.Literal('deleted'),
-      ]),
+      action: t.UnionEnum(HISTORY_ACTIONS),
       message: t.String(),
       clientName: t.Nullable(t.String()),
       details: t.Array(t.String()),
