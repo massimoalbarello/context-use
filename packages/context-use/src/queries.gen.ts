@@ -178,6 +178,45 @@ export interface IListActiveRecordAssetUsagesResult {
     presentation: "embed" | "attachment";
 }
 
+/** Result of query `QueryCollectionMembers`. */
+export interface IQueryCollectionMembersResult {
+    readableId: string | null;
+    title: string | null;
+    properties: string | null;
+    total: unknown;
+}
+
+/** Result of query `FindCollection`. */
+export interface IFindCollectionResult {
+    readableId: string;
+    title: string;
+    properties: string;
+}
+
+/** Result of query `CollectionPropertyInUse`. */
+export interface ICollectionPropertyInUseResult {
+    property: string;
+    affected: unknown;
+}
+
+/** Result of query `ListCollections`. */
+export interface IListCollectionsResult {
+    readableId: string;
+    title: string;
+    properties: string;
+    pageCount: unknown;
+}
+
+/** Result of query `CountCollections`. */
+export interface ICountCollectionsResult {
+    total: number | null;
+}
+
+/** Result of query `CreateCollection`. */
+export interface ICreateCollectionResult {
+    readable_id: string | null;
+}
+
 /** Result of query `CreateEntity`. */
 export interface ICreateEntityResult {
     id: string;
@@ -1253,6 +1292,12 @@ export interface Queries {
     ListActivePageAssetUsages: IListActivePageAssetUsagesResult;
     ListActiveEntityImageAssetUsages: IListActiveEntityImageAssetUsagesResult;
     ListActiveRecordAssetUsages: IListActiveRecordAssetUsagesResult;
+    QueryCollectionMembers: IQueryCollectionMembersResult;
+    FindCollection: IFindCollectionResult;
+    CollectionPropertyInUse: ICollectionPropertyInUseResult;
+    ListCollections: IListCollectionsResult;
+    CountCollections: ICountCollectionsResult;
+    CreateCollection: ICreateCollectionResult;
     CreateEntity: ICreateEntityResult;
     ListEntities: IListEntitiesResult;
     CountEntities: ICountEntitiesResult;

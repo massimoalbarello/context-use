@@ -1,13 +1,13 @@
+import type { HistoryEvent } from './event.ts';
+
 export const MAX_CHANGE_MESSAGE_LENGTH = 280;
 
 export type ChangeContext = { clientName: string | null; message: string };
 
-export type ResourceChange = {
+export type ResourceChange = HistoryEvent & {
   sequence: number;
-  resourceType: 'entity' | 'page' | 'asset' | 'record';
   readableId: string;
   name: string;
-  action: 'created' | 'updated' | 'archived' | 'unarchived' | 'deleted';
   message: string;
   clientName: string | null;
   details: string[];
