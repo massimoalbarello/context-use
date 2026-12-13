@@ -1,4 +1,8 @@
-import { type CollectionQuery, isEmbeddableAssetMedia } from '@context-use/context-use/client';
+import {
+  type CollectionProperty,
+  type CollectionQuery,
+  isEmbeddableAssetMedia,
+} from '@context-use/context-use/client';
 import {
   CollectionAddressSchema,
   CollectionResultsSchema,
@@ -93,7 +97,7 @@ function toolFailure(result: { structuredContent?: unknown; isError?: boolean })
     return new McpToolError(failure.data.error);
   }
   if (result.isError) {
-    return new Error('The page operation failed. Try again.');
+    return new Error('The operation failed. Try again.');
   }
   if (
     z
@@ -131,6 +135,18 @@ export class McpAppClient {
     const reader = resourceReaders[kind];
     const result = await this.call({ name: reader.tool, args: { address } });
     return reader.schema.parse(result.structuredContent);
+  }
+
+  async reorderCollection({ address, fields }: { address: string; fields: CollectionProperty[] }) {
+    const result = await this.call({
+      name: 'update_collection',
+      args: {
+        address,
+        propertyOrder: fields.map((field) => field.key),
+        changeMessage: 'Reordered collection columns',
+      },
+    });
+    return McpCollectionSchema.parse(result.structuredContent);
   }
 
   async queryCollection({

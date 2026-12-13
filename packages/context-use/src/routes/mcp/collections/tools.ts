@@ -111,7 +111,7 @@ export function registerCollectionTools({
     {
       title: 'Update collection',
       description:
-        'Rename a collection or replace its entire ordered property list. Omit properties to preserve them. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
+        'Rename a collection, reorder its existing properties with propertyOrder, or replace its entire property list with properties. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
       inputSchema: UpdateCollectionSchema.extend({ address: CollectionAddressSchema }),
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -125,6 +125,13 @@ export function registerCollectionTools({
       });
       if (result.state === 'not_found') {
         return notFound();
+      }
+      if (result.state === 'invalid_property_order') {
+        return mcpToolError({
+          code: result.state,
+          message:
+            'Read the collection again. Send each existing key once in propertyOrder and omit properties.',
+        });
       }
       if (result.state === 'property_in_use') {
         return mcpToolError({

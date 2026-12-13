@@ -1,4 +1,8 @@
-import type { CollectionQuery, MemberType } from '@context-use/context-use/client';
+import type {
+  CollectionProperty,
+  CollectionQuery,
+  MemberType,
+} from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
@@ -38,6 +42,23 @@ export function collectionQueryOptions(collectionReadableId: string) {
       return data;
     },
   });
+}
+
+export async function reorderCollection({
+  collectionReadableId,
+  fields,
+}: {
+  collectionReadableId: string;
+  fields: CollectionProperty[];
+}) {
+  const { data, error } = await api.api.collections({ collectionReadableId }).put({
+    propertyOrder: fields.map((field) => field.key),
+    changeMessage: 'Reordered collection columns',
+  });
+  if (error) {
+    throw new Error(apiErrorMessage(error));
+  }
+  return data;
 }
 
 export function membersQueryOptions({

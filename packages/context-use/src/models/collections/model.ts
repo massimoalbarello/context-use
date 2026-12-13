@@ -35,6 +35,36 @@ export const CollectionSchema = z.object({
 });
 export type Collection = z.infer<typeof CollectionSchema>;
 export type Property = z.infer<typeof CollectionProperty>;
+export const CollectionPropertyOrder = z.array(CollectionKey).max(MAX_PROPERTIES);
+
+export function updatedProperties({
+  previous,
+  properties,
+  propertyOrder,
+}: {
+  previous: Property[];
+  properties?: Property[];
+  propertyOrder?: string[];
+}) {
+  if (!propertyOrder) {
+    return properties ?? previous;
+  }
+  if (properties) {
+    return;
+  }
+  const remaining = new Map(previous.map((field) => [field.key, field]));
+  const ordered: Property[] = [];
+  for (const key of propertyOrder) {
+    const field = remaining.get(key);
+    if (!field) {
+      return;
+    }
+    remaining.delete(key);
+    ordered.push(field);
+  }
+  return remaining.size ? undefined : ordered;
+}
+
 export const PropertyValue = z.string().max(MAX_TEXT);
 export function valueError({
   property,

@@ -94,6 +94,11 @@ export function createCollectionsController({
         if (result.state === 'not_found') {
           return status(StatusMap['Not Found'], missing);
         }
+        if (result.state === 'invalid_property_order') {
+          return status(StatusMap.Conflict, {
+            error: 'The order must include each current property exactly once.',
+          });
+        }
         if (result.state === 'property_in_use') {
           return status(StatusMap.Conflict, {
             error: `Property ${result.property} is in use on ${result.affected} resource(s).`,

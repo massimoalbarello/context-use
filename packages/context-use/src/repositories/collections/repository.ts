@@ -5,7 +5,11 @@ import type {
   CollectionsPatch,
   ResourceCollections,
 } from '#backend/models/collections/membership.ts';
-import type { Collection, Property } from '#backend/models/collections/model.ts';
+import {
+  type Collection,
+  type Property,
+  updatedProperties,
+} from '#backend/models/collections/model.ts';
 import { type MemberType, queryError } from '#backend/models/collections/query.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
@@ -15,7 +19,31 @@ import { type QueryInput, queryMembers } from './query.ts';
 
 type Key = { ownerId: string; readableId: string };
 type Change = Key & { change: ChangeContext; now: string };
-export type UpdateCollection = { title?: string; properties?: Property[] };
+export type UpdateCollection = {
+  title?: string;
+  properties?: Property[];
+  propertyOrder?: string[];
+};
+
+function collectionChanges({
+  previous,
+  title = previous.title,
+  properties,
+  propertyOrder,
+}: UpdateCollection & { previous: Collection }) {
+  const next = updatedProperties({ previous: previous.properties, properties, propertyOrder });
+  if (!next) {
+    return;
+  }
+  const details: string[] = [];
+  if (title !== previous.title) {
+    details.push('Title updated');
+  }
+  if (JSON.stringify(next) !== JSON.stringify(previous.properties)) {
+    details.push(propertyOrder ? 'Properties reordered' : 'Properties updated');
+  }
+  return { title, properties: next, details };
+}
 
 async function find({
   db,
@@ -240,19 +268,16 @@ export class CollectionsRepository {
       if (!previous) {
         return { state: 'not_found' as const };
       }
-      const {
-        ownerId,
-        readableId,
-        change,
-        now,
-        title = previous.title,
-        properties = previous.properties,
-      } = input;
-      const changed = JSON.stringify(properties) !== JSON.stringify(previous.properties);
-      if (!changed && previous.title === title) {
+      const { ownerId, readableId, change, now } = input;
+      const update = collectionChanges({ ...input, previous });
+      if (!update) {
+        return { state: 'invalid_property_order' as const };
+      }
+      const { title, properties, details } = update;
+      if (!details.length) {
         return { state: 'saved' as const, collection: previous };
       }
-      if (changed) {
+      if (input.properties) {
         const conflict = await incompatibleValues({
           db,
           input,
@@ -273,10 +298,7 @@ export class CollectionsRepository {
         readableId,
         name: title,
         action: 'updated',
-        details: [
-          ...(previous.title !== title ? ['Title updated'] : []),
-          ...(changed ? ['Properties updated'] : []),
-        ],
+        details,
         createdAt: now,
       });
       return { state: 'saved' as const, collection: { readableId, title, properties } };
