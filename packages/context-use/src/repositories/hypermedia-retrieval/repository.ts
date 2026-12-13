@@ -1,7 +1,8 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
+import { createLogger } from '#backend/lib/logger.ts';
 import type { Storage } from '#backend/lib/storage/storage.ts';
-import { readVerifiedText } from '#backend/lib/storage/verified-file.ts';
+import { FileVerificationError, readVerifiedText } from '#backend/lib/storage/verified-file.ts';
 import type {
   HypermediaResourceType,
   HypermediaRetrievalFilters,
@@ -164,29 +165,49 @@ function snippetDocumentFrom(row: SearchRow): SnippetDocument {
 }
 
 export class HypermediaRetrievalRepository implements HypermediaRetrievalRepositoryContract {
+  private readonly logger = createLogger({ scope: 'hypermedia-retrieval' });
   private readonly sql: TypedSQL<Queries>;
 
   constructor(private readonly dependencies: { database: SQL; storage: Storage }) {
     this.sql = withTypes<Queries>(dependencies.database);
   }
 
-  private async *snippetDocuments(rows: SearchRow[]): AsyncGenerator<SnippetDocument> {
-    for (const row of rows) {
-      const document = snippetDocumentFrom(row);
-      if (row.resourceType !== 'knowledge_page' && row.resourceType !== 'record') {
-        yield document;
-        continue;
-      }
-      if (!(row.storageKey && row.contentHash && row.contentSizeBytes !== null)) {
-        throw new Error('Search file reference is incomplete');
-      }
-      const text = await readVerifiedText({
+  private async readSnippetText(row: SearchRow): Promise<string | null> {
+    if (!(row.storageKey && row.contentHash && row.contentSizeBytes !== null)) {
+      throw new Error('Search file reference is incomplete');
+    }
+    try {
+      return await readVerifiedText({
         storage: this.dependencies.storage,
         storageKey: row.storageKey,
         contentHash: row.contentHash,
         sizeBytes: Number(row.contentSizeBytes),
         label: `Search resource ${row.readableId}`,
       });
+    } catch (error) {
+      if (row.resourceType !== 'knowledge_page' || !(error instanceof FileVerificationError)) {
+        throw error;
+      }
+      this.logger.warn(
+        { err: error, revisionNumber: row.revisionNumber },
+        'Omitting search snippet for an unverifiable page revision',
+      );
+      return null;
+    }
+  }
+
+  private async *snippetDocuments(rows: SearchRow[]): AsyncGenerator<SnippetDocument | null> {
+    for (const row of rows) {
+      const document = snippetDocumentFrom(row);
+      if (row.resourceType !== 'knowledge_page' && row.resourceType !== 'record') {
+        yield document;
+        continue;
+      }
+      const text = await this.readSnippetText(row);
+      if (text === null) {
+        yield null;
+        continue;
+      }
       if (row.resourceType === 'knowledge_page') {
         document.body = parseKnowledgePageMarkdown(text).searchableText;
       } else {

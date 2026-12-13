@@ -21,7 +21,7 @@ export async function searchSnippets({
   documents,
 }: {
   expression: string;
-  documents: AsyncIterable<SnippetDocument>;
+  documents: AsyncIterable<SnippetDocument | null>;
 }): Promise<Array<string | null>> {
   const scratch = new SQL({ adapter: 'sqlite', filename: ':memory:' });
   try {
@@ -36,6 +36,10 @@ export async function searchSnippets({
     `);
     const excerpts: Array<string | null> = [];
     for await (const document of documents) {
+      if (document === null) {
+        excerpts.push(null);
+        continue;
+      }
       const clean = (text: string) => text.replaceAll(MATCH_START, ' ').replaceAll(MATCH_END, ' ');
       await scratch`
         insert into "hypermedia_search_fts" ("rowid", "readable_id", "label", "summary", "body", "metadata")

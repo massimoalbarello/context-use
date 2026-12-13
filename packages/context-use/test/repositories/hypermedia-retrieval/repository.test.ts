@@ -962,6 +962,49 @@ test('page snippets stay on the ranked revision through updates and archival', (
     expect((await search()).results).toEqual([]);
   }));
 
+test('an unverifiable page loses only its own search snippet and still rejects direct reads', () =>
+  withRetrievalTest(async ({ database, pages, retrieval, storage }) => {
+    const original = '# Launch\n\nOverview.\n\nOriginal launch plan.';
+    for (const markdown of [original, '# Schedule\n\nOverview.\n\nMilestone details.']) {
+      const result = await pages.create({
+        ownerId: OWNER_A,
+        actor: { kind: 'owner' },
+        message: 'Added page',
+        markdown,
+      });
+      expect(result.state).toBe('saved');
+    }
+    const [revision] = await database<Array<{ storageKey: string }>>`
+      select r.storage_key as "storageKey" from knowledge_page p
+      join knowledge_page_revision r on r.owner_id = p.owner_id and r.id = p.current_revision_id
+      where p.owner_id = ${OWNER_A} and p.readable_id = 'launch'
+    `;
+    const key = revision!.storageKey;
+    const search = () =>
+      retrieval.search({
+        ownerId: OWNER_A,
+        query: 'launch milestone',
+        resourceTypes: ['knowledge_page'],
+        limit: 10,
+      });
+    const before = await search();
+    expect(before.results).toMatchObject([
+      { knowledgePage: { readableId: 'launch' }, matchExcerpt: 'Original launch plan.' },
+      { knowledgePage: { readableId: 'schedule' }, matchExcerpt: 'Milestone details.' },
+    ]);
+    const expected = {
+      ...before,
+      results: [{ ...before.results[0]!, matchExcerpt: null }, before.results[1]!],
+    };
+    const detail = () => pages.detail({ ownerId: OWNER_A, readableId: 'launch' });
+    await storage.write(key, new Blob([original.replace('Original', 'Tampered')]));
+    await expect(detail()).rejects.toThrow('integrity check');
+    expect(await search()).toEqual(expected);
+    await storage.delete(key);
+    await expect(detail()).rejects.toThrow('is missing');
+    expect(await search()).toEqual(expected);
+  }));
+
 test('missing or corrupt selected record files fail closed instead of returning misleading snippets', () =>
   withRetrievalTest(async ({ database, records, retrieval, storage }) => {
     await writeRecords({
