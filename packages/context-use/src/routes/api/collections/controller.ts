@@ -30,7 +30,6 @@ export function createCollectionsController({
       ({ user, query }) =>
         collectionsService.list({
           ownerId: user.id,
-          search: query.search?.trim(),
           memberType: query.memberType,
           limit: query.limit ?? DEFAULT_LIST_LIMIT,
           offset: query.offset ?? 0,

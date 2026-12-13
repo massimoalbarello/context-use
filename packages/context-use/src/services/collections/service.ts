@@ -10,7 +10,7 @@ import type {
 type Change = { ownerId: string; change: ChangeContext };
 export class CollectionsService {
   constructor(private readonly collections: CollectionsRepositoryContract) {}
-  create(input: Change & { title: string; properties?: Property[] }) {
+  create(input: Change & { title: string; description: string; properties?: Property[] }) {
     return this.collections.create({
       ...input,
       properties: input.properties ?? [],

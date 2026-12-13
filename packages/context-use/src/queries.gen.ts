@@ -184,6 +184,7 @@ export interface IListActiveRecordAssetUsagesResult {
 export interface IResourceCollectionDefinitionsResult {
     readableId: string;
     title: string;
+    description: string | null;
     properties: string;
 }
 
@@ -201,6 +202,7 @@ export interface IQueryCollectionMembersResult {
 export interface IFindCollectionResult {
     readableId: string;
     title: string;
+    description: string | null;
     properties: string;
 }
 
@@ -214,6 +216,7 @@ export interface ICollectionPropertyInUseResult {
 export interface IListCollectionsResult {
     readableId: string | null;
     title: string | null;
+    description: string | null;
     properties: string | null;
     memberCount: unknown | null;
     total: unknown;
@@ -529,8 +532,11 @@ export interface IListResourceHistoryResult {
 /** Result of query `SearchHypermedia`. */
 export interface ISearchHypermediaResult {
     total: number;
-    resourceType: "entity" | "knowledge_page" | "asset" | "record";
+    resourceType: import("#backend/models/hypermedia-retrieval/model.ts").HypermediaResourceType;
     readableId: string;
+    collectionTitle: string | null;
+    collectionDescription: string | null;
+    collectionProperties: string | null;
     archivedAt: string | null;
     storageKey: string;
     contentHash: string;

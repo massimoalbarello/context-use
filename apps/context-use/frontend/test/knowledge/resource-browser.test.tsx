@@ -48,6 +48,7 @@ async function renderResourceBrowser({
   const collection: KnowledgePage['collectionDefinitions'][number] = {
     readableId: 'projects',
     title: 'Projects',
+    description: 'Upcoming launches',
     properties: [
       { key: 'status', title: 'Status', type: 'category', options: ['Ready'] },
       { key: 'deadline', title: 'Due', type: 'date' },
@@ -174,10 +175,21 @@ async function renderResourceBrowser({
   const collectionUpdates: unknown[] = [];
   let failedResource = false;
   let pendingMilestones: Promise<void> | undefined;
-  function collectionsResponse(url: URL) {
-    const search = url.searchParams.get('search') ?? '';
-    const items = [{ ...collection, memberCount: 5 }].filter((item) => item.title.includes(search));
-    return { items, total: items.length, nextOffset: null };
+  function searchResponse(url: URL) {
+    const match =
+      url.searchParams.get('resourceTypes') === 'collection' &&
+      url.searchParams.get('query') === 'launches';
+    const results = match
+      ? [
+          {
+            resourceType: 'collection',
+            collection,
+            address: 'context-use://collection/projects',
+            matchExcerpt: null,
+          },
+        ]
+      : [];
+    return { results, totalMatches: results.length, truncated: false };
   }
   function resourceResponse(url: URL) {
     if (url.pathname.startsWith('/api/publications/')) {
@@ -208,8 +220,12 @@ async function renderResourceBrowser({
       );
     }
     const responses: Record<string, unknown> = {
-      '/api/hypermedia/search': { results: [], totalMatches: 0 },
-      '/api/collections': collectionsResponse(url),
+      '/api/hypermedia/search': searchResponse(url),
+      '/api/collections': {
+        items: [{ ...collection, memberCount: 5 }],
+        total: 1,
+        nextOffset: null,
+      },
       '/api/collections/projects': collection,
       '/api/collections/projects/query': {
         items: [
@@ -1107,7 +1123,7 @@ test('changing status preserves visibility and page search criteria while cleari
   }
 });
 
-test('collections ignore old type filters and restore title search after browsing a sorted table', async () => {
+test('collections ignore old type filters and restore description search after browsing a sorted table', async () => {
   const app = await renderResourceBrowser({ path: '/app/collections?memberType=entity' });
   const user = userEvent.setup();
   try {
@@ -1116,7 +1132,7 @@ test('collections ignore old type filters and restore title search after browsin
     expect(screen.queryByRole('link', { name: /New collection/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Filter collections' })).toBeNull();
     const list = within(screen.getByRole('region', { name: 'Collections' }));
-    await list.findByRole('link', { name: 'Projects Status · Due' });
+    await list.findByRole('link', { name: 'Projects Upcoming launches Status · Due' });
     expect(list.queryByText('5 resources')).toBeNull();
     expect(
       app.requests.some(
@@ -1126,25 +1142,19 @@ test('collections ignore old type filters and restore title search after browsin
     await user.type(search, 'Missing{Enter}');
     await screen.findByText('No collections match your search.');
     await user.clear(search);
-    await user.type(search, '  Proj  {Enter}');
-    await waitFor(() =>
-      expect(
-        app.requests.some(
-          (url) => url.pathname === '/api/collections' && url.searchParams.get('search') === 'Proj',
-        ),
-      ).toBe(true),
-    );
+    await user.type(search, '  launches  {Enter}');
     await user.click(await list.findByRole('link', { name: /Projects/ }));
     await screen.findByRole('row', { name: /Owner/ });
+    expect(screen.getByText('Upcoming launches')).toBeTruthy();
     expect(screen.queryByText('5 resources')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(app.router.state.location.search).toMatchObject({
-      q: 'Proj',
+      q: 'launches',
       sort: { property: 'deadline', direction: 'asc' },
     });
     await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
-    expect(await screen.findByDisplayValue('Proj')).toBeTruthy();
+    expect(await screen.findByDisplayValue('launches')).toBeTruthy();
     expect(app.router.state.location.search).not.toHaveProperty('memberType');
   } finally {
     app.dispose();
@@ -1155,7 +1165,7 @@ test('moving a column refreshes the collection summary without reloading the mem
   const app = await renderResourceBrowser({ path: '/app/collections' });
   const user = userEvent.setup();
   try {
-    await user.click(await screen.findByRole('link', { name: 'Projects Status · Due' }));
+    await user.click(await screen.findByRole('link', { name: /Projects .*Status · Due/ }));
     await screen.findByRole('row', { name: /Owner/ });
     await user.click(screen.getByRole('button', { name: 'Reorder Status' }));
     await user.click(await screen.findByRole('button', { name: 'Move right' }));
@@ -1165,7 +1175,7 @@ test('moving a column refreshes the collection summary without reloading the mem
       ]),
     );
     await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
-    await user.click(await screen.findByRole('link', { name: 'Projects Due · Status' }));
+    await user.click(await screen.findByRole('link', { name: /Projects .*Due · Status/ }));
     await screen.findByRole('row', { name: /Owner/ });
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       'Name',

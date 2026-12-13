@@ -18,11 +18,21 @@ export function createSynchronousSqliteReader({ dataFolder }: { dataFolder: stri
   return new Database(join(dataFolder, DATABASE_FILE_NAME), { readonly: true });
 }
 
-export async function createSqliteDatabase({ dataFolder }: { dataFolder: string }): Promise<SQL> {
-  ensureDir(dataFolder);
+export async function createSqliteDatabase({
+  dataFolder,
+  create = true,
+}: {
+  dataFolder: string;
+  create?: boolean;
+}): Promise<SQL> {
+  if (create) {
+    ensureDir(dataFolder);
+  }
   const database = new SQL({
     adapter: 'sqlite',
     filename: join(dataFolder, DATABASE_FILE_NAME),
+    create,
+    readwrite: true,
   });
 
   try {

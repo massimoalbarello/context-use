@@ -22,7 +22,7 @@ export async function replaceSearchDocument({
   metadata?: string;
 }): Promise<void> {
   const rows = await db<Array<{ id: number }>>`
-    insert into "hypermedia_search_document" ("owner_id", "resource_type", "readable_id")
+    insert into "hypermedia_search_resource" ("owner_id", "resource_type", "readable_id")
     values (${ownerId}, ${resourceType}, ${readableId})
     on conflict ("owner_id", "resource_type", "readable_id") do update set
       "readable_id" = excluded."readable_id"

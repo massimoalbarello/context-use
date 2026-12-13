@@ -3,6 +3,7 @@ import type { SQL } from 'bun';
 import { createLogger } from '#backend/lib/logger.ts';
 import type { Storage } from '#backend/lib/storage/storage.ts';
 import { FileVerificationError, readVerifiedText } from '#backend/lib/storage/verified-file.ts';
+import type { Property } from '#backend/models/collections/model.ts';
 import type {
   HypermediaResourceType,
   HypermediaRetrievalFilters,
@@ -52,6 +53,18 @@ function imageFrom(row: SearchRow) {
     : null;
 }
 
+function collectionFrom(row: SearchRow) {
+  if (!row.collectionTitle || !row.collectionProperties) {
+    throw new Error('Hypermedia collection search projection is incomplete');
+  }
+  return {
+    readableId: row.readableId,
+    title: row.collectionTitle,
+    description: row.collectionDescription,
+    properties: JSON.parse(row.collectionProperties) as Property[],
+  };
+}
+
 function resultFrom({
   row,
   excerpt,
@@ -59,6 +72,13 @@ function resultFrom({
   row: SearchRow;
   excerpt: string | null;
 }): HypermediaRetrievalResult {
+  if (row.resourceType === 'collection') {
+    return {
+      resourceType: row.resourceType,
+      collection: collectionFrom(row),
+      matchExcerpt: excerpt,
+    };
+  }
   if (row.resourceType === 'entity') {
     if (!(row.entityId && row.entityName && row.entityDescription)) {
       throw new Error('Hypermedia entity search projection is incomplete');
@@ -156,8 +176,14 @@ function resultFrom({
 function snippetDocumentFrom(row: SearchRow): SnippetDocument {
   return {
     readableId: row.readableId,
-    label: row.entityName ?? row.assetName ?? row.pageTitle ?? row.recordTitle ?? '',
-    summary: row.entityDescription ?? row.pageExcerpt ?? '',
+    label:
+      row.entityName ??
+      row.assetName ??
+      row.pageTitle ??
+      row.recordTitle ??
+      row.collectionTitle ??
+      '',
+    summary: row.entityDescription ?? row.pageExcerpt ?? row.collectionDescription ?? '',
     body: '',
     metadata: [row.mediaType, row.assetExtension].filter(Boolean).join(' '),
     column: row.resourceType === 'record' ? (-1 as const) : BODY_SNIPPET_COLUMN,
@@ -264,7 +290,7 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
       /* @notNull resourceType readableId createdAt updatedAt total */
       /* @type total number */
       /* @type archivedAt string | null */
-      /* @type resourceType 'entity' | 'knowledge_page' | 'asset' | 'record' */
+      /* @type resourceType import('#backend/models/hypermedia-retrieval/model.ts').HypermediaResourceType */
       /* @type isSelf number */
       /* @type revisionNumber number */
       /* @type storageKey string */
@@ -278,8 +304,13 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
         select document."id", document."resource_type", document."readable_id",
           bm25("hypermedia_search_fts", 8.0, 6.0, 3.0, 1.0, 2.0) as "relevance"
         from "hypermedia_search_fts"
-        join "hypermedia_search_document" document
+        join "hypermedia_search_resource" document
           on document."id" = "hypermedia_search_fts"."rowid"
+        left join "collections" collection
+          on document."resource_type" = 'collection'
+         and collection."owner_id" = document."owner_id"
+         and collection."readable_id" = document."readable_id"
+         and ${status} = 'active'
         left join "entity" entity
           on document."resource_type" = 'entity'
          and entity."owner_id" = document."owner_id"
@@ -324,6 +355,7 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
             or (document."resource_type" = 'knowledge_page' and page."id" is not null)
             or (document."resource_type" = 'asset' and asset."id" is not null)
             or (document."resource_type" = 'record' and record."readable_id" is not null)
+            or (document."resource_type" = 'collection' and collection."id" is not null)
           )
           and (
             document."resource_type" <> 'knowledge_page'
@@ -360,6 +392,8 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
       )
       select (select count(*) from matching_document) as "total", document."resource_type" as "resourceType",
         document."readable_id" as "readableId",
+        collection."title" as "collectionTitle", collection."description" as "collectionDescription",
+        collection."properties" as "collectionProperties",
         coalesce(entity."archived_at", page."archived_at", asset."archived_at") as "archivedAt",
         coalesce(revision."storage_key", record."storage_key") as "storageKey",
         coalesce(revision."content_hash", record."content_hash") as "contentHash",
@@ -396,16 +430,22 @@ export class HypermediaRetrievalRepository implements HypermediaRetrievalReposit
           when 'entity' then entity."created_at"
           when 'knowledge_page' then page."created_at"
           when 'record' then record."created_at"
+          when 'collection' then collection."created_at"
           else asset."created_at"
         end as "createdAt",
         case document."resource_type"
           when 'entity' then entity."updated_at"
           when 'knowledge_page' then page."updated_at"
           when 'record' then record."updated_at"
+          when 'collection' then collection."updated_at"
           else asset."updated_at"
         end as "updatedAt"
       from selected_document
-      join "hypermedia_search_document" document on document."id" = selected_document."id"
+      join "hypermedia_search_resource" document on document."id" = selected_document."id"
+      left join "collections" collection
+        on document."resource_type" = 'collection'
+       and collection."owner_id" = document."owner_id"
+       and collection."readable_id" = document."readable_id"
       left join "entity" entity
         on document."resource_type" = 'entity'
        and entity."owner_id" = document."owner_id"

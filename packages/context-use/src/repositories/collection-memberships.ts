@@ -22,7 +22,7 @@ export async function collectionDefinitions({
   }
   const rows = await db.ResourceCollectionDefinitions`
     /* @notNull readableId */
-    select readable_id as readableId, title, properties
+    select readable_id as readableId, title, description, properties
     from collections where owner_id = ${ownerId} and readable_id in (select value from json_each(${JSON.stringify(keys)}))
     order by title collate nocase, readable_id
  `;

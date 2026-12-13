@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import type { api } from '../../src/lib/api';
 import { assetsQueryOptions, imageAssetSuggestionsQueryOptions } from '../../src/queries/assets';
+import { collectionsQueryOptions } from '../../src/queries/collections';
 import { entitiesQueryOptions } from '../../src/queries/entities';
 import { knowledgeSuggestionsQueryOptions } from '../../src/queries/knowledge-suggestions';
 import { pagesQueryOptions } from '../../src/queries/pages';
@@ -26,19 +27,21 @@ test('sidebar and picker keyword queries use the shared search endpoint with typ
   try {
     await client.fetchInfiniteQuery(entitiesQueryOptions({ query: 'running' }));
     await client.fetchInfiniteQuery(assetsQueryOptions({ query: 'running' }));
+    await client.fetchInfiniteQuery(collectionsQueryOptions('running'));
     await client.fetchInfiniteQuery(pagesQueryOptions({ query: 'running', interval: 'with' }));
     await client.fetchQuery(imageAssetSuggestionsQueryOptions({ query: 'running' }));
     await client.fetchQuery(knowledgeSuggestionsQueryOptions('running'));
 
     expect(requests.map((url) => url.pathname)).toEqual(
-      Array.from({ length: 5 }, () => '/api/hypermedia/search'),
+      Array.from({ length: 6 }, () => '/api/hypermedia/search'),
     );
     expect(requests.map((url) => Object.fromEntries(url.searchParams))).toEqual([
       { query: 'running', resourceTypes: 'entity' },
       { query: 'running', resourceTypes: 'asset' },
+      { query: 'running', resourceTypes: 'collection' },
       { query: 'running', resourceTypes: 'knowledge_page', interval: 'with' },
       { query: 'running', resourceTypes: 'asset', limit: '7', assetKind: 'entity_image' },
-      { query: 'running' },
+      { query: 'running', resourceTypes: 'entity,knowledge_page,asset,record' },
     ]);
   } finally {
     client.clear();
@@ -66,12 +69,14 @@ test('blank keyword queries browse typed collections without invoking retrieval'
   try {
     await client.fetchInfiniteQuery(entitiesQueryOptions({ query: '  ' }));
     await client.fetchInfiniteQuery(assetsQueryOptions({ query: '  ' }));
+    await client.fetchInfiniteQuery(collectionsQueryOptions('  '));
     await client.fetchInfiniteQuery(pagesQueryOptions({ query: '  ' }));
     await client.fetchQuery(imageAssetSuggestionsQueryOptions({ query: '  ' }));
 
     expect(requests.map((url) => url.pathname)).toEqual([
       '/api/entities',
       '/api/assets',
+      '/api/collections',
       '/api/pages',
       '/api/assets',
     ]);

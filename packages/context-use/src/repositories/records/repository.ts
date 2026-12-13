@@ -318,7 +318,7 @@ async function writeRecord({
     });
   } else {
     await db.RemoveRecordSearchDocument`
-      delete from "hypermedia_search_document" where "owner_id" = ${input.ownerId} and "resource_type" = 'record' and "readable_id" = ${readableId}
+      delete from "hypermedia_search_resource" where "owner_id" = ${input.ownerId} and "resource_type" = 'record' and "readable_id" = ${readableId}
     `;
   }
   await recordPublicationChange({ db, input, current, readableId, excerpt });

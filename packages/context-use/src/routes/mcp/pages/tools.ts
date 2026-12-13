@@ -10,6 +10,7 @@ import {
   pageReadableId,
 } from '#backend/models/readable-ids/addresses.ts';
 import { withChangeMessage } from '#backend/routes/change-message.ts';
+import { COLLECTION_GUIDANCE } from '#backend/routes/mcp/collections/guidance.ts';
 import { EntityAddressSchema, PageAddressSchema } from '#backend/routes/mcp/coordinates.ts';
 import {
   KnowledgePageListOutputSchema,
@@ -157,8 +158,7 @@ export function registerKnowledgePageTools({
     'create_knowledge_page',
     {
       title: 'Create knowledge page',
-      description:
-        'Before creating a page, use search_hypermedia to find relevant existing pages to link. Create one versioned knowledge page from complete Markdown. Internal links must use canonical context-use addresses.',
+      description: `Before creating a page, use search_hypermedia to find relevant existing pages to link. Create one versioned knowledge page from complete Markdown. Internal links must use canonical context-use addresses. ${COLLECTION_GUIDANCE}`,
       inputSchema: withChangeMessage(CreateKnowledgePageInputSchema),
       outputSchema: GuidedCreateKnowledgePageOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,

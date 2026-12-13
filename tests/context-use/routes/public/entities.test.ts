@@ -72,6 +72,7 @@ test('private collection changes leave a published entity and its modification d
       ownerId: target.ownerId,
       change: CHANGE,
       title: 'Friends',
+      description: 'Close friends',
       properties: [{ key: 'note', type: 'text', title: 'Note' }],
     });
     expect(

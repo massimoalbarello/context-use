@@ -108,7 +108,6 @@ test('the picker waits for a query, stays open during search, and inserts the re
   expect(match.getAttribute('aria-selected')).toBe('true');
   const searches = requests.filter((url) => url.pathname === '/api/hypermedia/search');
   expect(searches.at(-1)?.searchParams.get('query')).toBe('buried');
-  expect(searches.every((url) => !url.searchParams.has('resourceTypes'))).toBe(true);
   await user.keyboard('{Enter}');
   expect((textarea as HTMLTextAreaElement).value).toBe(
     '# Evidence\n\n[Zoe](context-use://entity/Zoe) ',

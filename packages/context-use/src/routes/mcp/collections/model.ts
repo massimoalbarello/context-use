@@ -44,8 +44,8 @@ export const CollectionResultsSchema = z.object({
   ),
   ...pagination,
 });
-export function mcpCollection({ readableId, title, properties }: Collection) {
-  return { address: collectionAddress(readableId), readableId, title, properties };
+export function mcpCollection({ readableId, title, description, properties }: Collection) {
+  return { address: collectionAddress(readableId), readableId, title, description, properties };
 }
 
 export const McpMembershipFields = {
