@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { InlineAsset } from '../components/assets/asset-link';
 import { DeferredAsset } from '../components/assets/deferred-asset';
-import { EntityAvatar } from '../components/entities/entity-link';
 import { ResourceDetailActions } from '../components/knowledge/resource-detail-actions';
 import { ResourceDetailHeading } from '../components/knowledge/resource-detail-heading';
 import { markdownTextContent } from '../components/markdown/markdown-heading';
@@ -12,7 +11,7 @@ import { TemporalCoverageLabel } from '../components/pages/temporal-coverage-lab
 import { AssetEmbed } from './asset-preview';
 import type { McpAppClient, Page } from './client';
 import { PreviewCollections } from './collection-preview';
-import { PreviewPortrait } from './resource-preview';
+import { InlinePortrait } from './preview-portrait';
 
 export function PageDetail({
   client,
@@ -150,12 +149,7 @@ function EntityMention({
   children: ReactNode;
 }) {
   const name = mention?.name ?? markdownTextContent(children);
-  const avatar =
-    client && mention?.imageAddress ? (
-      <PreviewPortrait client={client} address={mention.imageAddress} name={name} size="sm" />
-    ) : (
-      <EntityAvatar entity={{ name }} size="sm" />
-    );
+  const avatar = <InlinePortrait client={client} address={mention?.imageAddress} name={name} />;
   return (
     <InlineEntity name={name} avatar={avatar}>
       {children}

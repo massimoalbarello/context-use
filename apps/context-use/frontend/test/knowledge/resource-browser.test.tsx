@@ -208,7 +208,7 @@ async function renderResourceBrowser({
     const responses: Record<string, unknown> = {
       '/api/hypermedia/search': { results: [], totalMatches: 0 },
       '/api/collections': {
-        items: [{ ...collection, memberCount: 4 }],
+        items: [{ ...collection, memberCount: 5 }],
         total: 1,
         nextOffset: null,
       },
@@ -216,6 +216,13 @@ async function renderResourceBrowser({
       '/api/collections/projects/query': {
         items: [
           { resourceType: 'entity', readableId: entity.readableId, title: entity.name, properties },
+          {
+            resourceType: 'entity',
+            readableId: 'studio',
+            title: 'Studio',
+            image: { readableId: 'studio-logo' },
+            properties,
+          },
           { resourceType: 'page', readableId: page.readableId, title: page.title, properties },
           {
             resourceType: 'record',
@@ -225,7 +232,7 @@ async function renderResourceBrowser({
           },
           { resourceType: 'asset', readableId: asset.readableId, title: asset.name, properties },
         ],
-        total: 4,
+        total: 5,
         nextOffset: null,
       },
       '/api/pages': collectionResponse({ url, item: page }),
@@ -1090,6 +1097,32 @@ test('changing status preserves visibility and page search criteria while cleari
     expect(screen.getByRole('tab', { name: 'Public', selected: true })).toBeTruthy();
   } finally {
     app.dispose();
+  }
+});
+
+test('collection rows show the assigned entity image or the name initial', async () => {
+  const NativeImage = window.Image;
+  // Happy DOM skips network image loads. Simulate a decoded image for the assigned asset.
+  window.Image = class extends NativeImage {
+    override get naturalWidth() {
+      return this.src.endsWith('/api/assets/studio-logo/content') ? 1 : 0;
+    }
+  };
+  try {
+    const app = await renderResourceBrowser({ path: '/app/collections/projects' });
+    try {
+      const table = within(await screen.findByRole('table', { name: 'Projects' }));
+      const studio = within(await table.findByRole('row', { name: /Studio/ }));
+      expect((await studio.findByAltText('')).getAttribute('src')).toBe(
+        '/api/assets/studio-logo/content',
+      );
+      const owner = within(table.getByRole('row', { name: /Owner/ }));
+      expect(owner.getByText('O')).toBeTruthy();
+    } finally {
+      app.dispose();
+    }
+  } finally {
+    window.Image = NativeImage;
   }
 });
 

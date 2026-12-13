@@ -2360,11 +2360,15 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
           arguments: { address: entityAddress, ...patch },
         });
         expect(errorCode(missing)).toBe('not_found');
+        await database`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
+         values ('asset-id',${OWNER_USER_ID},'alpha','Alpha','image/png',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key',${NOW},${NOW})`;
+        const assetAddress = 'context-use://asset/alpha';
         await client.callTool({
           name: 'create_entity',
           arguments: {
             name: 'Alpha',
             entityType: 'organization',
+            imageAssetAddress: assetAddress,
             description: 'Customer',
             changeMessage,
           },
@@ -2384,9 +2388,6 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
           collectionDefinitions: [created.structuredContent],
         });
         expectNoInternalResourceIds(company.structuredContent);
-        await database`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
-         values ('asset-id',${OWNER_USER_ID},'alpha','Alpha','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key',${NOW},${NOW})`;
-        const assetAddress = 'context-use://asset/alpha';
         const asset = await client.callTool({
           name: 'update_resource_collections',
           arguments: { address: assetAddress, ...patch },
@@ -2407,6 +2408,12 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
           name: 'query_collection',
           arguments: { address, search: 'alpha' },
         });
+        const { items } = CollectionResultsSchema.parse(mixed.structuredContent);
+        expect(items.map((item) => item.imageAddress)).toEqual([
+          undefined,
+          assetAddress,
+          undefined,
+        ]);
         expect(mixed.structuredContent).toMatchObject({
           items: [
             { resourceType: 'asset', address: assetAddress, properties: {} },

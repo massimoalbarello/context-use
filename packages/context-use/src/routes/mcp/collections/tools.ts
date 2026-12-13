@@ -217,11 +217,12 @@ export function registerCollectionTools({
       }
       const { items, total, nextOffset } = result.page;
       return mcpToolSuccess({
-        items: items.map(({ resourceType, readableId, title, properties }) => ({
+        items: items.map(({ resourceType, readableId, title, image, properties }) => ({
           resourceType,
           address: memberAddresses[resourceType](readableId),
           readableId,
           title,
+          imageAddress: image ? assetAddress(image.readableId) : undefined,
           properties,
         })),
         total,
