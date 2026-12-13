@@ -5,6 +5,7 @@ const ResourceTypeSchema = t.Union([
   t.Literal('page'),
   t.Literal('asset'),
   t.Literal('record'),
+  t.Literal('collection'),
 ]);
 
 export const HistoryQuerySchema = t.Object({

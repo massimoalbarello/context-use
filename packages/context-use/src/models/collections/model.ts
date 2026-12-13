@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { MAX_READABLE_ID_LENGTH, READABLE_ID_PATTERN } from '../readable-ids/model.ts';
+
+export const MAX_OPTIONS = 100;
+export const MAX_TITLE = 240;
+const MAX_PROPERTIES = 100;
+const MAX_TEXT = 4000;
+export const CollectionKey = z.string().max(MAX_READABLE_ID_LENGTH).regex(READABLE_ID_PATTERN);
+export const CollectionTitle = z.string().trim().min(1).max(MAX_TITLE);
+const field = { key: CollectionKey, title: CollectionTitle };
+export const CollectionProperty = z.discriminatedUnion('type', [
+  z.strictObject({ ...field, type: z.literal('text') }),
+  z.strictObject({ ...field, type: z.literal('date') }),
+  z.strictObject({
+    ...field,
+    type: z.literal('category'),
+    options: z
+      .array(CollectionTitle)
+      .min(1)
+      .max(MAX_OPTIONS)
+      .refine((options) => new Set(options).size === options.length, 'Duplicate category option'),
+  }),
+]);
+export const CollectionProperties = z
+  .array(CollectionProperty)
+  .max(MAX_PROPERTIES)
+  .refine(
+    (properties) => new Set(properties.map((p) => p.key)).size === properties.length,
+    'Duplicate property key',
+  );
+export const CollectionSchema = z.object({
+  readableId: CollectionKey,
+  title: CollectionTitle,
+  properties: CollectionProperties,
+});
+export type Collection = z.infer<typeof CollectionSchema>;
+export type Property = z.infer<typeof CollectionProperty>;
+export const PropertyValue = z.string().max(MAX_TEXT);
+export function valueError({
+  property,
+  value,
+}: {
+  property: Property;
+  value: string;
+}): string | undefined {
+  if (property.type === 'date' && !z.iso.date().safeParse(value).success) {
+    return 'Expected a calendar date in YYYY-MM-DD format.';
+  }
+  if (property.type === 'category' && !property.options.includes(value)) {
+    return 'Unknown category option.';
+  }
+}

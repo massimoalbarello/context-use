@@ -4,7 +4,7 @@ export type ChangeContext = { clientName: string | null; message: string };
 
 export type ResourceChange = {
   sequence: number;
-  resourceType: 'entity' | 'page' | 'asset' | 'record';
+  resourceType: 'entity' | 'page' | 'asset' | 'record' | 'collection';
   readableId: string;
   name: string;
   action: 'created' | 'updated' | 'archived' | 'unarchived' | 'deleted';

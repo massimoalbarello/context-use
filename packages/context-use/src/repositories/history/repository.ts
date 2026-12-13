@@ -38,6 +38,7 @@ export class HistoryRepository implements HistoryRepositoryContract {
           when 'entity' then exists (select 1 from "entity" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
           when 'page' then exists (select 1 from "knowledge_page" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
           when 'asset' then exists (select 1 from "asset" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
+          when 'collection' then exists (select 1 from "collections" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id")
           when 'record' then exists (select 1 from "record" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "deleted_at" is null)
         end as "available"
       from "resource_change" history

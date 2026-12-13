@@ -2,7 +2,7 @@ import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { FileInput, FileText, History, Image, Users } from 'lucide-react';
+import { FileInput, FileText, History, Image, Table2, Users } from 'lucide-react';
 import { InfiniteScrollTrigger } from '../components/knowledge/infinite-scroll-trigger';
 import { KnowledgeSidebar } from '../components/knowledge/knowledge-sidebar';
 import { KnowledgeWorkspace } from '../components/knowledge/knowledge-workspace';
@@ -37,6 +37,7 @@ export const Route = createFileRoute('/app/history')({
 });
 
 const resources = {
+  collection: { label: 'Collection', plural: 'Collections', icon: Table2, to: null },
   entity: { label: 'Entity', plural: 'Entities', icon: Users, to: '/app/entities/$id' },
   page: { label: 'Page', plural: 'Pages', icon: FileText, to: '/app/pages/$id' },
   asset: { label: 'Asset', plural: 'Assets', icon: Image, to: '/app/assets/$id' },
@@ -119,7 +120,7 @@ function HistoryItem({ entry, changes }: HistoryItemGroup) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="break-words font-semibold text-sm leading-6">
-            {entry.available ? (
+            {entry.available && resource.to ? (
               <Link
                 to={resource.to}
                 params={{ id: entry.readableId }}
@@ -188,7 +189,7 @@ function HistoryEmptyState({ filtered }: { filtered: boolean }) {
       <p className="mt-2 text-muted-foreground text-sm">
         {filtered
           ? 'Choose another resource type to see more changes.'
-          : 'Changes to pages, entities, assets, and records will appear here.'}
+          : 'Changes to pages, collections, entities, assets, and records will appear here.'}
       </p>
     </div>
   );
