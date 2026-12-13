@@ -6,15 +6,11 @@ export { elysiaErrorHandler, NotFoundError } from './lib/errors.ts';
 export type { PublicHtmlRenderer } from './routes/public/renderer.ts';
 export { publicNotFound } from './routes/public/response.ts';
 
-import { join } from 'node:path';
 import type { AnyElysia } from 'elysia';
 import { createHeadlessApp } from '#backend/app.ts';
-import {
-  createSqliteDatabase,
-  createSqliteReader,
-  createSynchronousSqliteDatabase,
-} from '#backend/db/client.ts';
+import { createSqliteDatabase, createSqliteReader } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
+import type { customFaceRecognition } from '#backend/face-recognition/main.ts';
 import { loadAuthSecret } from '#backend/lib/auth/auth-secret.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { createAuth, mcpServerUrl } from '#backend/lib/auth/better-auth.ts';
@@ -22,18 +18,15 @@ import { fetchClientMetadataResource } from '#backend/lib/auth/client-metadata-r
 import { createOwnerAuth } from '#backend/lib/auth/owner-auth.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { passkeyConfiguration } from '#backend/lib/auth/passkey-configuration.ts';
-import { LocalFaceAnalyzer } from '#backend/lib/face-analysis/local-analyzer.ts';
 import { createLogger } from '#backend/lib/logger.ts';
 import { createMcpTransport } from '#backend/lib/mcp/transport.ts';
 import { createRequestLogger } from '#backend/lib/request-logger.ts';
 import { createLocalStorage } from '#backend/lib/storage/client.ts';
-import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { MAX_ASSET_BYTES } from '#backend/models/assets/model.ts';
 import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
-import { FacesRepository } from '#backend/repositories/faces/repository.ts';
 import { HealthRepository } from '#backend/repositories/health/repository.ts';
 import { HistoryRepository } from '#backend/repositories/history/repository.ts';
 import { HypermediaRetrievalRepository } from '#backend/repositories/hypermedia-retrieval/repository.ts';
@@ -49,7 +42,6 @@ import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { AssetTransferCapabilities } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
 import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
-import { AssetFacesService } from '#backend/services/assets/faces.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { CollectionsService } from '#backend/services/collections/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
@@ -93,8 +85,10 @@ export interface ContextUseOptions {
   publicSite?: PublicSiteOptions;
   authSecret?: string;
   nibrunHostname?: string;
-  /** Native face analyzer executable for an uncompiled host. */
-  faceAnalyzerPath?: string;
+  /** Omit to skip analysis. Use faceRecognition() from @context-use/context-use/face-recognition
+   * or customFaceRecognition() from @context-use/context-use/face-recognition/custom.
+   */
+  faceRecognition?: ReturnType<typeof customFaceRecognition>;
   registerMcpApp?: Parameters<typeof createContextUseMcpServer>[0]['registerMcpApp'];
 }
 
@@ -133,25 +127,18 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       retrieval: retrievalRepository,
     });
     const assetsRepository = new AssetsRepository(database);
-    const facesDatabase = createSynchronousSqliteDatabase({ dataFolder: dataDirectory });
-    resources.defer(() => facesDatabase.close());
     const entitiesRepository = new EntitiesRepository(database);
-    const faceAnalyzer = new LocalFaceAnalyzer({
-      dataFolder: dataDirectory,
-      binaryPath: options.faceAnalyzerPath,
-    });
-    resources.defer(() => faceAnalyzer.close());
-    const facesService = new AssetFacesService({
-      repository: new FacesRepository(facesDatabase),
+    const faces = await options.faceRecognition?.({
+      dataDirectory,
       assets: assetsRepository,
       entities: entitiesRepository,
       storage,
-      crops: new LocalStorage(join(dataDirectory, 'face-crops')),
-      analyzer: faceAnalyzer,
     });
-    resources.defer(() => facesService.close());
+    if (faces) {
+      resources.defer(() => faces.close());
+    }
     const assetsService = new AssetsService({
-      faces: facesService,
+      onAssetSaved: faces?.onAssetSaved,
       assets: assetsRepository,
       storage,
     });
@@ -160,7 +147,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
     const pagesRepository = new KnowledgePagesRepository(database);
     const entitiesService = new EntitiesService({
       assets: assetsRepository,
-      onPersonPortraitAvailable: (input) => facesService.preparePortrait(input),
+      onPersonPortraitAvailable: faces?.onPersonPortraitAvailable,
       entities: entitiesRepository,
     });
     const healthService = new HealthService(new HealthRepository(database));
@@ -267,7 +254,10 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       app.use(sync.routes());
       await sync.start();
     }
-    facesService.startProcessing();
+    if (faces) {
+      app.use(faces.routes(auth));
+      faces.start();
+    }
     let closing: Promise<void> | undefined;
     return {
       app,

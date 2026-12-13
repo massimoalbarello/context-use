@@ -297,6 +297,12 @@ export class FacesRepository implements FacesRepositoryContract {
         this
           .sql`update "asset_face_analysis" set "state" = 'ready', "error" = null, "updated_at" = ${input.updatedAt}
         where "owner_id" = ${input.ownerId} and "asset_id" = ${input.assetId} and "attempt_id" = ${input.attemptId}`;
+        // Observations are replaced per image, so only this model can still have ready results.
+        this.sql`
+          delete from "asset_face_analysis"
+          where "owner_id" = ${input.ownerId} and "asset_id" = ${input.assetId}
+            and "analysis_version" <> ${input.analysisVersion} and "state" = 'ready'
+        `;
         this.replaceLinks(input);
         const kept = new Set(next.map((face) => face.id));
         return previous
@@ -550,30 +556,5 @@ export class FacesRepository implements FacesRepositoryContract {
         and (${input.after} is null or "readable_id" > ${input.after}) order by "readable_id" limit ${input.limit}
     `,
     );
-  }
-
-  images(input: Input<'images'>) {
-    return this.run(() => {
-      const rows = this.sql.ListPersonImages`
-        /* @notNull id readableId name mediaType sizeBytes createdAt updatedAt */
-        with person as (
-          select "id", "owner_id", "image_asset_id" from "entity"
-          where "owner_id" = ${input.ownerId} and "readable_id" = ${input.entityReadableId}
-            and "archived_at" is null and "entity_type" = 'person'
-        ), image_ids as (
-          select "image_asset_id" as "id" from person where "image_asset_id" is not null
-          union
-          select link."asset_id" as "id" from "asset_depicts_entity" link
-          join person on person."id" = link."entity_id" and person."owner_id" = link."owner_id"
-        )
-        select asset."id", asset."readable_id" as "readableId", asset."name",
-          asset."public_id" as "publicId", asset."published_at" as "publishedAt", asset."archived_at" as "archivedAt",
-          asset."media_type" as "mediaType", asset."extension", asset."size_bytes" as "sizeBytes", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt"
-        from image_ids join "asset" asset on asset."id" = image_ids."id"
-        where asset."owner_id" = ${input.ownerId} and asset."archived_at" is null
-        order by asset."created_at" desc, asset."readable_id" limit ${input.limit} offset ${input.offset}
-      `;
-      return rows.map((row) => ({ ...row, sizeBytes: Number(row.sizeBytes) }));
-    });
   }
 }

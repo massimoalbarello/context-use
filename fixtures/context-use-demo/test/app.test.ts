@@ -582,7 +582,7 @@ test(
         await expect(crops.write('escape', new Blob(['changed']))).rejects.toThrow('read-only');
         expect(() => facesDatabase.exec('DELETE FROM asset_face')).toThrow('readonly');
         await expect(
-          resources.assetsService.faces.process({
+          resources.faces.process({
             ownerId: DEMO_OWNER_ID,
             readableId: 'steve-presenting-iphone',
           }),

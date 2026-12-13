@@ -41,10 +41,8 @@ import type {
   RecordResourcesServiceContract,
   RecordsIngestionContract,
 } from '#backend/services/records/service.ts';
-import { createAssetFacesController } from './assets/[assetReadableId]/faces/controller.ts';
 import { createCollectionsController } from './collections/controller.ts';
 import { createEntityImagesController } from './entities/[entityReadableId]/images/controller.ts';
-import { createFaceRecognitionController } from './face-recognition/controller.ts';
 
 // The `/api` prefix is applied here, so child controllers keep bare path strings.
 export function createApiController({
@@ -95,9 +93,7 @@ export function createApiController({
       }),
     )
     .use(createAssetsController({ auth, assetsService }))
-    .use(createAssetFacesController({ auth, faces: assetsService.faces }))
-    .use(createEntityImagesController({ auth, faces: assetsService.faces }))
-    .use(createFaceRecognitionController({ auth, faces: assetsService.faces }))
+    .use(createEntityImagesController({ auth, entitiesService }))
     .use(createAssetReadableIdController({ auth, assetsService }))
     .use(createEntitiesController({ auth, entitiesService }))
     .use(createEntityReadableIdController({ auth, entitiesService }))

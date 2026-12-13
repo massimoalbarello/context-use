@@ -51,10 +51,7 @@ import {
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
 import { registerMcpApp } from '../../../../apps/context-use/server/mcp-app/register.ts';
-import {
-  unusedAssetFacesService,
-  unusedCollectionsService,
-} from '../../../../packages/context-use/test/support/app.ts';
+import { unusedCollectionsService } from '../../../../packages/context-use/test/support/app.ts';
 import {
   unusedAssetTransferCapabilities,
   unusedHypermediaRetrievalService,
@@ -128,7 +125,6 @@ const principal: McpClientAuthorizationPrincipal = {
 
 const unusedAssetsService: AssetsServiceContract = {
   preview: unexpectedCall,
-  faces: unusedAssetFacesService,
   create: unexpectedCall,
   list: unexpectedCall,
   detail: unexpectedCall,
@@ -143,6 +139,7 @@ const unusedEntitiesService: EntitiesServiceContract = {
   create: unexpectedCall,
   list: unexpectedCall,
   update: unexpectedCall,
+  images: unexpectedCall,
   setImage: unexpectedCall,
   removeImage: unexpectedCall,
   unarchive: unexpectedCall,
@@ -1892,9 +1889,8 @@ test('resource results carry current owner-scoped publication status through sea
     const entitiesService = new EntitiesService({
       entities: new EntitiesRepository(database),
       assets,
-      onPersonPortraitAvailable: async () => {},
     });
-    const assetsService = new AssetsService({ assets, storage, faces: unusedAssetFacesService });
+    const assetsService = new AssetsService({ assets, storage });
     const pagesService = new KnowledgePagesService({ pages, storage });
     const retrievalService = new HypermediaRetrievalService({
       retrieval: new HypermediaRetrievalRepository({ database, storage }),
@@ -2254,7 +2250,6 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
       entitiesService: new EntitiesService({
         assets: new AssetsRepository(database),
         entities: new EntitiesRepository(database),
-        onPersonPortraitAvailable: unusedAssetFacesService.preparePortrait,
       }),
       run: async (client) => {
         const changeMessage = 'Track projects';

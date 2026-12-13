@@ -8,14 +8,14 @@ import {
 } from '#backend/routes/api/assets/summary-model.ts';
 import { EntityParamsSchema } from '#backend/routes/api/entities/model.ts';
 import { PaginationQuerySchema } from '#backend/routes/api/model.ts';
-import type { AssetFacesServiceContract } from '#backend/services/assets/faces.ts';
+import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 
 export function createEntityImagesController({
   auth,
-  faces,
+  entitiesService,
 }: {
   auth: Auth;
-  faces: AssetFacesServiceContract;
+  entitiesService: EntitiesServiceContract;
 }) {
   return new Elysia()
     .use(createAuthPlugin({ auth }))
@@ -23,7 +23,7 @@ export function createEntityImagesController({
     .get(
       '/entities/:entityReadableId/images',
       async ({ params, query, user, status }) => {
-        const result = await faces.images({
+        const result = await entitiesService.images({
           ownerId: user.id,
           entityReadableId: params.entityReadableId,
           offset: query.offset ?? 0,

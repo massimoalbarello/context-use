@@ -44,9 +44,6 @@ export const unusedAssetFacesService: AssetFacesServiceContract = {
   processing: unexpectedCall,
   checkModel: unexpectedCall,
   retryFailed: unexpectedCall,
-  images: unexpectedCall,
-  notifyAssetSaved: () => {},
-  preparePortrait: () => Promise.resolve(),
 };
 
 export const unusedManagedSyncsService: ManagedSyncsServiceContract = {

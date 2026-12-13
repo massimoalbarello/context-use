@@ -11,7 +11,6 @@ import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
 import { localRecordDestination } from '#backend/services/syncs/destinations/local/definition.ts';
-import { unusedAssetFacesService } from '../../support/app.ts';
 
 export const assetScope = { actorId: OWNER_USER_ID, ownerId: OWNER_USER_ID };
 export const assetChange = { clientName: 'fixture', message: 'Imported fixture assets' };
@@ -100,7 +99,6 @@ export function assetHost(input: { database: SQL; dataFolder: string; storage?: 
   const assets = new AssetsService({
     assets: new AssetsRepository(input.database),
     storage,
-    faces: unusedAssetFacesService,
   });
   const records = new RecordsService({ records: new RecordsRepository(input.database), storage });
   const destination = localRecordDestination({

@@ -76,22 +76,8 @@ export default {
       from: { path: `${backend}repositories/([^/]+)/` },
       to: {
         path: `${backend}repositories/[^/]+/`,
-        pathNot: [
-          `${backend}repositories/$1/`,
-          // Entity mutations retire stale face references within the same transaction.
-          `${backend}repositories/faces/portrait-links\\.ts$`,
-        ],
+        pathNot: `${backend}repositories/$1/`,
       },
-    },
-    {
-      name: 'portrait-cleanup-stays-with-its-transaction',
-      severity: 'error',
-      comment: 'Only face persistence and the entity transaction share portrait cleanup.',
-      from: {
-        path: `${backend}repositories/`,
-        pathNot: `${backend}repositories/(faces/|entities/repository\\.ts$)`,
-      },
-      to: { path: `${backend}repositories/faces/portrait-links\\.ts$` },
     },
     {
       name: 'services-use-repository-contracts',
@@ -133,8 +119,9 @@ export default {
     {
       name: 'main-owns-production-infrastructure',
       severity: 'error',
-      comment: 'Only main.ts selects production configuration and creates infrastructure clients.',
-      from: { path: backend, pathNot: `${backend}main\\.ts$` },
+      comment:
+        'Only the host and opt-in face recognition entry points create infrastructure clients.',
+      from: { path: backend, pathNot: `${backend}(face-recognition/)?main\\.ts$` },
       to: { path: `${backend}(db/client|lib/storage/client)\\.ts$` },
     },
     {

@@ -8,10 +8,7 @@ import type { AssetsServiceContract } from '#backend/services/assets/service.ts'
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import { registerMcpApp } from '../../../../apps/context-use/server/mcp-app/register.ts';
-import {
-  unusedAssetFacesService,
-  unusedCollectionsService,
-} from '../../../../packages/context-use/test/support/app.ts';
+import { unusedCollectionsService } from '../../../../packages/context-use/test/support/app.ts';
 import {
   unusedAssetTransferCapabilities,
   unusedHypermediaRetrievalService,
@@ -44,6 +41,7 @@ const entity: Entity = {
 
 const entitiesService: EntitiesServiceContract = {
   preview: async () => ({ ...entity, collections: null, collectionDefinitions: [] }),
+  images: unexpectedCall,
   setImage: unexpectedCall,
   removeImage: unexpectedCall,
   create: unexpectedCall,
@@ -55,7 +53,6 @@ const entitiesService: EntitiesServiceContract = {
 
 const assetsService: AssetsServiceContract = {
   preview: unexpectedCall,
-  faces: unusedAssetFacesService,
   create: unexpectedCall,
   list: unexpectedCall,
   detail: unexpectedCall,

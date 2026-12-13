@@ -1,10 +1,10 @@
 import { createLogger } from '#backend/lib/logger.ts';
 
 const POLL_MS = 2000;
-const logger = createLogger({ scope: 'face-processing' });
 
 /** Serializes background polling; the face service owns inference, cancellation, and durable work. */
 export class FaceProcessingWorker {
+  private readonly logger = createLogger({ scope: 'face-processing' });
   private timer: ReturnType<typeof setInterval> | null = null;
   private running: Promise<void> | null = null;
   private requested = false;
@@ -35,7 +35,7 @@ export class FaceProcessingWorker {
     }
     this.running = this.drain()
       .catch(() => {
-        logger.error('Image processing paused; pending work will be retried.');
+        this.logger.error('Image processing paused; pending work will be retried.');
       })
       .finally(() => {
         this.running = null;

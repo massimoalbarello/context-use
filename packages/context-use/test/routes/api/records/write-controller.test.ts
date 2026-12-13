@@ -13,7 +13,6 @@ import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
 import { withRecordTestDatabase } from '../../../repositories/records/database.ts';
-import { unusedAssetFacesService } from '../../../support/app.ts';
 
 const NOW = '2026-09-09T09:00:00.000Z';
 test('API keys and direct local writes share native identity; revocation cannot delete records', async () => {
@@ -112,7 +111,6 @@ test('record ingestion rejects invalid, foreign and archived asset references wi
       const assets = new AssetsService({
         assets: new AssetsRepository(database),
         storage,
-        faces: unusedAssetFacesService,
       });
       const recordsService = new RecordsService({
         records: new RecordsRepository(database),

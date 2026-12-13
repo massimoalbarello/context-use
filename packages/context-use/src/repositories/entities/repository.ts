@@ -1,6 +1,7 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
 import { type Page, pageFrom } from '#backend/lib/pagination.ts';
+import type { AssetSummary } from '#backend/models/assets/model.ts';
 import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import {
   type Entity,
@@ -19,9 +20,9 @@ import type {
 import type { Queries } from '#backend/queries.gen.ts';
 import { entityFrom, entityTypeFrom } from '#backend/views/entities/entity-view.ts';
 import { resourceMemberships } from '../collection-memberships.ts';
-import { retireInvalidPortraitReference } from '../faces/portrait-links.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
+import { retireInvalidPortraitReference } from './portrait-links.ts';
 
 export type SetEntityImageResult =
   | { state: 'updated'; entity: Entity }
@@ -50,6 +51,12 @@ export interface EntityRepositoryContract {
     visibility?: PublicationVisibility;
     entityType?: EntityTypeFilter;
   }): Promise<Page<Entity>>;
+  images(input: {
+    ownerId: string;
+    entityReadableId: string;
+    offset: number;
+    limit: number;
+  }): Promise<AssetSummary[]>;
   find(input: EntityLookup): Promise<Entity | null>;
   detail(input: EntityLookup): Promise<(Entity & ResourceMemberships) | null>;
   update(input: {
@@ -213,6 +220,29 @@ export class EntitiesRepository implements EntityRepositoryContract {
       total: Number(counts[0]?.total ?? 0),
       offset,
     });
+  }
+
+  async images(input: Parameters<EntityRepositoryContract['images']>[0]) {
+    const rows = await this.sql.ListPersonImages`
+      /* @notNull id readableId name mediaType sizeBytes createdAt updatedAt */
+      with person as (
+        select "id", "owner_id", "image_asset_id" from "entity"
+        where "owner_id" = ${input.ownerId} and "readable_id" = ${input.entityReadableId}
+          and "archived_at" is null and "entity_type" = 'person'
+      ), image_ids as (
+        select "image_asset_id" as "id" from person where "image_asset_id" is not null
+        union
+        select link."asset_id" as "id" from "asset_depicts_entity" link
+        join person on person."id" = link."entity_id" and person."owner_id" = link."owner_id"
+      )
+      select asset."id", asset."readable_id" as "readableId", asset."name",
+        asset."public_id" as "publicId", asset."published_at" as "publishedAt", asset."archived_at" as "archivedAt",
+        asset."media_type" as "mediaType", asset."extension", asset."size_bytes" as "sizeBytes", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt"
+      from image_ids join "asset" asset on asset."id" = image_ids."id"
+      where asset."owner_id" = ${input.ownerId} and asset."archived_at" is null
+      order by asset."created_at" desc, asset."readable_id" limit ${input.limit} offset ${input.offset}
+    `;
+    return rows.map((row) => ({ ...row, sizeBytes: Number(row.sizeBytes) }));
   }
 
   find(input: EntityLookup) {

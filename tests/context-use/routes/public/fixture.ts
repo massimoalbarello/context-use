@@ -21,7 +21,6 @@ import { KnowledgePagesService } from '#backend/services/knowledge-pages/service
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
 import { dashboardPublicSite } from '../../../../apps/context-use/server/public/renderer.ts';
-import { unusedAssetFacesService } from '../../../../packages/context-use/test/support/app.ts';
 
 export const NOW = '2026-09-24T09:00:00.000Z';
 export const PNG = Buffer.from(
@@ -63,7 +62,6 @@ async function createFixture({
   const assets = new AssetsService({
     assets: new AssetsRepository(database),
     storage,
-    faces: unusedAssetFacesService,
   });
   const records = new RecordsService({ records: new RecordsRepository(database), storage });
   const resources = new PublicResourcesRepository(database);
