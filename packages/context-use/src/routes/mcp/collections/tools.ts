@@ -146,7 +146,7 @@ export function registerCollectionTools({
     {
       title: 'Read collection',
       description:
-        'Read a collection and its ordered property definitions. Use query_collection to retrieve members.',
+        'Read a collection and its ordered property definitions. Use query_collection to retrieve members or show_resource to display the table in chat.',
       inputSchema: z.object({ address: CollectionAddressSchema }),
       outputSchema: McpCollectionSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,

@@ -11,6 +11,7 @@ import { PageProse } from '../components/pages/page-prose';
 import { TemporalCoverageLabel } from '../components/pages/temporal-coverage-label';
 import { AssetEmbed } from './asset-preview';
 import type { McpAppClient, Page } from './client';
+import { PreviewCollections } from './collection-preview';
 import { PreviewPortrait } from './resource-preview';
 
 export function PageDetail({
@@ -39,6 +40,7 @@ export function PageDetail({
       </ResourceDetailHeading>
       {linkError && <p role="alert">{linkError}</p>}
       <PageMarkdown
+        afterTitle={<PreviewCollections resource={page} onOpen={onOpen} />}
         fragment={address.split('#')[1]}
         markdown={page.markdown}
         client={client}
@@ -55,6 +57,7 @@ export function PageDetail({
 }
 
 export function PageMarkdown({
+  afterTitle,
   markdown,
   onOpen,
   client,
@@ -62,6 +65,7 @@ export function PageMarkdown({
   onExternal,
   fragment,
 }: {
+  afterTitle?: ReactNode;
   markdown: string;
   client?: McpAppClient;
   mentions?: Page['mentions'];
@@ -71,6 +75,7 @@ export function PageMarkdown({
 }) {
   return (
     <PageProse
+      afterTitle={afterTitle}
       className="min-w-0 overflow-x-auto break-words"
       articleRef={(node) => {
         if (node && fragment) {
@@ -79,7 +84,7 @@ export function PageMarkdown({
       }}
       markdown={markdown}
       renderLink={({ href, target, children }) => {
-        if (!target || target.kind === 'record') {
+        if (!target) {
           return (
             <ExternalLink href={href} onExternal={onExternal}>
               {children}

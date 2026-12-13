@@ -53,6 +53,8 @@ export const PageReferenceAddressSchema = z
   );
 
 export const PreviewAddressSchema = z.union([
+  CollectionAddressSchema,
+  RecordAddressSchema,
   PageReferenceAddressSchema,
   EntityAddressSchema,
   AssetAddressSchema,

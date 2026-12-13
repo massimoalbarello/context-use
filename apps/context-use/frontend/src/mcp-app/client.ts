@@ -1,10 +1,14 @@
-import { isEmbeddableAssetMedia } from '@context-use/context-use/client';
+import { type CollectionQuery, isEmbeddableAssetMedia } from '@context-use/context-use/client';
 import {
+  CollectionAddressSchema,
+  CollectionResultsSchema,
   KnowledgePageListOutputSchema,
   McpAssetSchema,
   McpAssetTransferRequestSchema,
+  McpCollectionSchema,
   McpEntitySchema,
   McpKnowledgePageSchema,
+  McpRecordSchema,
   PreviewAddressSchema,
 } from '@context-use/context-use/mcp';
 import type { App } from '@modelcontextprotocol/ext-apps';
@@ -12,11 +16,21 @@ import { z } from 'zod';
 import { internalLink } from '../lib/internal-link';
 import type { CreatePageVariables } from '../queries/pages';
 
+export type McpRecord = z.infer<typeof McpRecordSchema>;
+export type McpCollection = z.infer<typeof McpCollectionSchema>;
 export type Entity = z.infer<typeof McpEntitySchema>;
 export type Asset = z.infer<typeof McpAssetSchema>;
 export type Page = z.infer<typeof McpKnowledgePageSchema>;
 
 const resourceReaders = {
+  collection: {
+    tool: 'read_collection',
+    schema: McpCollectionSchema.transform((value) => ({ kind: 'collection', value }) as const),
+  },
+  record: {
+    tool: 'read_record',
+    schema: McpRecordSchema.transform((value) => ({ kind: 'record', value }) as const),
+  },
   page: {
     tool: 'read_knowledge_page',
     schema: McpKnowledgePageSchema.transform((value) => ({ kind: 'page', value }) as const),
@@ -105,8 +119,10 @@ export class McpAppClient {
   }
 
   async resource(address: string) {
-    const kind = internalLink(address)?.kind;
-    if (!kind || kind === 'record') {
+    const kind = CollectionAddressSchema.safeParse(address).success
+      ? 'collection'
+      : internalLink(address)?.kind;
+    if (!kind) {
       throw new Error('This resource cannot be previewed.');
     }
     if (kind === 'asset') {
@@ -115,6 +131,22 @@ export class McpAppClient {
     const reader = resourceReaders[kind];
     const result = await this.call({ name: reader.tool, args: { address } });
     return reader.schema.parse(result.structuredContent);
+  }
+
+  async queryCollection({
+    address,
+    cursor,
+    query,
+  }: {
+    address: string;
+    cursor: string | null;
+    query: CollectionQuery;
+  }) {
+    const result = await this.call({
+      name: 'query_collection',
+      args: { address, cursor: cursor ?? undefined, ...query },
+    });
+    return CollectionResultsSchema.parse(result.structuredContent);
   }
 
   async mentioningPages({

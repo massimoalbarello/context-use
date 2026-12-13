@@ -8,6 +8,7 @@ import { AssetPreviewContent } from '../components/assets/asset-preview-content'
 import { AssetPreviewFallback } from '../components/assets/asset-preview-fallback';
 import { documentPreviewBytes, MAX_DOCUMENT_PREVIEW_BYTES } from '../lib/document-preview';
 import type { Asset, McpAppClient } from './client';
+import { PreviewCollections } from './collection-preview';
 import { resourceQueryKey } from './queries';
 
 type AssetResult = Awaited<ReturnType<McpAppClient['readAsset']>>;
@@ -125,9 +126,18 @@ function PreviewMedia({
   return <DownloadPreview asset={asset} client={client} className={className} kind={kind} />;
 }
 
-export function AssetPreview({ result, client }: { result: AssetResult; client: McpAppClient }) {
+export function AssetPreview({
+  result,
+  client,
+  onOpen,
+}: {
+  result: AssetResult;
+  client: McpAppClient;
+  onOpen: (address: string) => void;
+}) {
   return (
     <AssetPreviewContent asset={result.value} heading="h1">
+      <PreviewCollections resource={result.value} onOpen={onOpen} />
       <PreviewMedia
         result={result}
         client={client}
