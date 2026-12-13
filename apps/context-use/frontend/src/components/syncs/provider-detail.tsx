@@ -9,6 +9,7 @@ import { ResourceDetailActions } from '../knowledge/resource-detail-actions';
 import { ResourceDetailHeading } from '../knowledge/resource-detail-heading';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { ApiKeySetup } from './api-key-setup';
+import { providerAuthorization } from './authorization';
 import { ManagedSyncCard } from './managed-sync-card';
 import { OAuthAppSetup } from './oauth-app-setup';
 import { ProviderAccount } from './provider-account';
@@ -26,9 +27,20 @@ export function ProviderDetail(input: {
   pending: boolean;
   error: Error | null;
   appError: Error | null;
-  authorizationFailed: boolean;
+  authorization?: 'failed' | 'connected';
 }) {
   const { provider } = input;
+  const access = providerAuthorization(provider);
+  const recovery = access.guidance
+    ? {
+        label: access.label,
+        guidance: access.guidance,
+        action: provider.apiKeySetupUrl ? 'Update API key' : 'Reauthorize account',
+        onClick: provider.apiKeySetupUrl
+          ? () => input.onTabChange('authorization')
+          : input.onReauthorize,
+      }
+    : undefined;
   return (
     <div className="grid gap-7">
       <header className="grid gap-2">
@@ -48,10 +60,7 @@ export function ProviderDetail(input: {
         </TabsList>
         <TabsContent value="sync" className="pt-7">
           <div className="grid gap-8">
-            {(provider.oauthApp &&
-              !provider.oauthApp.configured &&
-              !provider.oauthApp.automaticRegistration) ||
-            provider.account.status === 'disconnected' ? (
+            {access.setup ? (
               <div className="grid justify-items-start gap-4">
                 <Button variant="outline" onClick={() => input.onTabChange('authorization')}>
                   {provider.apiKeySetupUrl
@@ -66,6 +75,7 @@ export function ProviderDetail(input: {
                 <ManagedSyncCard
                   key={sync.key}
                   sync={sync}
+                  recovery={recovery}
                   pending={input.pending}
                   onAction={(action) => input.onAction({ key: sync.key, action })}
                 />
@@ -95,7 +105,8 @@ export function ProviderDetail(input: {
                 <ProviderAccount
                   provider={provider}
                   pending={input.pending}
-                  authorizationFailed={input.authorizationFailed}
+                  authorization={input.authorization}
+                  onResume={(key) => input.onAction({ key, action: 'resume' })}
                   onConnect={input.onConnect}
                   onReauthorize={input.onReauthorize}
                 />

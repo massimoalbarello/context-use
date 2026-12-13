@@ -1,5 +1,9 @@
 import { t } from 'elysia';
-import { MANAGED_SYNC_ACTIONS, MANAGED_SYNC_STATES } from '#backend/models/syncs/managed.ts';
+import {
+  MANAGED_SYNC_ACTIONS,
+  MANAGED_SYNC_STATES,
+  SYNC_ACCOUNT_STATUSES,
+} from '#backend/models/syncs/managed.ts';
 
 export const ProviderParamsSchema = t.Object({
   providerId: t.String({ pattern: '^[a-z][a-z0-9-]{0,63}$' }),
@@ -20,7 +24,7 @@ export const ManagedSyncListSchema = t.Array(
     ),
     account: t.Object({
       name: t.Nullable(t.String()),
-      status: t.UnionEnum(['disconnected', 'connected', 'error']),
+      status: t.UnionEnum(SYNC_ACCOUNT_STATUSES),
     }),
     syncs: t.Array(
       t.Object({
