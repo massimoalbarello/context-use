@@ -150,7 +150,7 @@ async function fixture({ automatic = true } = {}) {
   const assets = new AssetsService({
     assets: assetsRepository,
     storage,
-    faces,
+    onAssetSaved: () => faces.notifyAssetSaved(),
   });
   const entities = new EntitiesService({
     assets: assetsRepository,
@@ -197,6 +197,7 @@ async function fixture({ automatic = true } = {}) {
     syncFetch: unusedSyncFetch,
     auth,
     assetsService: assets,
+    faces,
     entitiesService: entities,
     assetTransferCapabilities: unusedAssetTransferCapabilities,
     frontendAssetsService: { routes: () => new Map(), fallback: () => null },
@@ -646,7 +647,7 @@ test.each([
       new Set(cropFiles),
     );
     expect(
-      await context.faces.images({
+      await context.entities.images({
         ownerId: OWNER,
         entityReadableId: person.readableId,
         offset: 0,
@@ -743,7 +744,7 @@ test('reprocessing retains corrections when detections move or disappear, includ
     ]),
   );
   expect(
-    (await context.faces.images({
+    (await context.entities.images({
       ownerId: OWNER,
       entityReadableId: person.readableId,
       offset: 0,
@@ -772,6 +773,33 @@ test('an incompatible embedding space cannot match even with the same dimensions
   ).toBe(true);
   await context.faces.process({ ownerId: OWNER, readableId: portrait.readableId });
   expect((await context.faces.detail(input))!.faces[0]!.entity?.readableId).toBe(person.readableId);
+});
+
+test('returning to a model queues images whose results were replaced by another model', async () => {
+  await using context = await fixture({ automatic: false });
+  const photo = await context.upload('Portrait');
+  const input = { ownerId: OWNER, readableId: photo.readableId };
+  const original = context.analyzer.model;
+  const replacement = { ...original, analysisVersion: 'test-v2', embeddingSpace: 'test-space-2' };
+
+  context.analyzer.model = replacement;
+  context.analyzer.failure = new Error('Unavailable');
+  expect(await context.faces.process(input)).toMatchObject({ state: 'failed' });
+  context.analyzer.model = original;
+  expect(await context.faces.detail(input)).toMatchObject({ state: 'ready', outdated: false });
+
+  context.analyzer.model = replacement;
+  context.analyzer.failure = null;
+  context.analyzer.next = [];
+  expect(await context.faces.process(input)).toMatchObject({ state: 'ready', faces: [] });
+  context.analyzer.model = original;
+  expect(await context.faces.detail(input)).toMatchObject({ state: 'queued', outdated: true });
+  expect(await context.repository.nextPending(original)).toEqual(input);
+
+  context.analyzer.next = [detectedFace()];
+  context.faces.startProcessing();
+  await waitForState({ faces: context.faces, readableId: photo.readableId, state: 'ready' });
+  expect((await context.faces.detail(input))?.faces).toHaveLength(1);
 });
 
 test('face reads, crops and corrections enforce asset and person ownership', async () => {
@@ -1157,7 +1185,7 @@ test('person type changes and resource archives hide stored links without erasin
     entity: null,
   });
   expect(
-    (await context.faces.images({
+    (await context.entities.images({
       ownerId: OWNER,
       entityReadableId: person.readableId,
       offset: 0,
@@ -1181,7 +1209,7 @@ test('person type changes and resource archives hide stored links without erasin
     }),
   ).toMatchObject({ state: 'archived' });
   expect(
-    (await context.faces.images({
+    (await context.entities.images({
       ownerId: OWNER,
       entityReadableId: person.readableId,
       offset: 0,
@@ -1625,7 +1653,7 @@ test('portrait-only appearances follow replacement, removal, and person archivin
   const person = await context.person();
   const input = { ownerId: OWNER, readableId: person.readableId };
   const images = () =>
-    context.faces.images({ ownerId: OWNER, entityReadableId: person.readableId, offset: 0 });
+    context.entities.images({ ownerId: OWNER, entityReadableId: person.readableId, offset: 0 });
   await context.entities.setImage({
     change: { clientName: null, message: 'Updated test context' },
     ...input,

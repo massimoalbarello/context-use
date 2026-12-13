@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { chmod, cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startBinary } from '@repo/build-tools/binary-check';
 import { StatusMap } from 'elysia';
+import { FACE_MODEL_FILES } from '#backend/lib/face-analysis/models.ts';
 import { testPasskey } from '../../packages/context-use/test/support/test-passkey.ts';
 import { prepareContextUseComparison } from '../../scripts/publish-context-use.ts';
 
@@ -19,6 +20,123 @@ function cookies(response: Response) {
     .getSetCookie()
     .map((cookie) => cookie.split(';')[0])
     .join('; ');
+}
+
+async function checkHostBundles(source: string) {
+  for (const host of ['host', 'host-custom', 'host-with-faces']) {
+    const executable = join(source, host);
+    const inputs: string[] = await Bun.file(`${executable}.inputs.json`).json();
+    const binary = Buffer.from(await Bun.file(executable).arrayBuffer());
+    const local = host === 'host-with-faces';
+    const enabled = host !== 'host';
+    if (!enabled) {
+      expect(
+        inputs.filter((path) =>
+          /\/(?:face-analysis|face-recognition|faces)(?:\/|\.ts$)|\/assets\/processing-worker\.ts$/.test(
+            path,
+          ),
+        ),
+      ).toEqual([]);
+    }
+    for (const module of ['local-analyzer', 'models', 'model-files']) {
+      expect(
+        inputs.some((path) => path.endsWith(`/lib/face-analysis/${module}.ts`)),
+        module,
+      ).toBe(local);
+    }
+    for (const marker of ['face-crops', '/face-recognition/processing', '/faces/analyze']) {
+      expect(binary.includes(marker), `${host}: ${marker}`).toBe(enabled);
+    }
+    for (const marker of [
+      'context-use-face-engine/face-analyzer',
+      ...FACE_MODEL_FILES.flatMap(({ name, sha256 }) => [name, sha256]),
+    ]) {
+      expect(binary.includes(marker), `${host}: ${marker}`).toBe(local);
+    }
+  }
+}
+
+async function analyzePortrait({
+  host,
+  cookie,
+  assetPath,
+}: {
+  host: Awaited<ReturnType<typeof startBinary>>;
+  cookie: string;
+  assetPath: string;
+}) {
+  const deadline = AbortSignal.timeout(MODEL_CHECK_TIMEOUT_MS);
+  for (;;) {
+    deadline.throwIfAborted();
+    const status = await host.request({
+      path: '/api/face-recognition/processing',
+      headers: { cookie },
+    });
+    expect(status.status).toBe(StatusMap.OK);
+    const { model, counts } = await status.json();
+    expect(model.error).toBeNull();
+    expect(counts.failed).toBe(0);
+    if (counts.ready === 1) {
+      const response = await host.request({ path: `${assetPath}/faces`, headers: { cookie } });
+      expect(response.status).toBe(StatusMap.OK);
+      const analysis = await response.json();
+      if (analysis.state === 'ready') {
+        return { model, faces: analysis.faces };
+      }
+    }
+    await Bun.sleep(MODEL_POLL_INTERVAL_MS);
+  }
+}
+
+async function savePortrait({
+  host,
+  cookie,
+}: {
+  host: Awaited<ReturnType<typeof startBinary>>;
+  cookie: string;
+}) {
+  const form = new FormData();
+  form.set('name', 'Portrait');
+  form.set('changeMessage', 'Upload a portrait');
+  const photo = Bun.file(
+    join(import.meta.dir, '../../fixtures/context-use-demo/fixtures/assets/steve-jobs-2010.jpg'),
+  );
+  form.set('file', photo, 'portrait.jpg');
+  const upload = await host.request({
+    path: '/api/assets',
+    method: 'POST',
+    headers: { origin, cookie },
+    body: form,
+  });
+  expect(upload.status).toBe(StatusMap.Created);
+  const asset = await upload.json();
+  expect(asset).toMatchObject({ mediaType: 'image/jpeg', depicts: [] });
+
+  const headers = { origin, cookie, 'content-type': 'application/json' };
+  const create = await host.request({
+    path: '/api/entities',
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      name: 'Steve Jobs',
+      entityType: 'person',
+      description: 'Apple co-founder',
+      changeMessage: 'Create a person',
+    }),
+  });
+  expect(create.status).toBe(StatusMap.Created);
+  const person = await create.json();
+  const personPath = `/api/entities/${person.readableId}`;
+  const selected = await host.request({
+    path: `${personPath}/image`,
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ assetReadableId: asset.readableId, changeMessage: 'Select a portrait' }),
+  });
+  expect(selected.status).toBe(StatusMap.OK);
+  const images = await host.request({ path: `${personPath}/images`, headers: { cookie } });
+  expect(await images.json()).toMatchObject({ items: [{ readableId: asset.readableId }] });
+  return { assetPath: `/api/assets/${asset.readableId}`, personId: person.readableId };
 }
 
 test('a new beta number alone leaves the packed contents identical to the previous release', async () => {
@@ -55,7 +173,7 @@ test('a new beta number alone leaves the packed contents identical to the previo
 });
 
 test(
-  'the packed library supports a DOM-only frontend and a persistent Bun host without Open Sync',
+  'the packed library supports a DOM-only frontend and a persistent Bun host with optional face recognition and no Open Sync',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cu-pkg-'));
     const source = join(directory, 'source');
@@ -93,7 +211,7 @@ test(
       };
       expect(lock.packages).not.toHaveProperty('@context-use/open-sync');
       expect(lock.packages).not.toHaveProperty('@oomol-lab/open-connector');
-      await Bun.$`bun run --bun tsc --noEmit --strict --skipLibCheck --module preserve --target esnext --allowImportingTsExtensions main.ts build.ts`
+      await Bun.$`bun run --bun tsc --noEmit --strict --skipLibCheck --module preserve --target esnext --allowImportingTsExtensions main.ts custom.ts with-faces.ts build.ts`
         .cwd(source)
         .quiet();
       const entry = join(source, 'main.ts');
@@ -106,13 +224,21 @@ test(
       {
         await using host = await startBinary({ executable: entry, cwd: runtime });
         expect(await readdir(join(runtime, 'data'))).not.toContain('open-sync');
-        for (const path of ['/api/syncs/managed', '/api/open-sync/oauth/callback']) {
+        for (const path of [
+          '/api/syncs/managed',
+          '/api/open-sync/oauth/callback',
+          '/api/face-recognition/settings',
+          '/api/assets/example/faces',
+        ]) {
           expect((await host.request({ path })).status).toBe(StatusMap['Not Found']);
         }
         const spec = await (await host.request({ path: '/openapi/json' })).json();
         expect(spec.paths['/api/records'].post).toBeDefined();
         expect(
-          Object.keys(spec.paths).filter((path) => /^\/api\/(open-sync|syncs)\//.test(path)),
+          Object.keys(spec.paths).filter(
+            (path) =>
+              /^\/api\/(open-sync|syncs|face-recognition)\//.test(path) || path.includes('/faces'),
+          ),
         ).toEqual([]);
         expect(await (await host.request({ path: '/' })).text()).toBe('External host');
         expect(await (await host.request({ path: '/robots.txt' })).text()).toBe(
@@ -217,8 +343,13 @@ test(
         await host.stop();
       }
       await Bun.$`bun run build.ts`.cwd(source).quiet();
+      await checkHostBundles(source);
       const executable = join(runtime, 'host');
       await cp(join(source, 'host'), executable);
+      const custom = join(runtime, 'host-custom');
+      await cp(join(source, 'host-custom'), custom);
+      const withFaces = join(runtime, 'host-with-faces');
+      await cp(join(source, 'host-with-faces'), withFaces);
       await rm(source, { recursive: true });
       // An existing sync store must not enable sync or be opened by the host.
       const syncDirectory = join(runtime, 'data/open-sync');
@@ -248,29 +379,53 @@ test(
       expect((await binary.request({ path: '/mcp', method: 'POST' })).status).toBe(
         StatusMap.Unauthorized,
       );
+      const { assetPath, personId } = await savePortrait({ host: binary, cookie });
       const check = await binary.request({
         path: '/api/face-recognition/model/check',
         method: 'POST',
         headers: { origin, cookie },
       });
-      expect(check.status).toBe(StatusMap.OK);
-      const deadline = AbortSignal.timeout(MODEL_CHECK_TIMEOUT_MS);
-      for (;;) {
-        deadline.throwIfAborted();
-        const status = await binary.request({
-          path: '/api/face-recognition/processing',
-          headers: { cookie },
-        });
-        expect(status.status).toBe(StatusMap.OK);
-        const { model } = await status.json();
-        expect(model.error).toBeNull();
-        if (model.state === 'ready') {
-          expect(model.downloaded).toBe(true);
-          break;
-        }
-        await Bun.sleep(MODEL_POLL_INTERVAL_MS);
-      }
+      expect(check.status).toBe(StatusMap['Not Found']);
       await binary.stop();
+      expect(await readdir(join(runtime, 'data'))).not.toContain('face-crops');
+      await expect(stat(join(runtime, 'data/runtime/face-analysis'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+
+      // A different analyzer can process the saved image without the local runtime or weights.
+      await using replacement = await startBinary({ executable: custom, cwd: runtime });
+      expect(await analyzePortrait({ host: replacement, cookie, assetPath })).toMatchObject({
+        model: { name: 'Fixture analyzer', downloaded: false },
+        faces: [],
+      });
+      await replacement.stop();
+      expect(await Bun.file(join(runtime, 'data/analyzer-closed')).text()).toBe('Fixture analyzer');
+      await expect(stat(join(runtime, 'data/runtime/face-analysis'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+
+      // Switching to the local model picks up the same saved image without a second upload.
+      await using enabled = await startBinary({
+        executable: withFaces,
+        cwd: runtime,
+        env: { XDG_CACHE_HOME: join(runtime, 'empty-cache') },
+      });
+      expect(await analyzePortrait({ host: enabled, cookie, assetPath })).toMatchObject({
+        model: { state: 'ready', downloaded: true },
+        faces: [{ entity: { readableId: personId } }],
+      });
+      await enabled.stop();
+
+      // Cached weights must not opt the default host back in.
+      await using reopened = await startBinary({ executable, cwd: runtime });
+      expect(
+        (await reopened.request({ path: `${assetPath}/faces`, headers: { cookie } })).status,
+      ).toBe(StatusMap['Not Found']);
+      const asset = await reopened.request({ path: assetPath, headers: { cookie } });
+      expect(await asset.json()).toMatchObject({
+        depicts: [{ entity: { readableId: personId } }],
+      });
+      await reopened.stop();
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

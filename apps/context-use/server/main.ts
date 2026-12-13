@@ -1,4 +1,5 @@
 import { createContextUse, maxRequestBodySize } from '@context-use/context-use';
+import { faceRecognition } from '@context-use/context-use/face-recognition';
 import { openSync } from '@context-use/context-use/open-sync';
 import { createDashboardApp } from './app.ts';
 import { loadEnv } from './env.ts';
@@ -16,6 +17,7 @@ const context = await createContextUse({
   nibrunHostname: env.NIBRUN_HOSTNAME,
   authPages,
   publicSite: { ...dashboardPublicSite, siteName: env.PUBLIC_SITE_NAME },
+  faceRecognition: faceRecognition(),
   sync: openSync({ providerLocation: syncProviderLocation }),
   registerMcpApp,
 });

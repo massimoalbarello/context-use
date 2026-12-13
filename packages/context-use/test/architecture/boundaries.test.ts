@@ -237,17 +237,17 @@ test(
 );
 
 test(
-  'shared portrait cleanup remains allowed inside the entity transaction',
+  'the entity transaction owns portrait cleanup independently of the recognition repository',
   async () => {
     const violations = await checkImports({
-      'src/repositories/faces/portrait-links.ts': DECLARATIONS,
+      'src/repositories/entities/portrait-links.ts': DECLARATIONS,
       'src/repositories/entities/repository.ts':
-        "import { Implementation } from '../faces/portrait-links.ts';",
-      'src/repositories/pages/repository.ts':
-        "import { Implementation } from '../faces/portrait-links.ts';",
+        "import { Implementation } from './portrait-links.ts';",
+      'src/repositories/faces/repository.ts':
+        "import { Implementation } from '../entities/portrait-links.ts';",
     });
     expect(violations.map(({ from, rule }) => [from, rule.name])).toEqual([
-      [`${SOURCE}repositories/pages/repository.ts`, 'portrait-cleanup-stays-with-its-transaction'],
+      [`${SOURCE}repositories/faces/repository.ts`, 'repository-capabilities-stay-independent'],
     ]);
   },
   CHECK_TIMEOUT_MS,

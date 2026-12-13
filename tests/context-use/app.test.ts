@@ -10,7 +10,6 @@ import type { KnowledgeProfilesServiceContract } from '#backend/services/knowled
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
 import type { FrontendAssetsServiceContract } from '../../apps/context-use/server/frontend-assets/service.ts';
 import {
-  unusedAssetFacesService,
   unusedHistoryService,
   unusedManagedSyncsService,
   unusedPublicationApprovalService,
@@ -55,7 +54,6 @@ test('createApp uses supplied dependencies without production bootstrap', async 
   };
   const assetsService: AssetsServiceContract = {
     preview: unexpectedCall,
-    faces: unusedAssetFacesService,
     create: unexpectedCall,
     list: unexpectedCall,
     detail: unexpectedCall,
@@ -66,6 +64,7 @@ test('createApp uses supplied dependencies without production bootstrap', async 
   };
   const entitiesService: EntitiesServiceContract = {
     preview: unexpectedCall,
+    images: unexpectedCall,
     setImage: unexpectedCall,
     removeImage: unexpectedCall,
     create: unexpectedCall,

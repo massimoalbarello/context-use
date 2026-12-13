@@ -23,7 +23,6 @@ import { OwnerRegistrationService } from '#backend/services/owner-registration/s
 import type { FrontendAssetsServiceContract } from '../../../../apps/context-use/server/frontend-assets/service.ts';
 import {
   unusedApiKeysService,
-  unusedAssetFacesService,
   unusedHistoryService,
   unusedManagedSyncsService,
   unusedPublicationApprovalService,
@@ -134,7 +133,6 @@ async function withAssetsApp(
       retrievalService: retrieval,
       auth,
       assetsService: new AssetsService({
-        faces: unusedAssetFacesService,
         assets: assetsRepository,
         storage,
       }),
@@ -142,7 +140,6 @@ async function withAssetsApp(
       frontendAssetsService,
       entitiesService: new EntitiesService({
         assets: assetsRepository,
-        onPersonPortraitAvailable: unusedAssetFacesService.preparePortrait,
         entities: new EntitiesRepository(database),
       }),
       healthService: new HealthService(new HealthRepository(database)),

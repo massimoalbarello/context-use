@@ -230,6 +230,11 @@ export interface ICreateCollectionResult {
     readable_id: string | null;
 }
 
+/** Result of query `ReadActivePortraitReference`. */
+export interface IReadActivePortraitReferenceResult {
+    faceId: string;
+}
+
 /** Result of query `CreateEntity`. */
 export interface ICreateEntityResult {
     id: string;
@@ -272,6 +277,21 @@ export interface IListEntitiesResult {
 /** Result of query `CountEntities`. */
 export interface ICountEntitiesResult {
     total: number;
+}
+
+/** Result of query `ListPersonImages`. */
+export interface IListPersonImagesResult {
+    id: string;
+    readableId: string;
+    name: string;
+    publicId: string | null;
+    publishedAt: string | null;
+    archivedAt: string | null;
+    mediaType: string;
+    extension: string | null;
+    sizeBytes: number;
+    createdAt: string;
+    updatedAt: string;
 }
 
 /** Result of query `FindEntity`. */
@@ -358,11 +378,6 @@ export interface IListActiveEntityMentioningPagesResult {
     publishedRevisionNumber: number | null;
     createdAt: string;
     updatedAt: string;
-}
-
-/** Result of query `ReadActivePortraitReference`. */
-export interface IReadActivePortraitReferenceResult {
-    faceId: string;
 }
 
 /** Result of query `ReadFaceObservations`. */
@@ -489,21 +504,6 @@ export interface IFaceAssetBatchResult {
     id: string;
     readableId: string;
     mediaType: string;
-}
-
-/** Result of query `ListPersonImages`. */
-export interface IListPersonImagesResult {
-    id: string;
-    readableId: string;
-    name: string;
-    publicId: string | null;
-    publishedAt: string | null;
-    archivedAt: string | null;
-    mediaType: string;
-    extension: string | null;
-    sizeBytes: number;
-    createdAt: string;
-    updatedAt: string;
 }
 
 /** Result of query `PingDatabase`. */
@@ -1316,9 +1316,11 @@ export interface Queries {
     ListCollections: IListCollectionsResult;
     FindCollectionMember: IFindCollectionMemberResult;
     CreateCollection: ICreateCollectionResult;
+    ReadActivePortraitReference: IReadActivePortraitReferenceResult;
     CreateEntity: ICreateEntityResult;
     ListEntities: IListEntitiesResult;
     CountEntities: ICountEntitiesResult;
+    ListPersonImages: IListPersonImagesResult;
     FindEntity: IFindEntityResult;
     UpdateEntityIdentity: IUpdateEntityIdentityResult;
     FindEntityImagePublicationTarget: IFindEntityImagePublicationTargetResult;
@@ -1328,7 +1330,6 @@ export interface Queries {
     FindEntityUnarchiveBlockers: IFindEntityUnarchiveBlockersResult;
     FindEntityArchiveTarget: IFindEntityArchiveTargetResult;
     ListActiveEntityMentioningPages: IListActiveEntityMentioningPagesResult;
-    ReadActivePortraitReference: IReadActivePortraitReferenceResult;
     ReadFaceObservations: IReadFaceObservationsResult;
     ReadFaceAnalysis: IReadFaceAnalysisResult;
     ReadAssetFaceViews: IReadAssetFaceViewsResult;
@@ -1344,7 +1345,6 @@ export interface Queries {
     RetireCorrectedFaceReferences: IRetireCorrectedFaceReferencesResult;
     ReadFaceThreshold: IReadFaceThresholdResult;
     FaceAssetBatch: IFaceAssetBatchResult;
-    ListPersonImages: IListPersonImagesResult;
     PingDatabase: IPingDatabaseResult;
     ListResourceHistory: IListResourceHistoryResult;
     SearchHypermedia: ISearchHypermediaResult;

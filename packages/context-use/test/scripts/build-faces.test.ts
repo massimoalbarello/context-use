@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { FACE_ENGINE_ASSET_FOLDER } from '#backend/lib/embedded-folders.ts';
 import { getContextUseBuildOptions } from '../../build.ts';
+import { faceRecognitionBuild } from '../../scripts/shared/build-face-recognition.ts';
 
 const backend = resolve(import.meta.dir, '../..');
 const EXECUTABLE_MODE = 0o755;
@@ -119,7 +120,9 @@ test('the build helper omits the analyzer by default and can embed a supplied ex
   try {
     const input = join(root, 'custom-engine');
     await Bun.write(input, 'supplied analyzer');
-    const build = await getContextUseBuildOptions({ faceAnalyzerPath: input });
+    const build = await getContextUseBuildOptions({
+      faceRecognition: faceRecognitionBuild({ faceAnalyzerPath: input }),
+    });
     try {
       const folder = build.assets.find((path) => basename(path) === FACE_ENGINE_ASSET_FOLDER);
       expect(await Bun.file(join(folder!, 'face-analyzer')).text()).toBe('supplied analyzer');

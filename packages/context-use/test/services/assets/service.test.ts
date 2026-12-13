@@ -5,7 +5,6 @@ import { MAX_ASSET_BYTES, MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/m
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { withRecordTestDatabase } from '../../repositories/records/database.ts';
-import { unusedAssetFacesService } from '../../support/app.ts';
 
 test('uploads and imports enforce the same asset rules before reading bytes or saving', async () => {
   await withRecordTestDatabase({
@@ -14,7 +13,7 @@ test('uploads and imports enforce the same asset rules before reading bytes or s
       const assets = new AssetsService({
         assets: new AssetsRepository(input.database),
         storage: createLocalStorage(input),
-        faces: { ...unusedAssetFacesService, notifyAssetSaved: wake },
+        onAssetSaved: wake,
       });
       const scope = { ownerId: OWNER_USER_ID, change: { clientName: null, message: 'Upload' } };
       const file = new Blob(['asset']);
@@ -62,7 +61,7 @@ test('both entry points notify after saving, and notification failures cannot de
       const assets = new AssetsService({
         assets: new AssetsRepository(input.database),
         storage: createLocalStorage(input),
-        faces: { ...unusedAssetFacesService, notifyAssetSaved: wake },
+        onAssetSaved: wake,
       });
       const scope = { ownerId: OWNER_USER_ID, change: { clientName: null, message: 'Upload' } };
       const file = new Blob(['asset']);
@@ -117,7 +116,6 @@ test('asset reads stay file-backed and reject missing or truncated content; impo
       const assets = new AssetsService({
         assets: new AssetsRepository(input.database),
         storage,
-        faces: unusedAssetFacesService,
       });
       const scope = { ownerId: OWNER_USER_ID, readableId: 'verified' };
       await assets.create({

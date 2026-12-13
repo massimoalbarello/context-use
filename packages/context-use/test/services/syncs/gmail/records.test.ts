@@ -10,7 +10,6 @@ import { AssetsService } from '#backend/services/assets/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
 import { localRecordDestination } from '#backend/services/syncs/destinations/local/definition.ts';
 import { withRecordTestDatabase } from '../../../repositories/records/database.ts';
-import { unusedAssetFacesService } from '../../../support/app.ts';
 import {
   account,
   attachedMessage,
@@ -36,7 +35,6 @@ test('Gmail updates one conversation per sync and keeps earlier imports when a s
       const assets = new AssetsService({
         assets: new AssetsRepository(input.database),
         storage,
-        faces: unusedAssetFacesService,
       });
       const destination = localRecordDestination({
         ownerId: OWNER_USER_ID,

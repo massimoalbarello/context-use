@@ -20,8 +20,6 @@ import {
 import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts';
 import type { AssetsRepositoryContract } from '#backend/repositories/assets/repository.ts';
 
-import type { AssetFacesServiceContract } from './faces.ts';
-
 export type AssetImportResult =
   | { state: 'ready'; readableId: string }
   | { state: 'conflict' }
@@ -52,20 +50,20 @@ function assetValidationError(input: { name: string; sizeBytes: number }): strin
 }
 
 export class AssetsService {
-  readonly faces: AssetFacesServiceContract;
+  private readonly onAssetSaved?: () => void;
   private readonly assets: AssetsRepositoryContract;
   private readonly storage: StorageClient;
 
   constructor({
     assets,
     storage,
-    faces,
+    onAssetSaved,
   }: {
     assets: AssetsRepositoryContract;
-    faces: AssetFacesServiceContract;
+    onAssetSaved?: () => void;
     storage: StorageClient;
   }) {
-    this.faces = faces;
+    this.onAssetSaved = onAssetSaved;
     this.assets = assets;
     this.storage = storage;
   }
@@ -221,7 +219,7 @@ export class AssetsService {
       await this.storage.delete(storageKey);
       return null;
     }
-    this.faces.notifyAssetSaved();
+    this.onAssetSaved?.();
     return created;
   }
 
@@ -258,7 +256,7 @@ export class AssetsService {
       unarchivedAt: new Date().toISOString(),
     });
     if (result.state === 'unarchived') {
-      this.faces.notifyAssetSaved();
+      this.onAssetSaved?.();
     }
     return result;
   }
@@ -288,13 +286,5 @@ export class AssetsService {
 
 export type AssetsServiceContract = Pick<
   AssetsService,
-  | 'create'
-  | 'list'
-  | 'detail'
-  | 'preview'
-  | 'updateName'
-  | 'archive'
-  | 'unarchive'
-  | 'content'
-  | 'faces'
+  'create' | 'list' | 'detail' | 'preview' | 'updateName' | 'archive' | 'unarchive' | 'content'
 >;

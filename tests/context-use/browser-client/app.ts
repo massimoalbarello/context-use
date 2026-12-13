@@ -1,5 +1,6 @@
 import {
   type ContextUseApi,
+  type ContextUseApiWithFaceRecognition,
   type ContextUseApiWithSync,
   type PasskeyChange,
   type PasskeyChangePlugin,
@@ -11,6 +12,7 @@ import { treaty } from '@elysiajs/eden';
 import { createAuthClient, InferPlugin } from 'better-auth/client';
 
 const api = treaty<ContextUseApi>(location.origin);
+const faceApi = treaty<ContextUseApiWithFaceRecognition>(location.origin);
 const syncApi = treaty<ContextUseApiWithSync>(location.origin);
 const auth = createAuthClient({ plugins: [InferPlugin<PasskeyChangePlugin>()] });
 
@@ -29,6 +31,13 @@ export function entityHeading(entity: unknown) {
 }
 
 export const publicPage = publicResourcePath({ kind: 'page', publicId: 'example' });
+
+export const faceSettings = faceApi.api['face-recognition'].settings.get;
+export const assetFaces = faceApi.api.assets({ assetReadableId: 'portrait' }).faces.get;
+// @ts-expect-error The default host has no face recognition settings.
+export type MissingFaceSettings = (typeof api.api)['face-recognition'];
+// @ts-expect-error Uploaded images need no face analysis.
+export const missingFaces = api.api.assets({ assetReadableId: 'portrait' }).faces;
 
 export const listSyncs = syncApi.api.syncs.managed.get;
 // @ts-expect-error Hosts without sync do not expose managed providers.
