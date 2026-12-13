@@ -1,5 +1,6 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import { type ChangeContext, changedText } from '#backend/models/history/model.ts';
 import type { KnowledgePageSummary } from '#backend/models/knowledge-pages/model.ts';
 import { InvalidRecordAssetError, type RecordAssetUsage } from '#backend/models/records/assets.ts';
@@ -17,6 +18,7 @@ import {
 } from '#backend/models/records/model.ts';
 import { recordSearchText } from '#backend/models/records/search.ts';
 import type { Queries } from '#backend/queries.gen.ts';
+import { resourceMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
 
@@ -46,7 +48,7 @@ export interface RecordsRepositoryContract {
   findResource(input: {
     ownerId: string;
     readableId: string;
-  }): Promise<(StoredRecord & { backlinks: KnowledgePageSummary[] }) | null>;
+  }): Promise<(StoredRecord & ResourceMemberships & { backlinks: KnowledgePageSummary[] }) | null>;
 }
 export type RecordPublication = { result: RecordWriteResult; committed: boolean };
 function recordSummaryFrom(
@@ -397,11 +399,11 @@ export class RecordsRepository implements RecordsRepositoryContract {
   }: {
     ownerId: string;
     readableId: string;
-  }): Promise<(StoredRecord & { backlinks: KnowledgePageSummary[] }) | null> {
+  }): Promise<(StoredRecord & ResourceMemberships & { backlinks: KnowledgePageSummary[] }) | null> {
     return await this.serialize(async () => {
       const rows = await this.sql.FindRecordResource`
         /* @notNull title provider readableId kind sourceId storageKey contentHash sizeBytes createdAt updatedAt */
-        select record."public_id" as "publicId", record."published_at" as "publishedAt",
+        select record."public_id" as "publicId", record."published_at" as "publishedAt",record."collections",
           record."title", record."provider", record."source_created_at" as "sourceCreatedAt",
           record."source_updated_at" as "sourceUpdatedAt",
           record."source_occurred_at" as "sourceOccurredAt",
@@ -419,6 +421,7 @@ export class RecordsRepository implements RecordsRepositoryContract {
       return row
         ? {
             ...recordSummaryFrom(row),
+            ...(await resourceMemberships({ db: this.sql, ownerId, raw: row.collections })),
             backlinks: await this.listBacklinks({ ownerId, readableId }),
             storageKey: row.storageKey,
             contentHash: row.contentHash,

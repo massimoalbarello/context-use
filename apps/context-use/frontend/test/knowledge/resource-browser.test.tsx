@@ -73,8 +73,12 @@ async function renderResourceBrowser({
     updatedAt: timestamp,
     usages: [],
     depicts: [],
+    collections: null,
+    collectionDefinitions: [],
   };
   const record: ContextRecord = {
+    collections: null,
+    collectionDefinitions: [],
     publishedAt: null,
     readableId: 'research',
     title: 'Research notes',

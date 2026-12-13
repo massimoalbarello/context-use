@@ -88,3 +88,8 @@ export function patchMemberships({
   }
   return { state: 'valid', collections: next.size ? Object.fromEntries(next) : null };
 }
+
+export interface ResourceMemberships {
+  collections: ResourceCollections;
+  collectionDefinitions: Collection[];
+}

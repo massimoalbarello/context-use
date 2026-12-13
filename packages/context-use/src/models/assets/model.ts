@@ -2,6 +2,7 @@ import type { EntityReference } from '#backend/models/entities/model.ts';
 import type { KnowledgePageSummary } from '#backend/models/knowledge-pages/model.ts';
 import type { PublicationStatus } from '#backend/models/publications/model.ts';
 import type { ResourceArchiveState } from '#backend/models/resource-archiving/model.ts';
+import type { ResourceMemberships } from '../collections/membership.ts';
 
 const BYTES_PER_KIBIBYTE = 1024;
 const KIBIBYTES_PER_MEBIBYTE = 1024;
@@ -46,7 +47,7 @@ export type AssetImport = Pick<
   'ownerId' | 'readableId' | 'name' | 'sizeBytes' | 'contentHash'
 >;
 
-export interface Asset extends AssetSummary {
+export interface Asset extends AssetSummary, ResourceMemberships {
   usages: AssetUsage[];
   depicts: Array<{ entity: EntityReference; source: 'detected' | 'confirmed' }>;
 }

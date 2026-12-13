@@ -31,7 +31,7 @@ import {
   ResourceStatusSchema,
 } from '#backend/routes/api/resource-archiving/state-model.ts';
 import { ChangeMessageSchema } from '../../change-message.ts';
-import { CollectionResponse, PropertiesResponse } from '../collections/model.ts';
+import { membershipResponse, memberships } from '../collections/model.ts';
 
 export const KnowledgePageSummarySchema = t.Object({
   archivedAt: ArchivedAtSchema,
@@ -75,10 +75,6 @@ const KnowledgePageRecordReferenceSchema = t.Object({
   available: t.Boolean(),
 });
 
-const memberships = {
-  collections: t.Nullable(t.Record(t.String(), PropertiesResponse)),
-  collectionDefinitions: t.Array(CollectionResponse),
-};
 export const KnowledgePageSchema = t.Object({
   ...KnowledgePageSummarySchema.properties,
   ...memberships,
@@ -169,8 +165,7 @@ function pageRevisionResponse(revision: KnowledgePageRevisionSummary) {
 export function knowledgePageResponse(page: KnowledgePage) {
   return {
     ...pageSummaryResponse(page),
-    collections: page.collections,
-    collectionDefinitions: page.collectionDefinitions,
+    ...membershipResponse(page),
     markdown: page.markdown,
     mentions: page.mentions.map(entityResponse),
     references: page.references.map(pageReferenceResponse),
@@ -187,8 +182,7 @@ export function knowledgePageResponse(page: KnowledgePage) {
 export function knowledgePagePreviewResponse(page: KnowledgePagePreview) {
   return {
     ...pageSummaryResponse(page),
-    collections: page.collections,
-    collectionDefinitions: page.collectionDefinitions,
+    ...membershipResponse(page),
     markdown: page.markdown,
     mentions: page.mentions.map(entityResponse),
     recordReferences: page.recordReferences.map(recordReferenceResponse),

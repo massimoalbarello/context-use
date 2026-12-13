@@ -9,6 +9,7 @@ import {
   PublicationSchema,
   PublicationVisibilitySchema,
 } from '#backend/routes/api/publications/model.ts';
+import { membershipResponse, memberships } from '../collections/model.ts';
 
 export const RecordSummarySchema = t.Object({
   publishedAt: PublicationSchema.properties.publishedAt,
@@ -31,6 +32,7 @@ export const RecordSummarySchema = t.Object({
 
 export const RecordSchema = t.Object({
   ...RecordSummarySchema.properties,
+  ...memberships,
   body: t.String(),
   backlinks: t.Array(KnowledgePageSummarySchema),
 });
@@ -79,6 +81,7 @@ export function recordSummaryResponse(record: RecordSummary) {
 export function recordResponse(record: RecordResource) {
   return {
     ...recordSummaryResponse(record),
+    ...membershipResponse(record),
     body: record.body,
     backlinks: record.backlinks.map(pageSummaryResponse),
   };

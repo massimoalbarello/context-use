@@ -16,6 +16,7 @@ import {
   mcpKnowledgePageSummary,
 } from '#backend/routes/mcp/pages/model.ts';
 import { McpPublicationSchema, mcpPublication } from '#backend/routes/mcp/publications/model.ts';
+import { McpMembershipFields, mcpMemberships } from '../collections/model.ts';
 
 export const McpAssetSummarySchema = z.object({
   address: AssetAddressSchema,
@@ -52,6 +53,7 @@ const McpAssetUsageSchema = z.union([
 ]);
 
 export const McpAssetSchema = McpAssetSummarySchema.extend({
+  ...McpMembershipFields,
   usages: z.array(McpAssetUsageSchema),
   depicts: z.array(
     z.object({ entity: McpEntityReferenceSchema, source: z.enum(['detected', 'confirmed']) }),
@@ -100,6 +102,7 @@ export function mcpAssetUsage(usage: AssetUsage) {
 export function mcpAsset(asset: Asset) {
   return {
     ...mcpAssetSummary(asset),
+    ...mcpMemberships(asset),
     usages: asset.usages.map(mcpAssetUsage),
     depicts: asset.depicts.map(({ entity, source }) => ({
       entity: mcpEntityReference(entity),

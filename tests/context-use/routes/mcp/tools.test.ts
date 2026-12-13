@@ -746,6 +746,8 @@ test('record search previews have exact owner-scoped read paths without imported
                 ...record,
                 body: markdown,
                 backlinks: [page],
+                collections: null,
+                collectionDefinitions: [],
               }
             : null,
         );

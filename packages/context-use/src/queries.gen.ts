@@ -75,6 +75,7 @@ export interface IFindAssetResult {
     ownerId: string;
     readableId: string;
     name: string;
+    collections: string | null;
     publicId: string | null;
     publishedAt: string | null;
     archivedAt: string | null;
@@ -98,6 +99,7 @@ export interface IUpdateAssetNameResult {
     ownerId: string;
     readableId: string;
     name: string;
+    collections: string | null;
     publicId: string | null;
     publishedAt: string | null;
     archivedAt: string | null;
@@ -1258,6 +1260,7 @@ export interface IRecordFilterOptionsResult {
 export interface IFindRecordResourceResult {
     publicId: string | null;
     publishedAt: string | null;
+    collections: string | null;
     title: string;
     provider: string;
     sourceCreatedAt: string | null;
