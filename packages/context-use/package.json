@@ -34,6 +34,7 @@
     "cron.ts",
     "native/faces",
     "scripts/build-faces.ts",
+    "scripts/index-collections.ts",
     "scripts/shared/build-face-recognition.ts",
     "scripts/shared/build-sync.ts",
     "scripts/shared/build-assets.ts"

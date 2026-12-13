@@ -53,7 +53,10 @@ export {
 } from '#backend/models/entities/model.ts';
 export type { AssetFaces } from '#backend/models/faces/model.ts';
 export { MAX_CHANGE_MESSAGE_LENGTH } from '#backend/models/history/model.ts';
-export { MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH } from '#backend/models/hypermedia-retrieval/model.ts';
+export {
+  LINKABLE_RESOURCE_TYPES,
+  MAX_HYPERMEDIA_SEARCH_QUERY_LENGTH,
+} from '#backend/models/hypermedia-retrieval/model.ts';
 export {
   type KnowledgePageIntervalFilter,
   MAX_KNOWLEDGE_PAGE_TITLE_LENGTH,

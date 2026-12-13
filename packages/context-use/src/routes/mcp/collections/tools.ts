@@ -1,7 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CollectionsPatch, ResourceCollections } from '#backend/models/collections/membership.ts';
-import { MAX_TITLE } from '#backend/models/collections/model.ts';
 import { CollectionQuerySchema } from '#backend/models/collections/query.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
@@ -86,7 +85,7 @@ export function registerCollectionTools({
     {
       title: 'Create collection',
       description:
-        'Create a private collection only when the user explicitly requests a new collection. Check list_collections first to avoid duplicates. Never create one automatically when saving a resource. Describe which entities, pages, assets or records belong. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
+        'Create a private collection only when the user explicitly requests a new collection. Check search_hypermedia for duplicates using resourceTypes ["collection"]. Never create one automatically when saving a resource. Describe which entities, pages, assets or records belong. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
       inputSchema: CreateCollectionSchema,
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -149,24 +148,18 @@ export function registerCollectionTools({
     {
       title: 'List collections',
       description:
-        'Find existing private collections by title or description before saving resources. Search by a short topic or omit search to browse. Use the description, ordered properties and active member count to assess fit. Repeat the same search with nextCursor to continue.',
-      inputSchema: McpListInputSchema.extend({
-        search: z.string().trim().max(MAX_TITLE).optional(),
-      }),
+        'Browse private collections in title order with their descriptions, property definitions and active member counts. Pass nextCursor unchanged to continue. Use search_hypermedia to find collections by topic.',
+      inputSchema: McpListInputSchema,
       outputSchema: CollectionListSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
     },
-    async ({ cursor, limit = DEFAULT_MCP_LIST_LIMIT, search }) => {
-      const scope = search
-        ? new Bun.CryptoHasher('sha256').update(search).digest('hex')
-        : undefined;
-      const decoded = decodeMcpCursor({ cursor, list: 'collections', scope });
+    async ({ cursor, limit = DEFAULT_MCP_LIST_LIMIT }) => {
+      const decoded = decodeMcpCursor({ cursor, list: 'collections' });
       if (decoded.state === 'invalid') {
         return invalidCursor();
       }
       const page = await collectionsService.list({
         ownerId,
-        search,
         limit,
         offset: decoded.offset,
       });
@@ -176,7 +169,7 @@ export function registerCollectionTools({
           memberCount: item.memberCount,
         })),
         total: page.total,
-        nextCursor: encodeMcpCursor({ list: 'collections', scope, offset: page.nextOffset }),
+        nextCursor: encodeMcpCursor({ list: 'collections', offset: page.nextOffset }),
       });
     },
   );
@@ -254,7 +247,7 @@ export function registerCollectionTools({
     {
       title: 'Update resource collections',
       description:
-        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use the collection readableId from list_collections as the key with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use the collection readableId as the key with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
       inputSchema: z.object({
         address: MemberAddressSchema,
         collections: CollectionsPatch,

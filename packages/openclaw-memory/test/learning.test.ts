@@ -114,7 +114,7 @@ async function fixture() {
     toolNames: [
       'context_use_create_knowledge_page',
       'context_use_archive_entity',
-      'context_use_list_collections',
+      'context_use_search_hypermedia',
       'context_use_update_resource_collections',
       'context_use_create_collection',
     ],
@@ -251,7 +251,7 @@ test('workers cannot recurse, cross agents, perform external actions, or run aft
   }
   for (const toolName of [
     'context_use_create_knowledge_page',
-    'context_use_list_collections',
+    'context_use_search_hypermedia',
     'context_use_update_resource_collections',
   ]) {
     expect(f.hook('before_tool_call', { toolName }, worker)).toBeUndefined();

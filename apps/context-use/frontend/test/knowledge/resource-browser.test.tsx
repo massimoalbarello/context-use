@@ -175,12 +175,21 @@ async function renderResourceBrowser({
   const collectionUpdates: unknown[] = [];
   let failedResource = false;
   let pendingMilestones: Promise<void> | undefined;
-  function collectionsResponse(url: URL) {
-    const search = url.searchParams.get('search') ?? '';
-    const items = [{ ...collection, memberCount: 5 }].filter(
-      (item) => item.title.includes(search) || item.description?.includes(search),
-    );
-    return { items, total: items.length, nextOffset: null };
+  function searchResponse(url: URL) {
+    const match =
+      url.searchParams.get('resourceTypes') === 'collection' &&
+      url.searchParams.get('query') === 'launches';
+    const results = match
+      ? [
+          {
+            resourceType: 'collection',
+            collection,
+            address: 'context-use://collection/projects',
+            matchExcerpt: null,
+          },
+        ]
+      : [];
+    return { results, totalMatches: results.length, truncated: false };
   }
   function resourceResponse(url: URL) {
     if (url.pathname.startsWith('/api/publications/')) {
@@ -211,8 +220,12 @@ async function renderResourceBrowser({
       );
     }
     const responses: Record<string, unknown> = {
-      '/api/hypermedia/search': { results: [], totalMatches: 0 },
-      '/api/collections': collectionsResponse(url),
+      '/api/hypermedia/search': searchResponse(url),
+      '/api/collections': {
+        items: [{ ...collection, memberCount: 5 }],
+        total: 1,
+        nextOffset: null,
+      },
       '/api/collections/projects': collection,
       '/api/collections/projects/query': {
         items: [
@@ -1130,14 +1143,6 @@ test('collections ignore old type filters and restore description search after b
     await screen.findByText('No collections match your search.');
     await user.clear(search);
     await user.type(search, '  launches  {Enter}');
-    await waitFor(() =>
-      expect(
-        app.requests.some(
-          (url) =>
-            url.pathname === '/api/collections' && url.searchParams.get('search') === 'launches',
-        ),
-      ).toBe(true),
-    );
     await user.click(await list.findByRole('link', { name: /Projects/ }));
     await screen.findByRole('row', { name: /Owner/ });
     expect(screen.getByText('Upcoming launches')).toBeTruthy();

@@ -2,18 +2,34 @@ import type { CollectionProperty, CollectionQuery } from '@context-use/context-u
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
+import { searchHypermedia } from './hypermedia-search';
 
 export const collectionsQueryKey = ['collections'] as const;
 export const collectionMembersQueryKey = [...collectionsQueryKey, 'members'] as const;
 export const collectionListsQueryKey = [...collectionsQueryKey, 'list'] as const;
 
-export function collectionsQueryOptions(search?: string) {
+export function collectionsQueryOptions(query?: string) {
+  const search = query?.trim() || undefined;
   return infiniteQueryOptions({
     queryKey: [...collectionListsQueryKey, search],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
+      if (search) {
+        const result = await searchHypermedia({
+          query: search,
+          resourceTypes: 'collection',
+          signal,
+        });
+        return {
+          items: result.results.flatMap((hit) =>
+            hit.resourceType === 'collection' ? [hit.collection] : [],
+          ),
+          total: result.totalMatches,
+          nextOffset: null,
+        };
+      }
       const { data, error } = await api.api.collections.get({
-        query: { search, offset: pageParam },
+        query: { offset: pageParam },
         fetch: { signal },
       });
       if (error) {

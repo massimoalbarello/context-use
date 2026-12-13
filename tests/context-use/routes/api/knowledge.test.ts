@@ -1346,7 +1346,7 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
   }
 });
 
-test('collection search matches either title or description once before counting and paginating', async () => {
+test('hypermedia search ranks matching collections and counts each once before limiting', async () => {
   await using fixture = await knowledgeApp();
   for (const [title, description] of [
     ['Archive', 'Finished projects'],
@@ -1361,26 +1361,22 @@ test('collection search matches either title or description once before counting
       change: { clientName: null, message: 'Organize projects' },
     });
   }
-  const search = async (offset: number) => {
-    const response = await fixture.app.handle(
-      jsonRequest({ method: 'GET', path: `/collections?search=PROj&limit=1&offset=${offset}` }),
-    );
-    return response.json();
-  };
-  expect(await search(0)).toMatchObject({
-    items: [{ title: 'Archive', description: 'Finished projects' }],
-    total: 3,
-    nextOffset: 1,
-  });
-  expect(await search(1)).toMatchObject({
-    items: [{ title: 'New project' }],
-    total: 3,
-    nextOffset: 2,
-  });
-  expect(await search(2)).toMatchObject({
-    items: [{ title: 'Project plans' }],
-    total: 3,
-    nextOffset: null,
+  const response = await fixture.app.handle(
+    jsonRequest({
+      method: 'GET',
+      path: '/hypermedia/search?resourceTypes=collection&query=PROj&limit=1',
+    }),
+  );
+  expect(await response.json()).toMatchObject({
+    results: [
+      {
+        resourceType: 'collection',
+        address: 'context-use://collection/new-project',
+        collection: { title: 'New project', description: 'Project proposals' },
+      },
+    ],
+    totalMatches: 3,
+    truncated: true,
   });
 });
 
@@ -1448,12 +1444,15 @@ test('new collections require a brief description and description edits change s
   await update();
   const search = async (term: string) => {
     const response = await fixture.app.handle(
-      jsonRequest({ method: 'GET', path: `/collections?search=${term}` }),
+      jsonRequest({ method: 'GET', path: `/hypermedia/search?query=${term}` }),
     );
     return response.json();
   };
-  expect(await search('briefs')).toMatchObject({ total: 0 });
-  expect(await search('contracts')).toMatchObject({ items: [{ title: 'Work' }], total: 1 });
+  expect(await search('briefs')).toMatchObject({ totalMatches: 0 });
+  expect(await search('contracts')).toMatchObject({
+    results: [{ collection: { title: 'Work' } }],
+    totalMatches: 1,
+  });
   const history = await fixture.app.handle(
     jsonRequest({ method: 'GET', path: '/history?resourceType=collection' }),
   );
@@ -1582,7 +1581,7 @@ test('HTTP collections expose ordered schemas and member values through query, p
   });
   const filtered = await request({
     method: 'GET',
-    path: '/collections?search=launches&memberType=entity&limit=1',
+    path: '/collections?memberType=entity&limit=1',
   });
   expect(await filtered.json()).toMatchObject({
     items: [{ readableId: 'projects', memberCount: 2 }],

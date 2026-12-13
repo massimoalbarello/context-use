@@ -10,6 +10,7 @@ import {
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import {
   assetAddress,
+  collectionAddress,
   entityAddress,
   pageAddress,
   recordAddress,
@@ -18,6 +19,7 @@ import {
   AssetSummarySchema,
   assetSummaryResponse,
 } from '#backend/routes/api/assets/summary-model.ts';
+import { CollectionResponse } from '#backend/routes/api/collections/model.ts';
 import {
   EntitySchema,
   EntityTypeFilterSchema,
@@ -80,6 +82,11 @@ const PreviewProperties = {
 export const HypermediaSearchSchema = t.Object({
   results: t.Array(
     t.Union([
+      t.Object({
+        ...PreviewProperties,
+        resourceType: t.Literal('collection'),
+        collection: CollectionResponse,
+      }),
       t.Object({ ...PreviewProperties, resourceType: t.Literal('entity'), entity: EntitySchema }),
       t.Object({
         ...PreviewProperties,
@@ -107,6 +114,13 @@ export const HypermediaSearchSchema = t.Object({
 export function hypermediaSearchResultResponse(result: HypermediaRetrievalResult) {
   const preview = { matchExcerpt: result.matchExcerpt };
   switch (result.resourceType) {
+    case 'collection':
+      return {
+        ...preview,
+        resourceType: result.resourceType,
+        address: collectionAddress(result.collection.readableId),
+        collection: result.collection,
+      };
     case 'entity':
       return {
         ...preview,

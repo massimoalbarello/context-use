@@ -532,8 +532,11 @@ export interface IListResourceHistoryResult {
 /** Result of query `SearchHypermedia`. */
 export interface ISearchHypermediaResult {
     total: number;
-    resourceType: "entity" | "knowledge_page" | "asset" | "record";
+    resourceType: "entity" | "knowledge_page" | "asset" | "record" | "collection";
     readableId: string;
+    collectionTitle: string | null;
+    collectionDescription: string | null;
+    collectionProperties: string | null;
     archivedAt: string | null;
     storageKey: string;
     contentHash: string;

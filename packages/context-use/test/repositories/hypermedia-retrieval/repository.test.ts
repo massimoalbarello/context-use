@@ -11,6 +11,8 @@ import { MAX_HYPERMEDIA_MATCH_EXCERPT_LENGTH } from '#backend/models/hypermedia-
 import { temporalBoundsFrom } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import type { RecordDeletion, RecordInput } from '#backend/models/records/model.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
+import { indexExistingCollections } from '#backend/repositories/collections/search.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { HypermediaRetrievalRepository } from '#backend/repositories/hypermedia-retrieval/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
@@ -195,6 +197,82 @@ async function createAsset({
   });
   expect(result.state).toBe('created');
 }
+
+test('collections share ranked search but remain private, owner-scoped and independent of member text', () =>
+  withRetrievalTest(async ({ database, entities, retrieval }) => {
+    const collections = new CollectionsRepository(database);
+    const input = {
+      ownerId: OWNER_A,
+      readableId: 'studio',
+      now: NOW,
+      change: { clientName: null, message: 'Organize commissions' },
+    };
+    for (const ownerId of [OWNER_A, OWNER_B]) {
+      await collections.create({
+        ...input,
+        ownerId,
+        id: Bun.randomUUIDv7(),
+        title: 'Studio',
+        description: 'Watercolor commissions',
+        properties: [],
+      });
+    }
+    await createEntity({
+      entities,
+      readableId: 'studio',
+      name: 'Studio',
+      description: 'Watercolor painter',
+    });
+    await collections.updateMember({
+      ...input,
+      resourceType: 'entity',
+      collections: { studio: {} },
+    });
+    const search = { ownerId: OWNER_A, query: 'watercolor', limit: 10 };
+    const mixed = await retrieval.search(search);
+    expect(mixed.results.map((hit) => hit.resourceType).sort()).toEqual(['collection', 'entity']);
+    const scoped = { ...search, resourceTypes: ['collection' as const] };
+    expect(await retrieval.search(scoped)).toMatchObject({
+      totalMatches: 1,
+      results: [{ collection: { readableId: 'studio', description: 'Watercolor commissions' } }],
+    });
+    for (const filters of [{ visibility: 'public' }, { status: 'archived' }] as const) {
+      expect((await retrieval.search({ ...scoped, filters })).totalMatches).toBe(0);
+    }
+    expect((await retrieval.search({ ...scoped, query: 'painter' })).totalMatches).toBe(0);
+    await collections.update({ ...input, title: 'Exhibitions', description: 'Upcoming shows' });
+    expect((await retrieval.search(scoped)).totalMatches).toBe(0);
+    expect(await retrieval.search({ ...scoped, query: 'exhibit' })).toMatchObject({
+      results: [{ collection: { title: 'Exhibitions', description: 'Upcoming shows' } }],
+    });
+    expect((await retrieval.search({ ...scoped, ownerId: OWNER_B })).totalMatches).toBe(1);
+  }));
+
+test('indexing older collections resumes from committed batches without touching another owner', () =>
+  withRetrievalTest(async ({ database, retrieval }) => {
+    const count = 215;
+    await database`with recursive ids(n) as (values(1) union all select n+1 from ids where n < ${count})
+      insert into collections (id, owner_id, readable_id, title, created_at, updated_at)
+      select 'legacy-' || n, ${OWNER_A}, 'legacy-' || n, 'Legacy ' || n, ${NOW}, ${NOW} from ids`;
+    await database`insert into collections (id, owner_id, readable_id, title, created_at, updated_at)
+      values ('other', ${OWNER_B}, 'other', 'Legacy', ${NOW}, ${NOW})`;
+    const run = () => indexExistingCollections({ db: database, ownerId: OWNER_A });
+    const search = (ownerId: string) => retrieval.search({ ownerId, query: 'legacy', limit: 1 });
+    const { value: first = 0 } = await run().next();
+    expect(first).toBeGreaterThan(0);
+    expect((await search(OWNER_A)).totalMatches).toBe(first);
+    let resumed = 0;
+    for await (const batch of run()) {
+      resumed += batch;
+    }
+    expect(resumed).toBe(count - first);
+    expect(await search(OWNER_A)).toMatchObject({
+      totalMatches: count,
+      results: [{ collection: { description: null } }],
+    });
+    expect((await search(OWNER_B)).totalMatches).toBe(0);
+    expect(await Array.fromAsync(run())).toEqual([]);
+  }));
 
 test('concurrent searches coexist with canonical writes on a read-only connection', () =>
   withRetrievalTest(async ({ entities, retrieval, reader }) => {

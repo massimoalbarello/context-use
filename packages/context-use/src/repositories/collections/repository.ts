@@ -16,6 +16,7 @@ import type { Queries } from '#backend/queries.gen.ts';
 import { prepareMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { type QueryInput, queryMembers } from './query.ts';
+import { indexCollection } from './search.ts';
 
 type Key = { ownerId: string; readableId: string };
 type Change = Key & { change: ChangeContext; now: string };
@@ -124,13 +125,11 @@ export class CollectionsRepository {
   }
   async list({
     ownerId,
-    search = '',
     memberType,
     limit,
     offset,
   }: {
     ownerId: string;
-    search?: string;
     memberType?: MemberType;
     limit: number;
     offset: number;
@@ -146,7 +145,6 @@ export class CollectionsRepository {
         select readable_id, title, coalesce(members, 0) as memberCount
         from collections left join counts on counts.key = collections.readable_id
         where owner_id = ${ownerId}
-          and (instr(lower(title), lower(${search})) > 0 or instr(lower(description), lower(${search})) > 0)
           and (${memberType ?? null} is null or has_type = 1)
       ), selected as (
         select * from matches order by title collate nocase, readable_id
@@ -257,6 +255,7 @@ export class CollectionsRepository {
       if (!inserted.length) {
         return { state: 'title_conflict' as const };
       }
+      await indexCollection({ db, ownerId, readableId, title, description });
       await recordChange({
         db,
         ownerId,
@@ -303,6 +302,9 @@ export class CollectionsRepository {
       await db`update collections
         set title = ${title}, description = ${description}, properties = ${JSON.stringify(properties)}, updated_at = ${now}
         where owner_id = ${ownerId} and readable_id = ${readableId}`;
+      if (title !== previous.title || description !== previous.description) {
+        await indexCollection({ db, ownerId, readableId, title, description });
+      }
       await recordChange({
         db,
         ownerId,

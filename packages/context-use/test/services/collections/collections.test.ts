@@ -72,7 +72,7 @@ test('collection keys are stable and scoped to an owner', async () => {
     description: 'Private commissions',
   });
   expect(other.state).toBe('saved');
-  expect((await collections.list({ ...query, search: 'commissions' })).total).toBe(0);
+  expect((await collections.list(query)).items).toMatchObject([{ description }]);
   await collections.update({
     ...key,
     change,

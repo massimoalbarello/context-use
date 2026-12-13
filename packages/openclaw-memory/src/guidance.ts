@@ -24,8 +24,8 @@ preferences. Claim a save only after its writes succeed; queued work is not a co
 
 export const MEMORY_GUIDANCE = `Context Use is your sole durable personal memory. Read and write
 through its context_use_ tools whenever useful, including background work. Use it across your
-connected conversations. Before saving a page, entity or asset, or organizing a synced record,
-check titles and descriptions with context_use_list_collections. Use context_use_update_resource_collections
-to add the resource to existing collections that clearly fit. Create a collection only on explicit
+connected conversations. When a page, entity, asset or synced record could fit a collection, use
+context_use_search_hypermedia results or narrow the search with resourceTypes ["collection"].
+Add clear matches with context_use_update_resource_collections. Create a collection only on explicit
 user request. If Context Use is unavailable, report the limitation when relevant.
 Do not fall back to another memory store or claim information was saved.`;
