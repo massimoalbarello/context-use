@@ -1,11 +1,23 @@
 import type { Collection, CollectionProperty } from '@context-use/context-use/client';
-import { CalendarDays, CircleChevronDown, Table2, TextAlignStart } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarRange,
+  CircleChevronDown,
+  Table2,
+  TextAlignStart,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
-import { temporalCoverageExpression } from '../../lib/temporal-coverage';
+import {
+  type TransportedTemporalCoverage,
+  temporalCoverageExpression,
+  temporalCoverageLabel,
+  temporalCoverageTitle,
+} from '../../lib/temporal-coverage';
 import { Badge } from '../ui/badge';
 
 export const propertyIcons = {
   date: CalendarDays,
+  pageInterval: CalendarRange,
   category: CircleChevronDown,
   text: TextAlignStart,
 };
@@ -13,14 +25,25 @@ export const propertyIcons = {
 export function PropertyValue({
   property,
   values,
+  temporalCoverage,
 }: {
   property: CollectionProperty;
   values: Record<string, string>;
+  temporalCoverage?: TransportedTemporalCoverage | null;
 }) {
-  if (!Object.hasOwn(values, property.key)) {
+  const stored = Object.hasOwn(values, property.key) ? values[property.key] : undefined;
+  const raw = property.type === 'pageInterval' ? (temporalCoverage ?? stored) : stored;
+  if (raw == null) {
     return <span className="text-muted-foreground/60">—</span>;
   }
-  const value = temporalCoverageExpression(values[property.key]!);
+  const value = temporalCoverageExpression(raw);
+  if (property.type === 'pageInterval') {
+    return (
+      <span title={temporalCoverageTitle(value)}>
+        {temporalCoverageLabel({ expression: value })}
+      </span>
+    );
+  }
   if (property.type === 'category') {
     return (
       <Badge variant="secondary" className="max-w-full rounded-md">
@@ -43,14 +66,17 @@ export function PropertyValue({
   return value;
 }
 
+export type Memberships<T extends Collection = Collection> = {
+  collections: Record<string, Record<string, string>> | null;
+  collectionDefinitions: T[];
+  temporalCoverage?: TransportedTemporalCoverage | null;
+};
+
 export function CollectionProperties<T extends Collection>({
   resource,
   renderCollection,
 }: {
-  resource: {
-    collections: Record<string, Record<string, string>> | null;
-    collectionDefinitions: T[];
-  };
+  resource: Memberships<T>;
   renderCollection: (collection: T) => ReactNode;
 }) {
   const { collections, collectionDefinitions } = resource;
@@ -82,6 +108,7 @@ export function CollectionProperties<T extends Collection>({
                     <PropertyValue
                       property={property}
                       values={collections[collection.readableId] ?? {}}
+                      temporalCoverage={resource.temporalCoverage}
                     />
                   </dd>
                 </div>

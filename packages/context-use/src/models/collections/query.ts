@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import {
+  InvalidTemporalCoverageError,
+  type TemporalBounds,
+  temporalBoundsFrom,
+} from '../knowledge-pages/temporal-coverage.ts';
+import {
   type Collection,
   CollectionKey,
   MAX_OPTIONS,
@@ -15,6 +20,11 @@ const filter = z.union([
   z.strictObject({
     property: CollectionKey,
     operator: z.enum(['equals', 'contains', 'before', 'after', 'onOrBefore', 'onOrAfter']),
+    value: PropertyValue,
+  }),
+  z.strictObject({
+    property: CollectionKey,
+    operator: z.literal('overlaps'),
     value: PropertyValue,
   }),
   z.strictObject({
@@ -42,6 +52,7 @@ export type CollectionQuery = z.infer<typeof CollectionQuerySchema>;
 export type CollectionFilter = z.infer<typeof filter>;
 export const operators: Record<Property['type'], readonly CollectionFilter['operator'][]> = {
   text: ['equals', 'contains', 'isEmpty', 'isNotEmpty'],
+  pageInterval: ['equals', 'contains', 'overlaps', 'isEmpty', 'isNotEmpty'],
   date: [
     'equals',
     'contains',
@@ -54,32 +65,58 @@ export const operators: Record<Property['type'], readonly CollectionFilter['oper
   ],
   category: ['equals', 'contains', 'in', 'isEmpty', 'isNotEmpty'],
 };
-export function queryError({
+
+type PreparedFilter =
+  | Exclude<CollectionFilter, { operator: 'overlaps' }>
+  | ({ property: string; operator: 'overlaps' } & TemporalBounds);
+
+export type PreparedCollectionQuery = {
+  intervalKey: string | undefined;
+  filters: PreparedFilter[];
+};
+
+export function prepareCollectionQuery({
   collection,
   query,
 }: {
   collection: Collection;
   query: CollectionQuery;
-}): string | undefined {
+}): string | PreparedCollectionQuery {
   const properties = new Map(collection.properties.map((p) => [p.key, p]));
   if (query.sort?.property && !properties.has(query.sort.property)) {
     return `Unknown sort property: ${query.sort.property}.`;
   }
+  const filters: PreparedFilter[] = [];
   for (const filter of query.filters ?? []) {
     const property = properties.get(filter.property);
     if (!property) {
       return `Unknown property: ${filter.property}.`;
     }
-    const error = filterError({ property, filter });
-    if (error) {
-      return error;
+    const prepared = prepareFilter({ property, filter });
+    if (typeof prepared === 'string') {
+      return prepared;
     }
+    filters.push(prepared);
   }
+  const interval = collection.properties.find((field) => field.type === 'pageInterval');
+  return { intervalKey: interval?.key, filters };
 }
 
-function filterError({ property, filter }: { property: Property; filter: CollectionFilter }) {
+function prepareFilter({
+  property,
+  filter,
+}: {
+  property: Property;
+  filter: CollectionFilter;
+}): string | PreparedFilter {
   if (!operators[property.type].includes(filter.operator)) {
     return `Invalid operator for ${property.key}: ${filter.operator}.`;
+  }
+  if (
+    filter.operator === 'overlaps' ||
+    (property.type === 'pageInterval' && filter.operator === 'equals')
+  ) {
+    return prepareIntervalFilter(filter);
   }
   if ('value' in filter && filter.operator !== 'contains') {
     for (const value of Array.isArray(filter.value) ? filter.value : [filter.value]) {
@@ -88,5 +125,18 @@ function filterError({ property, filter }: { property: Property; filter: Collect
         return `${property.key}: ${error}`;
       }
     }
+  }
+  return filter;
+}
+
+function prepareIntervalFilter(filter: Extract<CollectionFilter, { value: string }>) {
+  try {
+    const bounds = temporalBoundsFrom(filter.value);
+    return filter.operator === 'overlaps' ? { ...filter, ...bounds } : filter;
+  } catch (error) {
+    if (error instanceof InvalidTemporalCoverageError) {
+      return `${filter.property}: ${error.message}`;
+    }
+    throw error;
   }
 }

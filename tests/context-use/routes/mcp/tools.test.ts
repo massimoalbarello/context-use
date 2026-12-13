@@ -2277,6 +2277,7 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         const description = 'Current clients and their deliverables';
         const properties = [
           { key: 'stage', title: 'Stage', type: 'category', options: ['Open', 'Done'] },
+          { key: 'period', title: 'Project dates', type: 'pageInterval' },
           { key: 'notes', title: 'Notes', type: 'text' },
         ];
         const created = await client.callTool({
@@ -2324,7 +2325,12 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         for (const title of ['Alpha', 'Bravo']) {
           const page = await client.callTool({
             name: 'create_knowledge_page',
-            arguments: { markdown: `# ${title}\n\nBody`, guide_version, changeMessage },
+            arguments: {
+              markdown: `# ${title}\n\nBody`,
+              temporalCoverage: '2025~/..',
+              guide_version,
+              changeMessage,
+            },
           });
           const args = {
             address: (page.structuredContent as { address: string }).address,
@@ -2357,11 +2363,14 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         const query = {
           address,
           limit: 1,
-          filters: [{ property: 'stage', operator: 'equals', value: 'Open' }],
+          filters: [
+            { property: 'stage', operator: 'equals', value: 'Open' },
+            { property: 'period', operator: 'overlaps', value: '2026-03' },
+          ],
         };
         const first = await client.callTool({ name: 'query_collection', arguments: query });
         expect(first.structuredContent).toMatchObject({
-          items: [{ title: 'Alpha', properties: { stage: 'Open' } }],
+          items: [{ title: 'Alpha', properties: { stage: 'Open', period: '2025~/..' } }],
           total: 2,
         });
         const cursor = CollectionResultsSchema.parse(first.structuredContent).nextCursor;
@@ -2468,7 +2477,7 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         });
         const reordered = await client.callTool({
           name: 'update_collection',
-          arguments: { address, changeMessage, propertyOrder: ['notes', 'stage'] },
+          arguments: { address, changeMessage, propertyOrder: ['notes', 'period', 'stage'] },
         });
         expect(reordered.structuredContent).toMatchObject({
           address,

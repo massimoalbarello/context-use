@@ -196,7 +196,7 @@ export function registerCollectionTools({
     {
       title: 'Query collection',
       description:
-        'Find active entities, pages, assets and records by name or title and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for partial matches on any property, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Set sort.property to null to sort by name or title. Repeat the same query with nextCursor to continue.',
+        'Find active entities, pages, assets and records by name or title and filters combined with AND. Use keys from read_collection. Use equals, contains, isEmpty or isNotEmpty for any property, in for categories and comparisons for YYYY-MM-DD dates. A pageInterval sorts by start date. Use overlaps with a page interval expression such as 2026-03 or 2025/2026, or equals for the exact expression. Set sort.property to null to sort by name or title. Repeat the same query with nextCursor to continue.',
       inputSchema: McpListInputSchema.extend({
         address: CollectionAddressSchema,
         ...CollectionQuerySchema.shape,
@@ -247,7 +247,7 @@ export function registerCollectionTools({
     {
       title: 'Update resource collections',
       description:
-        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use the collection readableId as the key with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use the collection readableId as the key with {} to join, null to leave, or an object of property keys and values. Set a writable property to null to clear it. Omit read-only pageInterval keys. Omitted keys are preserved.',
       inputSchema: z.object({
         address: MemberAddressSchema,
         collections: CollectionsPatch,

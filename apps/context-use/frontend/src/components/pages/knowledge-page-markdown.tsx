@@ -3,7 +3,7 @@ import type { AssetPreview } from '../../queries/assets';
 import type { EntitySummary } from '../../queries/entities';
 import type { KnowledgePage } from '../../queries/pages';
 import { AssetMarkdownEmbed, AssetMarkdownLink } from '../assets/asset-markdown';
-import { type Memberships, ResourceCollections } from '../collections/resource-collections';
+import { ResourceCollections } from '../collections/resource-collections';
 import { EntityLink } from '../entities/entity-link';
 import { markdownTextContent } from '../markdown/markdown-heading';
 import { RecordLink } from '../records/record-link';
@@ -89,7 +89,7 @@ export function KnowledgePageMarkdown({
   recordReferences = [],
   assets = [],
 }: {
-  memberships?: Memberships;
+  memberships?: Pick<KnowledgePage, 'collections' | 'collectionDefinitions' | 'temporalCoverage'>;
   markdown: string;
   mentions?: EntityMention[];
   recordReferences?: RecordReference[];

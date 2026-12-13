@@ -12,7 +12,9 @@ export const CreateCollectionSchema = z.object({
   description: CollectionDescription.describe(
     'Briefly describe what belongs in this collection using terms the user might search for.',
   ),
-  properties: CollectionProperties.optional(),
+  properties: CollectionProperties.optional().describe(
+    'Ordered properties. Include at most one pageInterval with your own key and title (for example, "Trip dates"). It reads the current page temporalCoverage and is empty for other resources.',
+  ),
   changeMessage: ChangeMessageSchema,
 });
 export const UpdateCollectionSchema = CreateCollectionSchema.partial({

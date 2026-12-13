@@ -2,14 +2,20 @@ import {
   type CollectionFilter,
   type CollectionProperty,
   type CollectionQuery,
+  InvalidTemporalCoverageError,
   MAX_COLLECTION_TITLE_LENGTH,
   MEMBER_TYPES,
+  parseTemporalCoverage,
 } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, Search } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
+import {
+  calendarDateRangeExpression,
+  temporalCoverageExpression,
+} from '../../lib/temporal-coverage';
 import { DateRangeFilter } from '../knowledge/date-range-filter';
 import { KeywordFilter } from '../knowledge/keyword-filter';
 import { TableHead } from '../ui/table';
@@ -54,6 +60,25 @@ function Choices<T extends string>({
   );
 }
 
+function selectedInterval(filter?: CollectionFilter) {
+  if (filter?.operator !== 'overlaps') {
+    return;
+  }
+  try {
+    const { bounds } = parseTemporalCoverage(filter.value);
+    if (bounds.end !== null) {
+      return {
+        from: temporalCoverageExpression(new Date(bounds.start)),
+        to: temporalCoverageExpression(new Date(bounds.end - 1)),
+      };
+    }
+  } catch (error) {
+    if (!(error instanceof InvalidTemporalCoverageError)) {
+      throw error;
+    }
+  }
+}
+
 function PropertyFilter({
   field,
   filters,
@@ -92,6 +117,19 @@ function PropertyFilter({
                     { property, operator: 'onOrAfter', value: range.from },
                     { property, operator: 'onOrBefore', value: range.to },
                   ]
+                : [],
+            )
+          }
+        />
+      )}
+      {field.type === 'pageInterval' && (
+        <DateRangeFilter
+          title="Overlaps date range"
+          value={selectedInterval(first)}
+          onApply={(range) =>
+            apply(
+              range
+                ? [{ property, operator: 'overlaps', value: calendarDateRangeExpression(range) }]
                 : [],
             )
           }
@@ -165,6 +203,12 @@ function ColumnSearch({
         {field?.type === 'date' && (
           <p className="text-muted-foreground text-xs">
             Enter a date or part of one, such as 2026-12 or 2026-12-15.
+          </p>
+        )}
+        {field?.type === 'pageInterval' && (
+          <p className="text-muted-foreground text-xs">
+            Search the interval as entered, such as 2026-03. Use the date filter to find overlapping
+            intervals.
           </p>
         )}
       </PopoverContent>

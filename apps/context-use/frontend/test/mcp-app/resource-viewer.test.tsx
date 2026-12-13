@@ -435,9 +435,11 @@ test('scrolling a collection appends mixed members and preserves the sort across
     properties: [
       { key: 'stage', title: 'Stage', type: 'category', options: ['Ready'] },
       { key: 'due', title: 'Deadline', type: 'date' },
+      { key: 'period', title: 'Work period', type: 'pageInterval' },
     ],
   };
   const properties = { due: '2026-11-30', stage: 'Ready' };
+  const temporalCoverage = '2025~/..';
   const memberships = {
     collections: { projects: properties },
     collectionDefinitions: [definition],
@@ -501,7 +503,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
                   readableId: 'notes',
                   title: page.title,
                   address: page.address,
-                  properties,
+                  properties: { ...properties, period: temporalCoverage },
                 },
               ];
           return Promise.resolve(
@@ -539,7 +541,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
           );
         case 'read_knowledge_page':
           return Promise.resolve(
-            success({ ...page, markdown: `\n${page.markdown}`, ...memberships }),
+            success({ ...page, temporalCoverage, markdown: `\n${page.markdown}`, ...memberships }),
           );
         default:
           throw new Error(name);
@@ -552,7 +554,9 @@ test('scrolling a collection appends mixed members and preserves the sort across
     'Name',
     'Stage',
     'Deadline',
+    'Work period',
   ]);
+  expect(screen.getByRole('cell', { name: 'Since 2025~ · ongoing' })).toBeTruthy();
   const viewport = mockViewport();
   viewport.automatic = false;
   try {
@@ -569,6 +573,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
     expect((await screen.findByAltText('')).getAttribute('src')).toBe(
       `data:image/png;base64,${logo}`,
     );
+    expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Notes' })).toBeTruthy();
     expect(viewport.enter.size).toBe(0);
   } finally {
@@ -593,7 +598,11 @@ test('scrolling a collection appends mixed members and preserves the sort across
   expect(screen.getAllByRole('term').map((field) => field.textContent)).toEqual([
     'Stage',
     'Deadline',
+    'Work period',
   ]);
+  expect(
+    within(screen.getByRole('region', { name: 'Projects' })).getByText('Since 2025~ · ongoing'),
+  ).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Projects' }));
   expect(
     (await screen.findByRole('columnheader', { name: 'Deadline' })).getAttribute('aria-sort'),

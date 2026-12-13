@@ -13,6 +13,7 @@ const field = { key: CollectionKey, title: CollectionTitle };
 export const CollectionProperty = z.discriminatedUnion('type', [
   z.strictObject({ ...field, type: z.literal('text') }),
   z.strictObject({ ...field, type: z.literal('date') }),
+  z.strictObject({ ...field, type: z.literal('pageInterval') }),
   z.strictObject({
     ...field,
     type: z.literal('category'),
@@ -29,6 +30,10 @@ export const CollectionProperties = z
   .refine(
     (properties) => new Set(properties.map((p) => p.key)).size === properties.length,
     'Duplicate property key',
+  )
+  .refine(
+    (properties) => properties.filter((p) => p.type === 'pageInterval').length <= 1,
+    'A collection can have only one page interval property.',
   );
 export const CollectionSchema = z.object({
   readableId: CollectionKey,

@@ -36,6 +36,14 @@ function validate({
         message: 'Unknown property.',
       };
     }
+    if (field.type === 'pageInterval') {
+      return {
+        state: 'invalid_collection_property',
+        collection,
+        property,
+        message: 'Page intervals are read-only. Edit temporalCoverage on the page instead.',
+      };
+    }
     if (value === null) {
       continue;
     }

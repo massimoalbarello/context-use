@@ -1,8 +1,11 @@
 import type { CollectionProperty, CollectionQuery } from '@context-use/context-use/client';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CollectionProperties } from '../components/collections/collection-properties';
+import {
+  CollectionProperties,
+  type Memberships,
+} from '../components/collections/collection-properties';
 import { CollectionHeading, CollectionView } from '../components/collections/collection-view';
-import type { McpAppClient, McpCollection, Page } from './client';
+import type { McpAppClient, McpCollection } from './client';
 import { InlinePortrait } from './preview-portrait';
 import { resourceQueryKey } from './queries';
 
@@ -10,7 +13,7 @@ export function PreviewCollections({
   resource,
   onOpen,
 }: {
-  resource: Pick<Page, 'collections' | 'collectionDefinitions'>;
+  resource: Memberships<McpCollection>;
   onOpen: (address: string) => void;
 }) {
   return (
