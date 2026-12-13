@@ -71,9 +71,12 @@ test('provider registrations share management and destination code while deliver
         await expect(service.connect({ ...actor, providerId: 'missing' })).rejects.toThrow(
           'not found',
         );
-        await service.connect({ ...actor, providerId: 'alpha' });
+        await service.completeConnection({
+          ...actor,
+          providerId: 'alpha',
+          connectionId: 'alpha-connection',
+        });
         await service.connect({ ...actor, providerId: 'beta' });
-        await service.completeConnection({ ...actor, providerId: 'alpha' });
         expect(runtime.api.syncs(scope)).toHaveLength(2);
         await runtime.runDue();
         for (const sync of runtime.api.syncs(scope)) {

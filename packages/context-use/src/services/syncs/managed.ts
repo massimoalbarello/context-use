@@ -1,4 +1,5 @@
 import type { OpenSyncRuntime } from '@context-use/open-sync';
+import type { ConnectionRef } from '@context-use/open-sync/definition';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { BadRequestError, ForbiddenError, NotFoundError } from '#backend/lib/errors.ts';
 import type {
@@ -37,6 +38,20 @@ function boundConnection<T extends { id: string }>({
   );
 }
 
+function accessIssue({ errorCode }: ConfiguredSync) {
+  if (errorCode === 'source_http_401') {
+    return 'reauthorization-required';
+  }
+  // A rejected request can indicate an expired credential or another provider failure.
+  if (
+    errorCode === 'connector_request_failed' ||
+    errorCode === 'connection_unavailable' ||
+    errorCode === 'source_http_403'
+  ) {
+    return 'error';
+  }
+}
+
 function accountStatus({
   connection,
   syncs,
@@ -47,24 +62,13 @@ function accountStatus({
   if (!connection) {
     return 'disconnected';
   }
-  const stopped = syncs.filter((sync) => !sync.enabled && sync.connection?.id === connection.id);
-  if (
-    connection.status === 'reauth_required' ||
-    stopped.some((sync) => sync.errorCode === 'source_http_401')
-  ) {
+  const issues = syncs
+    .filter((sync) => !sync.enabled && sync.connection?.id === connection.id)
+    .map(accessIssue);
+  if (connection.status === 'reauth_required' || issues.includes('reauthorization-required')) {
     return 'reauthorization-required';
   }
-  // A failed refresh can leave the connector marked active. A rejected request alone
-  // cannot distinguish expired credentials from other access or provider failures.
-  if (
-    connection.status !== 'active' ||
-    stopped.some(
-      ({ errorCode }) =>
-        errorCode === 'connector_request_failed' ||
-        errorCode === 'connection_unavailable' ||
-        errorCode === 'source_http_403',
-    )
-  ) {
+  if (connection.status !== 'active' || issues.includes('error')) {
     return 'error';
   }
   return 'connected';
@@ -290,12 +294,11 @@ export class ManagedSyncsService {
       throw new BadRequestError('Save your API key to connect this provider.');
     }
     return await this.serial(async () => {
-      if (
-        (await this.input.sync.providers.connections(scope)).some(
-          (connection) => connection.service === provider.id,
-        )
-      ) {
-        await this.activate({ scope, provider });
+      const connection = (await this.input.sync.providers.connections(scope)).find(
+        (item) => item.service === provider.id,
+      );
+      if (connection) {
+        await this.provisionSyncs({ scope, provider, connection });
         return { authorizationUrl: null };
       }
       const status = await this.input.sync.providers.status({ ...scope, service: provider.id });
@@ -367,41 +370,33 @@ export class ManagedSyncsService {
       if (!replacement) {
         throw new BadRequestError('API key connection is unavailable. Try saving it again.');
       }
-      for (const sync of provider.syncs) {
-        const existing = this.configuredSync({ scope, sync });
-        if (!existing) {
-          await this.input.sync.api.createSync({
-            ...scope,
-            definition: sync.registration.definition.id,
-            connection: { id: replacement.id, service: provider.id },
-            config: {},
-            destination: { type: LOCAL_RECORD_DESTINATION, input: {} },
-          });
+      const keyConnection = { id: replacement.id, service: provider.id };
+      const existing = await this.provisionSyncs({ scope, provider, connection: keyConnection });
+      for (const { sync, configuredSync } of existing) {
+        if (configuredSync.connection?.id === keyConnection.id && !configuredSync.enabled) {
+          await this.retryAfterAuthorization({ scope, sync, configuredSync });
           continue;
         }
-        const wasEnabled = existing.enabled;
-        await this.input.sync.api.setEnabled({ ...scope, id: existing.id, enabled: false });
-        await this.input.sync.api.connectSync({
-          ...scope,
-          id: existing.id,
-          connection: { id: replacement.id, service: provider.id },
-        });
-        if (wasEnabled) {
-          await this.input.sync.api.setEnabled({ ...scope, id: existing.id, enabled: true });
+        const resource = { ...scope, id: configuredSync.id };
+        await this.input.sync.api.setEnabled({ ...resource, enabled: false });
+        await this.input.sync.api.connectSync({ ...resource, connection: keyConnection });
+        if (configuredSync.enabled) {
+          await this.input.sync.api.setEnabled({ ...resource, enabled: true });
         }
       }
     });
   }
-  private async activate(input: { scope: Scope; provider: SyncProvider }) {
-    const { scope, provider } = input;
-    const connection = (await this.input.sync.providers.connections(scope)).find(
-      (item) => item.service === provider.id,
-    );
-    if (!connection) {
-      throw new BadRequestError('Connect your account first.');
-    }
+  private async provisionSyncs(input: {
+    scope: Scope;
+    provider: SyncProvider;
+    connection: ConnectionRef;
+  }) {
+    const { scope, provider, connection } = input;
+    const existing = [];
     for (const sync of provider.syncs) {
-      if (this.configuredSync({ scope, sync })) {
+      const configuredSync = this.configuredSync({ scope, sync });
+      if (configuredSync) {
+        existing.push({ sync, configuredSync });
         continue;
       }
       await this.input.sync.api.createSync({
@@ -412,11 +407,41 @@ export class ManagedSyncsService {
         destination: { type: LOCAL_RECORD_DESTINATION, input: {} },
       });
     }
+    return existing;
   }
-  async completeConnection(input: { actorId: string; providerId: string }) {
+  async completeConnection(input: { actorId: string; providerId: string; connectionId: string }) {
     const scope = this.scope(input.actorId);
     const provider = this.input.catalog.provider(input.providerId);
-    await this.serial(() => this.activate({ scope, provider }));
+    await this.serial(async () => {
+      const connection = (await this.input.sync.providers.connections(scope)).find(
+        (item) => item.service === provider.id && item.id === input.connectionId,
+      );
+      if (!connection) {
+        throw new BadRequestError('Connect your account first.');
+      }
+      const existing = await this.provisionSyncs({ scope, provider, connection });
+      for (const { sync, configuredSync } of existing) {
+        if (configuredSync.connection?.id === connection.id) {
+          await this.retryAfterAuthorization({ scope, sync, configuredSync });
+        }
+      }
+    });
+  }
+  private async retryAfterAuthorization(input: {
+    scope: Scope;
+    sync: ContextSync;
+    configuredSync: ConfiguredSync;
+  }) {
+    const { scope, configuredSync } = input;
+    if (!accessIssue(configuredSync) || requiresReprocessing(input)) {
+      return;
+    }
+    const resource = { ...scope, id: configuredSync.id };
+    if (!configuredSync.enabled) {
+      await this.input.sync.api.setEnabled({ ...resource, enabled: true });
+    } else if (configuredSync.status === 'retrying') {
+      this.input.sync.api.runNow(resource);
+    }
   }
   async update(input: { actorId: string; key: string; action: ManagedSyncAction }) {
     const scope = this.scope(input.actorId);
