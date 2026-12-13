@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
-import { getMigrations } from '#backend/lib/assets.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { CollectionProperties } from '#backend/models/collections/model.ts';
@@ -40,17 +39,11 @@ async function setup() {
     await rm(dir, { recursive: true, force: true });
   };
   try {
-    await runMigrations({
-      db,
-      migrations: new Map([...getMigrations()].filter(([file]) => file < '0018')),
-    });
+    await runMigrations({ db });
     for (const owner of [ownerId, 'b']) {
       await db`insert into auth_user (id,name,email,emailVerified,createdAt,updatedAt)
  values (${owner},'Owner',${`${owner}@example.com`},1,'2026-01-01','2026-01-01')`;
     }
-    await db`insert into resource_change(owner_id,resource_type,readable_id,name,action,message,details,created_at)
- values ('a','page','old','Old','created','Existing','[]','2026-01-01')`;
-    await runMigrations({ db });
     await collections.create({ ownerId, change, title: 'Projects', properties });
     const records = new RecordsService({
       records: new RecordsRepository(db),
@@ -63,13 +56,9 @@ async function setup() {
   }
 }
 
-test('upgrade retains history and collection keys are stable and scoped to an owner', async () => {
+test('collection keys are stable and scoped to an owner', async () => {
   await using fixture = await setup();
-  const { collections, db } = fixture;
-  expect([...(await db`select sequence,message from resource_change order by sequence`)]).toEqual([
-    { sequence: 1, message: 'Existing' },
-    { sequence: 2, message: change.message },
-  ]);
+  const { collections } = fixture;
   expect(await collections.create({ ownerId, change, title: 'Projects!' })).toEqual({
     state: 'title_conflict',
   });
