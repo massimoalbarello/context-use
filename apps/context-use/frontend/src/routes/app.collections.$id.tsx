@@ -42,7 +42,7 @@ function MemberLink({ member }: { member: Member }) {
       onClick={onClick}
       preload={preload}
       aria-current={selected ? 'true' : undefined}
-      className="truncate underline-offset-4 hover:underline aria-current:underline"
+      className="underline-offset-4 hover:underline aria-current:underline"
     >
       {member.title}
     </Link>

@@ -327,9 +327,9 @@ export function CollectionColumnHeader({
         drop.className,
       )}
     >
-      <div className="flex items-center max-sm:[&>button]:size-6">
+      <div className="flex max-w-72 items-center max-sm:[&>button]:size-6">
         {Icon && <Icon aria-hidden="true" className="mr-1 size-4 shrink-0" />}
-        <span className="mr-2 max-w-56 truncate" title={title}>
+        <span className="mr-2 truncate" title={title}>
           {title}
         </span>
         <ColumnActions

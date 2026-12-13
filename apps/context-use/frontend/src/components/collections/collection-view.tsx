@@ -89,7 +89,7 @@ export function CollectionView<T extends Member>({
         </div>
       )}
       <ColumnDragArea order={columns}>
-        <Table aria-label={collection.title}>
+        <Table aria-label={collection.title} className="w-auto">
           <TableHeader>
             <TableRow ref={header} className="text-muted-foreground hover:bg-transparent">
               <CollectionColumnHeader query={query} onChange={onChange} />
@@ -109,7 +109,7 @@ export function CollectionView<T extends Member>({
               .flatMap((batch) => batch.items)
               .map((item) => (
                 <TableRow key={`${item.resourceType}/${item.readableId}`}>
-                  <TableCell className="max-w-80">
+                  <TableCell className="wrap-anywhere max-w-80 whitespace-normal">
                     <div className="flex items-center gap-2 font-medium">
                       {item.resourceType === 'entity' ? (
                         <>
@@ -123,7 +123,10 @@ export function CollectionView<T extends Member>({
                     </div>
                   </TableCell>
                   {fields.map((field) => (
-                    <TableCell className="max-w-72 truncate border-l" key={field.key}>
+                    <TableCell
+                      className="wrap-anywhere max-w-72 whitespace-pre-wrap border-l"
+                      key={field.key}
+                    >
                       <PropertyValue property={field} values={item.properties} />
                     </TableCell>
                   ))}
