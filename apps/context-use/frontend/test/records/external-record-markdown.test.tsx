@@ -3,10 +3,8 @@ import { emailSignatureMarkdown } from '@context-use/context-use/markdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  ContextRecordMarkdown,
-  externalRecordUrl,
-} from '../../src/components/records/record-markdown';
+import { ContextRecordMarkdown } from '../../src/components/records/record-markdown';
+import { externalRecordUrl } from '../../src/components/records/record-prose';
 import { mockViewport } from '../support/viewport';
 
 describe('external record Markdown', () => {

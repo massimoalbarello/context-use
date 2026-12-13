@@ -421,6 +421,8 @@ test('only show_resource exposes the self-contained MCP app without owner data i
         'show_resource',
       ]);
       for (const address of [
+        'context-use://collection/projects',
+        'context-use://record/meeting',
         'context-use://page/notes#summary',
         'context-use://entity/steve-jobs',
         'context-use://asset/original-ipod-photo',
