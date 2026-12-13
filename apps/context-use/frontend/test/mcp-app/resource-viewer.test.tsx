@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initialNotice, launchResource, McpAppClient, type Page } from '../../src/mcp-app/client';
 import { resourceQueryKey } from '../../src/mcp-app/queries';
@@ -349,7 +349,7 @@ test('renders untrusted Markdown without running HTML or fetching remote images'
   expect(opened).toEqual(['https://example.com']);
 });
 
-test('browses an ordered collection, pages through mixed members and returns to the same sort', async () => {
+test('scrolling a collection appends mixed members and preserves the sort across previews', async () => {
   const address = 'context-use://collection/projects';
   const definition = {
     address,
@@ -381,6 +381,7 @@ test('browses an ordered collection, pages through mixed members and returns to 
     properties,
   };
   const queries: unknown[] = [];
+  let failNextPage = true;
   const logo =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438AAAAQBAYDFKhhdAAAAAElFTkSuQmCC';
   const user = setup({
@@ -411,6 +412,10 @@ test('browses an ordered collection, pages through mixed members and returns to 
           });
         case 'query_collection': {
           queries.push(args);
+          if (args?.cursor && failNextPage) {
+            failNextPage = false;
+            return Promise.resolve(failure({ code: 'unavailable', message: 'Please retry.' }));
+          }
           const items = args?.cursor
             ? [record, company]
             : [
@@ -470,11 +475,27 @@ test('browses an ordered collection, pages through mixed members and returns to 
     'Stage',
     'Deadline',
   ]);
-  await user.click(screen.getByRole('button', { name: 'Deadline' }));
-  await user.click(await screen.findByRole('button', { name: 'Load more' }));
-  expect((await screen.findByAltText('')).getAttribute('src')).toBe(
-    `data:image/png;base64,${logo}`,
-  );
+  const viewport = mockViewport();
+  viewport.automatic = false;
+  try {
+    await user.click(screen.getByRole('button', { name: 'Deadline' }));
+    await waitFor(() => expect(viewport.enter.size).toBe(1));
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Meeting' })).toBeNull();
+    const [scrollToEnd] = viewport.enter.values();
+    act(() => scrollToEnd!());
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByRole('button', { name: 'Notes' })).toBeTruthy();
+    expect(viewport.enter.size).toBe(0);
+    await user.click(retry);
+    expect((await screen.findByAltText('')).getAttribute('src')).toBe(
+      `data:image/png;base64,${logo}`,
+    );
+    expect(screen.getByRole('button', { name: 'Notes' })).toBeTruthy();
+    expect(viewport.enter.size).toBe(0);
+  } finally {
+    viewport.restore();
+  }
   await user.click(await screen.findByRole('button', { name: 'Meeting' }));
   expect(queries.at(-1)).toMatchObject({
     address,
