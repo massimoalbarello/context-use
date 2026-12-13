@@ -32,6 +32,7 @@ export function createSyncRoutes(input: {
             await input.syncs.completeConnection({
               actorId: session.user.id,
               providerId: params.providerId,
+              connectionId: params.id,
             });
             outcome = 'connected';
           } catch {

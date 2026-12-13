@@ -107,6 +107,7 @@ test('managed connection is owner-scoped, starts once, and exposes pause/resume 
     sync: { api: runtime.api, providers },
   });
   const actor = { actorId: OWNER_USER_ID, providerId: 'github' };
+  const callback = { ...actor, connectionId: 'connection' };
   try {
     await expect(service.list({ actorId: 'other' })).rejects.toThrow('Forbidden');
     expect((await service.list(actor))[0]?.syncs[0]?.state).toBe('setup-required');
@@ -143,9 +144,10 @@ test('managed connection is owner-scoped, starts once, and exposes pause/resume 
     await service.configureApp({ ...actor, clientId: 'client', clientSecret: 'secret' });
     expect(runtime.api.syncs(scope)[0]).toEqual(syncBeforeEdit);
     expect((await service.list(actor))[0]?.account.name).toBe('octocat');
-    await service.completeConnection(actor);
+    await service.completeConnection(callback);
     expect(runtime.api.syncs(scope)).toHaveLength(1);
     await service.update({ ...actor, key: githubPullRequests.definition.id, action: 'pause' });
+    await service.completeConnection(callback);
     expect((await service.list(actor))[0]?.account.status).toBe('connected');
     connectionStatus = 'reauth_required';
     expect((await service.list(actor))[0]?.account.status).toBe('reauthorization-required');
@@ -202,8 +204,15 @@ test('managed connection is owner-scoped, starts once, and exposes pause/resume 
     const rejected = (await service.list(actor))[0]!;
     expect(rejected.account.status).toBe('error');
     expect(rejected.syncs[0]).toMatchObject({ state: 'paused', lastSyncedAt: lastSuccess });
+    providerError = Object.assign(new SourceHttpError({ status: 503 }), {
+      code: 'connector_request_failed',
+    });
+    await service.completeConnection(callback);
+    await runtime.tick();
+    expect(runtime.api.syncs(scope)[0]).toMatchObject({ enabled: true, status: 'retrying' });
     providerError = new SourceHttpError({ status: 401 });
-    await service.update({ ...actor, key: githubPullRequests.definition.id, action: 'resume' });
+    await service.completeConnection(callback);
+    expect((await service.list(actor))[0]?.syncs[0]?.state).toBe('syncing');
     await runtime.tick();
     expect((await service.list(actor))[0]?.account.status).toBe('reauthorization-required');
     expect((await service.list(actor))[0]?.syncs[0]).toMatchObject({
@@ -224,16 +233,21 @@ test('managed connection is owner-scoped, starts once, and exposes pause/resume 
       connectionId: 'connection',
       authorizationOptionIds: ['read:user', 'repo'],
     });
-    await service.completeConnection(actor);
+    await service.completeConnection({ ...actor, connectionId: 'other-connection' });
     expect(runtime.api.syncs(scope)).toEqual(pausedSyncs);
     authorizationError = new Error('Authorization unavailable');
     await expect(service.reauthorize(actor)).rejects.toThrow('Authorization unavailable');
     expect(runtime.api.syncs(scope)).toEqual(pausedSyncs);
-    await service.update({ ...actor, key: githubPullRequests.definition.id, action: 'resume' });
-    expect((await service.list(actor))[0]?.syncs[0]?.state).toBe('syncing');
     providerError = undefined;
+    await service.completeConnection(callback);
+    expect((await service.list(actor))[0]?.syncs[0]).toMatchObject({
+      state: 'syncing',
+      lastSyncedAt: lastSuccess,
+    });
     await runtime.tick();
     expect((await service.list(actor))[0]?.account.status).toBe('connected');
+    await service.completeConnection(callback);
+    expect((await service.list(actor))[0]?.syncs[0]?.state).toBe('ready');
     await expect(service.update({ ...actor, key: 'missing', action: 'pause' })).rejects.toThrow(
       'Sync not found.',
     );

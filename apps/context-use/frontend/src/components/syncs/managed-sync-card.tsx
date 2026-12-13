@@ -120,10 +120,7 @@ function SyncNotice({
           <div className="grid justify-items-start gap-3">
             <div className="grid gap-1 text-sm">
               <h3 className="font-medium">{recovery.label}</h3>
-              <p className="text-muted-foreground">
-                {recovery.guidance}
-                {sync.state === 'paused' && ' Then select Resume to continue syncing.'}
-              </p>
+              <p className="text-muted-foreground">{recovery.guidance}</p>
             </div>
             <Button disabled={pending} onClick={recovery.onClick}>
               {recovery.action}

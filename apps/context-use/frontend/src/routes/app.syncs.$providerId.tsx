@@ -34,7 +34,10 @@ function SyncProviderRoute() {
   const navigate = Route.useNavigate();
   const query = useQuery({
     ...managedSyncsQueryOptions,
-    refetchInterval: tab === 'sync' ? managedSyncsQueryOptions.refetchInterval : false,
+    refetchInterval:
+      tab === 'sync' || authorization === 'connected'
+        ? managedSyncsQueryOptions.refetchInterval
+        : false,
   });
   const connect = useConnectSyncProvider();
   const reauthorize = useReauthorizeSyncProvider();
