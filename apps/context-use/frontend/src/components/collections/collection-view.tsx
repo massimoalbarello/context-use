@@ -140,11 +140,11 @@ export function CollectionView<T extends Member>({
         </p>
       )}
       <InfiniteScrollTrigger
-        autoLoad={false}
         hasNextPage={results.hasNextPage}
         isFetchingNextPage={results.isFetchingNextPage}
         error={results.isFetchNextPageError ? results.error : null}
-        loadMore={results.fetchNextPage}
+        loadMore={() => results.fetchNextPage({ cancelRefetch: false })}
+        idleContent={null}
       />
     </div>
   );
