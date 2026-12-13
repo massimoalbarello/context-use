@@ -1,5 +1,6 @@
 import {
   type ContextUseApi,
+  type ContextUseApiWithSync,
   type PasskeyChange,
   type PasskeyChangePlugin,
   publicResourcePath,
@@ -10,6 +11,7 @@ import { treaty } from '@elysiajs/eden';
 import { createAuthClient, InferPlugin } from 'better-auth/client';
 
 const api = treaty<ContextUseApi>(location.origin);
+const syncApi = treaty<ContextUseApiWithSync>(location.origin);
 const auth = createAuthClient({ plugins: [InferPlugin<PasskeyChangePlugin>()] });
 
 export async function passkeyChallenge(change: PasskeyChange) {
@@ -27,6 +29,10 @@ export function entityHeading(entity: unknown) {
 }
 
 export const publicPage = publicResourcePath({ kind: 'page', publicId: 'example' });
+
+export const listSyncs = syncApi.api.syncs.managed.get;
+// @ts-expect-error Hosts without sync do not expose managed providers.
+export type MissingSyncs = typeof api.api.syncs;
 
 // @ts-expect-error The route contract requires a markdown string.
 export const invalidMarkdown: Parameters<typeof api.api.pages.post>[0]['markdown'] = 42;

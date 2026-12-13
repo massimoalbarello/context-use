@@ -1,4 +1,4 @@
-import type { ContextUseApi } from '@context-use/context-use/client';
+import type { ContextUseApiWithSync } from '@context-use/context-use/client';
 import { type Treaty, treaty } from '@elysiajs/eden';
 
 import { applicationOrigin } from './application-origin';
@@ -6,4 +6,6 @@ import { applicationOrigin } from './application-origin';
 // Same origin in both environments: in production the backend serves the frontend,
 // in development Vite proxies the API prefix to the backend.
 // The annotation is required: the inferred type isn't portable across packages.
-export const api: Treaty.Create<ContextUseApi> = treaty<ContextUseApi>(applicationOrigin());
+export const api: Treaty.Create<ContextUseApiWithSync> = treaty<ContextUseApiWithSync>(
+  applicationOrigin(),
+);

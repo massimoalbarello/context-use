@@ -1,9 +1,11 @@
 import { join } from 'node:path';
 import { getContextUseBuildOptions } from '@context-use/context-use/build';
+import { openSyncBuild } from '@context-use/context-use/open-sync/build';
 import { BACKEND_BUILD_TARGET } from '@repo/build-tools/build-target';
 
 const output = join(import.meta.dir, '../dist');
 const build = await getContextUseBuildOptions({
+  sync: openSyncBuild,
   faceRecognition: { target: BACKEND_BUILD_TARGET ?? 'host' },
 });
 try {

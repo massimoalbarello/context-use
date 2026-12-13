@@ -26,6 +26,7 @@ test(
         },
       });
       expect((await binary.request({ path: '/api/health' })).status).toBe(OK);
+      expect((await binary.request({ path: '/api/syncs/managed' })).status).toBe(UNAUTHORIZED);
       // Invoke the OS job as a fresh process with no host configuration or inherited cwd.
       const socket = join(directory, 'data/open-sync/sync.db.cron/worker.sock');
       const cronDirectory = join(directory, 'cron-cwd');

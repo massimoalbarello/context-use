@@ -30,6 +30,7 @@
         "@better-auth/oauth-provider": "^1.7.2",
         "@better-auth/passkey": "catalog:",
         "@context-use/context-use": "workspace:*",
+        "@context-use/open-sync": "0.5.2",
         "@context-use/openclaw-memory": "workspace:*",
         "@elysiajs/eden": "^1.4.9",
         "@fontsource-variable/dm-sans": "^5.3.0",
@@ -151,7 +152,6 @@
         "@better-auth/mcp": "^1.7.2",
         "@better-auth/oauth-provider": "^1.7.2",
         "@better-auth/passkey": "^1.7.2",
-        "@context-use/open-sync": "0.5.2",
         "@elysiajs/openapi": "^1.4.15",
         "@ilbertt/better-auth-bun-sql": "^0.4.0",
         "@ilbertt/bun-sqlgen": "^0.5.1",
@@ -189,14 +189,19 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@context-use/open-sync": "0.5.2",
         "@elysiajs/eden": "^1.4.9",
         "@octokit/graphql-schema": "15.26.1",
         "@simplewebauthn/browser": "13.3.0",
         "typescript": "catalog:",
       },
       "peerDependencies": {
+        "@context-use/open-sync": "0.5.2",
         "elysia": "^1.4.30",
       },
+      "optionalPeers": [
+        "@context-use/open-sync",
+      ],
     },
     "packages/openclaw-memory": {
       "name": "@context-use/openclaw-memory",

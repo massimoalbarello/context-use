@@ -2,7 +2,7 @@ import { getOpenSyncBuildOptions, providersFromDefinitions } from '@context-use/
 import { SyncCatalog } from '../../src/services/syncs/catalog.ts';
 import { syncProviders } from '../../src/services/syncs/sources/index.ts';
 
-export function prepareSyncBuild() {
+export function openSyncBuild() {
   return getOpenSyncBuildOptions({
     providers: providersFromDefinitions(new SyncCatalog(syncProviders).definitions),
   });

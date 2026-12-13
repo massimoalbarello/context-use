@@ -1,6 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getContextUseBuildOptions } from '@context-use/context-use/build';
+import { openSyncBuild } from '@context-use/context-use/open-sync/build';
 import { BACKEND_BUILD_TARGET } from '@repo/build-tools/build-target';
 import { buildDemoSnapshot } from '@repo/context-use-demo/seed';
 
@@ -9,7 +10,7 @@ const snapshot = join(output, 'demo/demo-seed');
 const frontend = join(output, 'demo/public');
 await rm(snapshot, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-const syncBuild = await getContextUseBuildOptions();
+const syncBuild = await getContextUseBuildOptions({ sync: openSyncBuild });
 try {
   await buildDemoSnapshot({
     dataFolder: snapshot,

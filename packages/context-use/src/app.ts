@@ -12,11 +12,6 @@ import { createAuthDiscoveryController } from '#backend/routes/auth-discovery/co
 import type { AssetTransferCapabilitiesContract } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
 import { createAssetTransferController } from '#backend/routes/mcp/assets/transfer-controller.ts';
 import { createMcpController } from '#backend/routes/mcp/controller.ts';
-import {
-  createSyncCallbacks,
-  type SyncFetch,
-  type SyncProviderLocation,
-} from '#backend/routes/sync-callbacks.ts';
 import type {
   ApiKeyAuthenticationContract,
   ApiKeysServiceContract,
@@ -38,7 +33,6 @@ import type {
   RecordResourcesServiceContract,
   RecordsIngestionContract,
 } from '#backend/services/records/service.ts';
-import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
 import { createPublicController } from './routes/public/controller.ts';
 
 // Pinned rather than left to the plugin's default: the frontend links to it and the dev
@@ -67,17 +61,11 @@ export function createHeadlessApp({
   publicSiteService,
   recordsService,
   apiKeysService,
-  managedSyncsService,
-  syncFetch,
-  syncProviderLocation,
 }: {
   publicResourcesService: PublicResourcesServiceContract;
   publicSite: Omit<Parameters<typeof createPublicController>[0], 'publicResourcesService'>;
   auth: Auth;
   requestLogger?: RequestLogger;
-  syncFetch: SyncFetch;
-  syncProviderLocation: SyncProviderLocation;
-  managedSyncsService: ManagedSyncsServiceContract;
   assetsService: AssetsServiceContract;
   assetTransferCapabilities: AssetTransferCapabilitiesContract;
   entitiesService: EntitiesServiceContract;
@@ -168,14 +156,6 @@ export function createHeadlessApp({
         },
       }),
     )
-    .use(
-      createSyncCallbacks({
-        auth,
-        fetch: syncFetch,
-        syncs: managedSyncsService,
-        syncProviderLocation,
-      }),
-    )
     .use(createPublicController({ ...publicSite, publicResourcesService }))
     .use(createAuthDiscoveryController({ auth }))
     .use(
@@ -214,7 +194,6 @@ export function createHeadlessApp({
         publicSiteService,
         recordsService,
         apiKeysService,
-        managedSyncsService,
       }),
     );
 }

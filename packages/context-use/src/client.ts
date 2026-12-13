@@ -1,8 +1,9 @@
 import type { Elysia } from 'elysia';
 import type { z } from 'zod';
-import type { passkeyPlugin, routes } from '../dist/types/browser-contract.d.ts';
+import type { passkeyPlugin, routes, syncRoutes } from '../dist/types/browser-contract.d.ts';
 
 export type ContextUseApi = Elysia & { '~Routes': typeof routes };
+export type ContextUseApiWithSync = ContextUseApi & { '~Routes': typeof syncRoutes };
 export type PasskeyChangePlugin = typeof passkeyPlugin;
 export type PasskeyChange = z.infer<
   PasskeyChangePlugin['endpoints']['beginPasskeyChange']['options']['body']

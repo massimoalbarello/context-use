@@ -74,8 +74,9 @@ test(
     import { readdir } from 'node:fs/promises';
     import { join } from 'node:path';
     import { getContextUseBuildOptions } from '@context-use/context-use/build';
+    import { openSyncBuild } from '@context-use/context-use/open-sync/build';
     const graphs = {};
-    const syncBuild = await getContextUseBuildOptions();
+    const syncBuild = await getContextUseBuildOptions({ sync: openSyncBuild });
     try {
       for (const entry of ${JSON.stringify(entries)}) {
         const options = entry !== '../landing/src/server.ts'
@@ -159,7 +160,7 @@ test(
     ).toEqual([]);
     expect(
       graphs['demo/main.ts']!.filter((path) =>
-        /packages\/context-use\/src\/(app\.ts|routes\/(api\/(controller\.ts|auth\/|api-keys\/|mcp\/|owner-registration\/|public-site\/)|auth-discovery\/|mcp\/|public\/|sync-callbacks\.ts))/.test(
+        /packages\/context-use\/src\/(app\.ts|routes\/(api\/(controller\.ts|auth\/|api-keys\/|mcp\/|owner-registration\/|public-site\/)|auth-discovery\/|mcp\/|public\/|syncs\.ts))/.test(
           path,
         ),
       ),
