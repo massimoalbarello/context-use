@@ -1,4 +1,5 @@
 import type { TypedSQL } from '@ilbertt/bun-sqlgen';
+import { HistoryEventSchema } from '#backend/models/history/event.ts';
 import {
   type ChangeContext,
   MAX_CHANGE_MESSAGE_LENGTH,
@@ -21,6 +22,7 @@ export async function recordChange({
 > & {
     pageRevisionNumber?: number;
   }): Promise<void> {
+  const { resourceType, action } = HistoryEventSchema.parse(event);
   const message = change.message.trim();
   if (!message || message.length > MAX_CHANGE_MESSAGE_LENGTH) {
     throw new Error('A short change message is required');
@@ -28,7 +30,7 @@ export async function recordChange({
   await db.InsertResourceChange`
     insert into "resource_change" ("owner_id", "resource_type", "readable_id", "name", "action",
       "message", "client_name", "details", "page_revision_number", "created_at")
-    values (${ownerId}, ${event.resourceType}, ${event.readableId}, ${event.name}, ${event.action},
+    values (${ownerId}, ${resourceType}, ${event.readableId}, ${event.name}, ${action},
       ${message}, ${change.clientName}, ${JSON.stringify(event.details)},
       ${event.pageRevisionNumber ?? null}, ${event.createdAt})
   `;
