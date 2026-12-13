@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAssetsRouteImport } from './routes/app.assets'
+import { Route as AppCollectionsRouteImport } from './routes/app.collections'
 import { Route as AppEntitiesRouteImport } from './routes/app.entities'
 import { Route as AppHistoryRouteImport } from './routes/app.history'
 import { Route as AppLoginRouteImport } from './routes/app.login'
@@ -23,6 +24,8 @@ import { Route as AppSyncsRouteImport } from './routes/app.syncs'
 import { Route as AppAssetsIndexRouteImport } from './routes/app.assets.index'
 import { Route as AppAssetsIdRouteImport } from './routes/app.assets.$id'
 import { Route as AppAssetsNewRouteImport } from './routes/app.assets.new'
+import { Route as AppCollectionsIndexRouteImport } from './routes/app.collections.index'
+import { Route as AppCollectionsIdRouteImport } from './routes/app.collections.$id'
 import { Route as AppEntitiesIndexRouteImport } from './routes/app.entities.index'
 import { Route as AppEntitiesIdRouteImport } from './routes/app.entities.$id'
 import { Route as AppEntitiesNewRouteImport } from './routes/app.entities.new'
@@ -56,6 +59,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAssetsRoute = AppAssetsRouteImport.update({
   id: '/assets',
   path: '/assets',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCollectionsRoute = AppCollectionsRouteImport.update({
+  id: '/collections',
+  path: '/collections',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEntitiesRoute = AppEntitiesRouteImport.update({
@@ -112,6 +120,16 @@ const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   id: '/new',
   path: '/new',
   getParentRoute: () => AppAssetsRoute,
+} as any)
+const AppCollectionsIndexRoute = AppCollectionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCollectionsRoute,
+} as any)
+const AppCollectionsIdRoute = AppCollectionsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppCollectionsRoute,
 } as any)
 const AppEntitiesIndexRoute = AppEntitiesIndexRouteImport.update({
   id: '/',
@@ -213,6 +231,7 @@ const PublicAssetsPublicIdPreviewRoute =
 export interface FileRoutesByFullPath {
   '/app': typeof AppRouteWithChildren
   '/app/assets': typeof AppAssetsRouteWithChildren
+  '/app/collections': typeof AppCollectionsRouteWithChildren
   '/app/entities': typeof AppEntitiesRouteWithChildren
   '/app/history': typeof AppHistoryRoute
   '/app/login': typeof AppLoginRoute
@@ -224,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/app/': typeof AppIndexRoute
   '/app/assets/$id': typeof AppAssetsIdRoute
   '/app/assets/new': typeof AppAssetsNewRoute
+  '/app/collections/$id': typeof AppCollectionsIdRoute
   '/app/entities/$id': typeof AppEntitiesIdRoute
   '/app/entities/new': typeof AppEntitiesNewRoute
   '/app/mcp/authorize': typeof AppMcpAuthorizeRoute
@@ -238,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
   '/app/assets/': typeof AppAssetsIndexRoute
+  '/app/collections/': typeof AppCollectionsIndexRoute
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
@@ -252,6 +273,7 @@ export interface FileRoutesByTo {
   '/app': typeof AppIndexRoute
   '/app/assets/$id': typeof AppAssetsIdRoute
   '/app/assets/new': typeof AppAssetsNewRoute
+  '/app/collections/$id': typeof AppCollectionsIdRoute
   '/app/entities/$id': typeof AppEntitiesIdRoute
   '/app/entities/new': typeof AppEntitiesNewRoute
   '/app/mcp/authorize': typeof AppMcpAuthorizeRoute
@@ -266,6 +288,7 @@ export interface FileRoutesByTo {
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
   '/app/assets': typeof AppAssetsIndexRoute
+  '/app/collections': typeof AppCollectionsIndexRoute
   '/app/entities': typeof AppEntitiesIndexRoute
   '/app/pages': typeof AppPagesIndexRoute
   '/app/records': typeof AppRecordsIndexRoute
@@ -277,6 +300,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/app': typeof AppRouteWithChildren
   '/app/assets': typeof AppAssetsRouteWithChildren
+  '/app/collections': typeof AppCollectionsRouteWithChildren
   '/app/entities': typeof AppEntitiesRouteWithChildren
   '/app/history': typeof AppHistoryRoute
   '/app/login': typeof AppLoginRoute
@@ -288,6 +312,7 @@ export interface FileRoutesById {
   '/app/': typeof AppIndexRoute
   '/app/assets/$id': typeof AppAssetsIdRoute
   '/app/assets/new': typeof AppAssetsNewRoute
+  '/app/collections/$id': typeof AppCollectionsIdRoute
   '/app/entities/$id': typeof AppEntitiesIdRoute
   '/app/entities/new': typeof AppEntitiesNewRoute
   '/app/mcp/authorize': typeof AppMcpAuthorizeRoute
@@ -302,6 +327,7 @@ export interface FileRoutesById {
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
   '/app/assets/': typeof AppAssetsIndexRoute
+  '/app/collections/': typeof AppCollectionsIndexRoute
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
@@ -314,6 +340,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/app'
     | '/app/assets'
+    | '/app/collections'
     | '/app/entities'
     | '/app/history'
     | '/app/login'
@@ -325,6 +352,7 @@ export interface FileRouteTypes {
     | '/app/'
     | '/app/assets/$id'
     | '/app/assets/new'
+    | '/app/collections/$id'
     | '/app/entities/$id'
     | '/app/entities/new'
     | '/app/mcp/authorize'
@@ -339,6 +367,7 @@ export interface FileRouteTypes {
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
     | '/app/assets/'
+    | '/app/collections/'
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
@@ -353,6 +382,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/app/assets/$id'
     | '/app/assets/new'
+    | '/app/collections/$id'
     | '/app/entities/$id'
     | '/app/entities/new'
     | '/app/mcp/authorize'
@@ -367,6 +397,7 @@ export interface FileRouteTypes {
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
     | '/app/assets'
+    | '/app/collections'
     | '/app/entities'
     | '/app/pages'
     | '/app/records'
@@ -377,6 +408,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/app'
     | '/app/assets'
+    | '/app/collections'
     | '/app/entities'
     | '/app/history'
     | '/app/login'
@@ -388,6 +420,7 @@ export interface FileRouteTypes {
     | '/app/'
     | '/app/assets/$id'
     | '/app/assets/new'
+    | '/app/collections/$id'
     | '/app/entities/$id'
     | '/app/entities/new'
     | '/app/mcp/authorize'
@@ -402,6 +435,7 @@ export interface FileRouteTypes {
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
     | '/app/assets/'
+    | '/app/collections/'
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
@@ -436,6 +470,13 @@ declare module '@tanstack/react-router' {
       path: '/assets'
       fullPath: '/app/assets'
       preLoaderRoute: typeof AppAssetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/collections': {
+      id: '/app/collections'
+      path: '/collections'
+      fullPath: '/app/collections'
+      preLoaderRoute: typeof AppCollectionsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/entities': {
@@ -514,6 +555,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/assets/new'
       preLoaderRoute: typeof AppAssetsNewRouteImport
       parentRoute: typeof AppAssetsRoute
+    }
+    '/app/collections/': {
+      id: '/app/collections/'
+      path: '/'
+      fullPath: '/app/collections/'
+      preLoaderRoute: typeof AppCollectionsIndexRouteImport
+      parentRoute: typeof AppCollectionsRoute
+    }
+    '/app/collections/$id': {
+      id: '/app/collections/$id'
+      path: '/$id'
+      fullPath: '/app/collections/$id'
+      preLoaderRoute: typeof AppCollectionsIdRouteImport
+      parentRoute: typeof AppCollectionsRoute
     }
     '/app/entities/': {
       id: '/app/entities/'
@@ -667,6 +722,20 @@ const AppAssetsRouteWithChildren = AppAssetsRoute._addFileChildren(
   AppAssetsRouteChildren,
 )
 
+interface AppCollectionsRouteChildren {
+  AppCollectionsIdRoute: typeof AppCollectionsIdRoute
+  AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
+}
+
+const AppCollectionsRouteChildren: AppCollectionsRouteChildren = {
+  AppCollectionsIdRoute: AppCollectionsIdRoute,
+  AppCollectionsIndexRoute: AppCollectionsIndexRoute,
+}
+
+const AppCollectionsRouteWithChildren = AppCollectionsRoute._addFileChildren(
+  AppCollectionsRouteChildren,
+)
+
 interface AppEntitiesRouteChildren {
   AppEntitiesIdRoute: typeof AppEntitiesIdRoute
   AppEntitiesNewRoute: typeof AppEntitiesNewRoute
@@ -753,6 +822,7 @@ const AppSyncsRouteWithChildren = AppSyncsRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAssetsRoute: typeof AppAssetsRouteWithChildren
+  AppCollectionsRoute: typeof AppCollectionsRouteWithChildren
   AppEntitiesRoute: typeof AppEntitiesRouteWithChildren
   AppHistoryRoute: typeof AppHistoryRoute
   AppLoginRoute: typeof AppLoginRoute
@@ -767,6 +837,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAssetsRoute: AppAssetsRouteWithChildren,
+  AppCollectionsRoute: AppCollectionsRouteWithChildren,
   AppEntitiesRoute: AppEntitiesRouteWithChildren,
   AppHistoryRoute: AppHistoryRoute,
   AppLoginRoute: AppLoginRoute,

@@ -2,6 +2,7 @@ import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
 import { type Page, pageFrom } from '#backend/lib/pagination.ts';
 import type { Asset, AssetSummary, AssetUsage, StoredAsset } from '#backend/models/assets/model.ts';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { PublicationVisibility } from '#backend/models/publications/model.ts';
 import type {
@@ -11,6 +12,7 @@ import type {
 } from '#backend/models/resource-archiving/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { entityTypeFrom } from '#backend/views/entities/entity-view.ts';
+import { resourceMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
 
@@ -30,7 +32,7 @@ export interface AssetsRepositoryContract {
     ownerId: string;
     readableId: string;
     includeArchived?: boolean;
-  }): Promise<StoredAsset | null>;
+  }): Promise<(StoredAsset & ResourceMemberships) | null>;
   detail(input: {
     ownerId: string;
     readableId: string;
@@ -190,7 +192,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
   }) {
     const rows = await this.sql.FindAsset`
       /* @notNull id ownerId readableId name mediaType sizeBytes storageKey contentHash createdAt updatedAt */
-      select "id", "owner_id" as "ownerId", "readable_id" as "readableId", "name",
+      select "id", "owner_id" as "ownerId", "readable_id" as "readableId", "name","collections",
         "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
         "media_type" as "mediaType", "extension", "size_bytes" as "sizeBytes",
         "storage_key" as "storageKey", "content_hash" as "contentHash",
@@ -199,7 +201,14 @@ export class AssetsRepository implements AssetsRepositoryContract {
       where "owner_id" = ${ownerId} and "readable_id" = ${readableId}
         and (${includeArchived} or "archived_at" is null)
     `;
-    return rows[0] ? storedAssetFrom(rows[0]) : null;
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      ...storedAssetFrom(row),
+      ...(await resourceMemberships({ db: this.sql, ownerId, raw: row.collections })),
+    };
   }
 
   async detail({
@@ -217,6 +226,8 @@ export class AssetsRepository implements AssetsRepositoryContract {
     }
     return {
       ...this.summary(asset),
+      collections: asset.collections,
+      collectionDefinitions: asset.collectionDefinitions,
       depicts: await this.depicts({ db: this.sql, ownerId, assetId: asset.id }),
       usages: await this.listActiveUsages({
         db: this.sql,
@@ -242,7 +253,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
         update "asset" set "name" = ${input.name}, "updated_at" = ${input.updatedAt}
         where "owner_id" = ${input.ownerId} and "readable_id" = ${input.readableId}
           and "archived_at" is null
-        returning "id", "owner_id" as "ownerId", "readable_id" as "readableId", "name",
+        returning "id", "owner_id" as "ownerId", "readable_id" as "readableId", "name","collections",
           "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
           "media_type" as "mediaType", "extension", "size_bytes" as "sizeBytes",
           "storage_key" as "storageKey", "content_hash" as "contentHash",
@@ -275,6 +286,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
       const asset = storedAssetFrom(rows[0]);
       return {
         ...this.summary(asset),
+        ...(await resourceMemberships({ db, ownerId: input.ownerId, raw: rows[0].collections })),
         depicts: await this.depicts({ db, ownerId: input.ownerId, assetId: asset.id }),
         usages: await this.listActiveUsages({
           db,

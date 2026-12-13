@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useToastManager } from '../../components/ui/toast';
 import { assetsQueryKey, unarchiveAsset } from '../../queries/assets';
+import { collectionsQueryKey } from '../../queries/collections';
 import { entitiesQueryKey, unarchiveEntity } from '../../queries/entities';
 import { historyQueryKey } from '../../queries/history';
 import { knowledgeSuggestionsQueryKey } from '../../queries/knowledge-suggestions';
@@ -39,6 +40,7 @@ export function useUnarchiveResource({
         pagesQueryKey,
         recordDetailsQueryKey,
         historyQueryKey,
+        collectionsQueryKey,
         knowledgeSuggestionsQueryKey,
       ]) {
         void queryClient.invalidateQueries({ queryKey });

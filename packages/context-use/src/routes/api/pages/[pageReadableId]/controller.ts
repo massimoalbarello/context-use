@@ -192,14 +192,18 @@ export function createPageReadableIdController({
             error: `Link target not found: ${result.target}`,
           });
         }
-        if (result.state === 'invalid_markdown' || result.state === 'invalid_temporal_coverage') {
+        if (
+          result.state === 'invalid_collection_property' ||
+          result.state === 'invalid_update' ||
+          result.state === 'invalid_markdown' ||
+          result.state === 'invalid_temporal_coverage'
+        ) {
           return status(StatusMap['Bad Request'], { error: result.message });
         }
         return status(StatusMap['Internal Server Error'], { error: 'Page update failed' });
       },
       {
-        changeMessage: true,
-        detail: { tags: ['Pages'], summary: 'Create a new knowledge page revision' },
+        detail: { tags: ['Pages'], summary: 'Update page content or collection properties' },
         params: KnowledgePageParamsSchema,
         body: UpdateKnowledgePageBodySchema,
         response: {

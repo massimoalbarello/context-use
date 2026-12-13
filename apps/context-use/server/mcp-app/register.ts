@@ -19,7 +19,7 @@ export function registerMcpApp({
     {
       title: 'Show resource in chat',
       description:
-        'Display a specific page, entity, or asset to the user in chat, for example when asked to show a photo or open a page for editing. Use a known canonical address. For discovery or to answer a question, use the read tools. If several items match, offer their titles in chat before opening one.',
+        'Display a specific collection, record, page, entity, or asset to the user in chat, for example when asked to show a photo or open a page for editing. Use a known canonical address. For discovery or to answer a question, use the read tools. If several items match, offer their titles in chat before opening one.',
       inputSchema: z.object({ address: PreviewAddressSchema }),
       annotations: MCP_READ_TOOL_ANNOTATIONS,
       _meta: { ui: { resourceUri: mcpAppUri } },
@@ -34,7 +34,8 @@ export function registerMcpApp({
     'Context Use',
     mcpAppUri,
     {
-      description: 'View pages, entities, and assets, and edit a selected page.',
+      description:
+        'View collections, records, pages, entities, and assets, and edit a selected page.',
       _meta: resourceMeta,
     },
     () => ({

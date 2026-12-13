@@ -23,7 +23,10 @@ import { AssetsService, type AssetsServiceContract } from '#backend/services/ass
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import { registerMcpApp } from '../../../../../apps/context-use/server/mcp-app/register.ts';
-import { unusedAssetFacesService } from '../../../../../packages/context-use/test/support/app.ts';
+import {
+  unusedAssetFacesService,
+  unusedCollectionsService,
+} from '../../../../../packages/context-use/test/support/app.ts';
 import {
   unusedHypermediaRetrievalService,
   unusedKnowledgeProfilesService,
@@ -138,6 +141,7 @@ async function withAssetMcp({
     transferCapabilities,
   });
   const server = createContextUseMcpServer({
+    collectionsService: unusedCollectionsService,
     registerMcpApp,
     instanceOrigin: 'https://context-use.example',
     recordsService: unusedMcpRecordsService,
@@ -439,6 +443,8 @@ test('raw upload endpoints enforce required headers and byte limits before one A
     publicId: null,
     publishedAt: null,
     depicts: [],
+    collections: null,
+    collectionDefinitions: [],
     id: 'internal-asset-id',
     readableId: 'bounded-upload',
     name: 'Bounded upload',
@@ -596,6 +602,8 @@ test('asset updates return no echoed state and archive blockers expose only publ
     publicId: null,
     publishedAt: null,
     depicts: [],
+    collections: null,
+    collectionDefinitions: [],
     id: 'internal-asset-id',
     readableId: 'quarterly-chart',
     name: 'Quarterly chart',
@@ -665,6 +673,7 @@ test('asset updates return no echoed state and archive blockers expose only publ
     baseUrl: new URL('https://context-use.example'),
   });
   const server = createContextUseMcpServer({
+    collectionsService: unusedCollectionsService,
     registerMcpApp,
     instanceOrigin: 'https://context-use.example',
     recordsService: unusedMcpRecordsService,

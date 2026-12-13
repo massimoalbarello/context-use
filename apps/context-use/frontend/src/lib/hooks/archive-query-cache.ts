@@ -8,6 +8,7 @@ import {
   assetSuggestionsQueryKey,
   assetsListQueryKey,
 } from '../../queries/assets';
+import { collectionsQueryKey } from '../../queries/collections';
 import {
   type ArchiveEntityResult,
   entitiesListQueryKey,
@@ -47,6 +48,7 @@ export function settleArchivedAssetQueries({
   queryClient.removeQueries({ queryKey: detailQueryKey, exact: true });
   queryClient.removeQueries({ queryKey: previewQueryKey, exact: true });
   void queryClient.invalidateQueries({ queryKey: assetsListQueryKey });
+  void queryClient.invalidateQueries({ queryKey: collectionsQueryKey });
   void queryClient.invalidateQueries({ queryKey: historyQueryKey });
   void queryClient.invalidateQueries({ queryKey: assetSuggestionsQueryKey });
   void queryClient.invalidateQueries({ queryKey: knowledgeSuggestionsQueryKey });
@@ -96,6 +98,7 @@ export function settleArchivedPageQueries({
   queryClient.removeQueries({ queryKey: detailQueryKey, exact: true });
   queryClient.removeQueries({ queryKey: previewQueryKey, exact: true });
   void queryClient.invalidateQueries({ queryKey: pagesListQueryKey });
+  void queryClient.invalidateQueries({ queryKey: collectionsQueryKey });
   void queryClient.invalidateQueries({ queryKey: historyQueryKey });
   void queryClient.invalidateQueries({ queryKey: knowledgeSuggestionsQueryKey });
   void queryClient.invalidateQueries({

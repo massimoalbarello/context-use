@@ -11,6 +11,7 @@ import { useUpdateAsset } from '../../lib/hooks/use-update-asset';
 import type { Asset } from '../../queries/assets';
 import { publicationStatusQueryOptions } from '../../queries/publications';
 import { AssetMedia } from '../assets/asset-media';
+import { ResourceCollections } from '../collections/resource-collections';
 import { EntityLink } from '../entities/entity-link';
 import { AssetFaces } from '../faces/asset-faces';
 import { ArchivedResourceDetail } from '../knowledge/archived-resource-detail';
@@ -196,6 +197,7 @@ export function AssetDetail({ id, onArchived }: { id: string; onArchived: () => 
         onUnarchived={onArchived}
       >
         <ResourceName>{asset.name}</ResourceName>
+        <ResourceCollections resource={asset} />
         <AssetMedia asset={asset} className="max-h-[32rem] w-full rounded-lg object-contain" />
         <AssetFileActions readableId={asset.readableId} includeArchived />
       </ArchivedResourceDetail>
@@ -314,6 +316,7 @@ function AssetDetailContent({ asset, onArchived }: { asset: Asset; onArchived: (
         ) : (
           <ResourceName>{asset.name}</ResourceName>
         )}
+        <ResourceCollections resource={asset} />
         {updateAsset.error && <FieldError>{updateAsset.error.message}</FieldError>}
       </DetailHeader>
 

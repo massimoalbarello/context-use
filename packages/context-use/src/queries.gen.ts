@@ -75,6 +75,7 @@ export interface IFindAssetResult {
     ownerId: string;
     readableId: string;
     name: string;
+    collections: string | null;
     publicId: string | null;
     publishedAt: string | null;
     archivedAt: string | null;
@@ -98,6 +99,7 @@ export interface IUpdateAssetNameResult {
     ownerId: string;
     readableId: string;
     name: string;
+    collections: string | null;
     publicId: string | null;
     publishedAt: string | null;
     archivedAt: string | null;
@@ -176,6 +178,59 @@ export interface IListActiveRecordAssetUsagesResult {
     provider: string;
     kind: string;
     presentation: "embed" | "attachment";
+}
+
+/** Result of query `ResourceCollectionDefinitions`. */
+export interface IResourceCollectionDefinitionsResult {
+    readableId: string;
+    title: string;
+    properties: string;
+}
+
+/** Result of query `QueryCollectionMembers`. */
+export interface IQueryCollectionMembersResult {
+    resourceType: "page" | "asset" | "record";
+    readableId: string | null;
+    title: string | null;
+    properties: string | null;
+    total: unknown;
+}
+
+/** Result of query `FindCollection`. */
+export interface IFindCollectionResult {
+    readableId: string;
+    title: string;
+    properties: string;
+}
+
+/** Result of query `CollectionPropertyInUse`. */
+export interface ICollectionPropertyInUseResult {
+    property: string;
+    affected: unknown;
+}
+
+/** Result of query `ListCollections`. */
+export interface IListCollectionsResult {
+    readableId: string;
+    title: string;
+    properties: string;
+    memberCount: unknown;
+}
+
+/** Result of query `CountCollections`. */
+export interface ICountCollectionsResult {
+    total: number | null;
+}
+
+/** Result of query `FindCollectionMember`. */
+export interface IFindCollectionMemberResult {
+    title: string;
+    collections: string | null;
+}
+
+/** Result of query `CreateCollection`. */
+export interface ICreateCollectionResult {
+    readable_id: string | null;
 }
 
 /** Result of query `CreateEntity`. */
@@ -539,6 +594,7 @@ export interface IFindCurrentKnowledgePageResult {
     ownerId: string;
     readableId: string;
     currentRevisionId: string;
+    collections: string | null;
     revisionNumber: number;
     title: string;
     excerpt: string;
@@ -620,6 +676,7 @@ export interface IFindKnowledgePageResult {
     ownerId: string;
     readableId: string;
     currentRevisionId: string;
+    collections: string | null;
     revisionNumber: number;
     title: string;
     excerpt: string;
@@ -1203,6 +1260,7 @@ export interface IRecordFilterOptionsResult {
 export interface IFindRecordResourceResult {
     publicId: string | null;
     publishedAt: string | null;
+    collections: string | null;
     title: string;
     provider: string;
     sourceCreatedAt: string | null;
@@ -1253,6 +1311,14 @@ export interface Queries {
     ListActivePageAssetUsages: IListActivePageAssetUsagesResult;
     ListActiveEntityImageAssetUsages: IListActiveEntityImageAssetUsagesResult;
     ListActiveRecordAssetUsages: IListActiveRecordAssetUsagesResult;
+    ResourceCollectionDefinitions: IResourceCollectionDefinitionsResult;
+    QueryCollectionMembers: IQueryCollectionMembersResult;
+    FindCollection: IFindCollectionResult;
+    CollectionPropertyInUse: ICollectionPropertyInUseResult;
+    ListCollections: IListCollectionsResult;
+    CountCollections: ICountCollectionsResult;
+    FindCollectionMember: IFindCollectionMemberResult;
+    CreateCollection: ICreateCollectionResult;
     CreateEntity: ICreateEntityResult;
     ListEntities: IListEntitiesResult;
     CountEntities: ICountEntitiesResult;

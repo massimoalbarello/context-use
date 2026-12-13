@@ -21,6 +21,18 @@ export {
   isVideoAssetMedia,
 } from '#backend/models/assets/presentation.ts';
 export {
+  type Collection,
+  MAX_TITLE as MAX_COLLECTION_TITLE_LENGTH,
+  type Property as CollectionProperty,
+} from '#backend/models/collections/model.ts';
+export {
+  type CollectionFilter,
+  type CollectionQuery,
+  CollectionQuerySchema,
+  MEMBER_TYPES,
+  type MemberType,
+} from '#backend/models/collections/query.ts';
+export {
   ENTITY_TYPE_FILTER_LABELS,
   ENTITY_TYPE_FILTERS,
   ENTITY_TYPE_LABELS,

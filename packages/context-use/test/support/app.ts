@@ -3,6 +3,7 @@ import type {
   ApiKeysServiceContract,
 } from '#backend/services/api-keys/service.ts';
 import type { AssetFacesServiceContract } from '#backend/services/assets/faces.ts';
+import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
 import type { HistoryServiceContract } from '#backend/services/history/service.ts';
 import type { PublicResourcesServiceContract } from '#backend/services/public-resources/service.ts';
 import type { PublicSiteServiceContract } from '#backend/services/public-site/service.ts';
@@ -80,4 +81,13 @@ export const unusedPublicResourcesService: PublicResourcesServiceContract = {
 export const unusedPublicSiteService: PublicSiteServiceContract = {
   settings: unexpectedCall,
   setHomepage: unexpectedCall,
+};
+
+export const unusedCollectionsService: CollectionsServiceContract = {
+  updateMember: unexpectedCall,
+  create: unexpectedCall,
+  update: unexpectedCall,
+  query: unexpectedCall,
+  find: unexpectedCall,
+  list: unexpectedCall,
 };

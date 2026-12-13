@@ -35,7 +35,11 @@ async function applyMigration({
   const ddl = await file.text();
 
   await db.begin(async (tx) => {
-    await tx.unsafe(ddl);
+    // Bun SQLite prepares just the first statement when a batch includes SELECT.
+    // Explicit boundaries keep table rebuilds atomic without parsing SQL or splitting triggers.
+    for (const batch of ddl.split(/^-- statement-breakpoint\r?$/m)) {
+      await tx.unsafe(batch);
+    }
     await tx.unsafe(`INSERT INTO ${MIGRATIONS_TABLE} (name, applied_at) VALUES ($1, $2)`, [
       name,
       new Date().toISOString(),

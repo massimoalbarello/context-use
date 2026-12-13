@@ -1,0 +1,258 @@
+import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
+import type { SQL } from 'bun';
+import { pageFrom } from '#backend/lib/pagination.ts';
+import type {
+  CollectionsPatch,
+  ResourceCollections,
+} from '#backend/models/collections/membership.ts';
+import type { Collection, Property } from '#backend/models/collections/model.ts';
+import { queryError } from '#backend/models/collections/query.ts';
+import type { ChangeContext } from '#backend/models/history/model.ts';
+import type { Queries } from '#backend/queries.gen.ts';
+import { prepareMemberships } from '../collection-memberships.ts';
+import { recordChange } from '../record-change.ts';
+import { type QueryInput, queryMembers } from './query.ts';
+
+type Key = { ownerId: string; readableId: string };
+type Change = Key & { change: ChangeContext; now: string };
+export type UpdateCollection = { title?: string; properties?: Property[] };
+
+async function find({
+  db,
+  ownerId,
+  readableId,
+}: Key & { db: TypedSQL<Queries> }): Promise<Collection | null> {
+  const [row] = await db.FindCollection`
+    /* @notNull readableId */
+    select readable_id as readableId, title, properties from collections
+    where owner_id = ${ownerId} and readable_id = ${readableId}
+  `;
+  return row ? { ...row, properties: JSON.parse(row.properties) as Property[] } : null;
+}
+
+async function incompatibleValues({
+  db,
+  input,
+  previous,
+  next,
+}: {
+  db: TypedSQL<Queries>;
+  input: Key;
+  previous: Property[];
+  next: Property[];
+}) {
+  const restrictions: Record<string, string[] | null> = {};
+  for (const field of previous) {
+    const replacement = next.find((p) => p.key === field.key);
+    if (field.type !== replacement?.type) {
+      restrictions[field.key] = null;
+    } else if (field.type === 'category' && replacement.type === 'category') {
+      const removed = field.options.filter((option) => !replacement.options.includes(option));
+      if (removed.length) {
+        restrictions[field.key] = removed;
+      }
+    }
+  }
+  if (!Object.keys(restrictions).length) {
+    return;
+  }
+  // Include archived resources and record tombstones so restoring them remains safe.
+  const [row] = await db.CollectionPropertyInUse`
+    /* @notNull property affected */
+    /* @type property string */
+    select v.key as property, count(*) as affected
+    from collection_resource p, json_each(p.collections, ${`$.${input.readableId}`}) v
+    join json_each(${JSON.stringify(restrictions)}) blocked on blocked.key = v.key
+    where p.owner_id = ${input.ownerId} and (blocked.type='null' or v.value in (select value from json_each(blocked.value)))
+    group by v.key order by v.key limit 1
+  `;
+  if (row) {
+    return {
+      state: 'property_in_use' as const,
+      property: row.property,
+      affected: Number(row.affected),
+    };
+  }
+}
+
+export type MemberUpdate = Key & {
+  resourceType: 'record' | 'asset';
+  collections: CollectionsPatch;
+  change: ChangeContext;
+};
+export class CollectionsRepository {
+  private readonly sql: TypedSQL<Queries>;
+  constructor(sql: SQL) {
+    this.sql = withTypes<Queries>(sql);
+  }
+  find(input: Key) {
+    return find({ ...input, db: this.sql });
+  }
+  async list({ ownerId, limit, offset }: { ownerId: string; limit: number; offset: number }) {
+    const rows = await this.sql.ListCollections`
+      /* @notNull readableId title properties memberCount */
+      with selected as (
+        select readable_id, title, properties from collections where owner_id = ${ownerId}
+        order by title collate nocase, readable_id limit ${limit} offset ${offset}
+      ), counts as (
+        select c.key, count(*) as members from collection_resource p, json_each(p.collections) c
+        where p.owner_id = ${ownerId} and p.unavailable_at is null and p.collections is not null
+        group by c.key
+      )
+      select readable_id as readableId, title, properties, coalesce(members,0) as memberCount
+      from selected left join counts on counts.key = selected.readable_id
+      order by title collate nocase, readable_id
+    `;
+    const [count] = await this.sql
+      .CountCollections`select count(*) as total from collections where owner_id=${ownerId}`;
+    return pageFrom({
+      items: rows.map((row) => ({
+        ...row,
+        memberCount: Number(row.memberCount),
+        properties: JSON.parse(row.properties) as Property[],
+      })),
+      total: Number(count!.total),
+      offset,
+    });
+  }
+  query(input: QueryInput) {
+    return this.sql.begin(async (db) => {
+      const collection = await find({ ...input, db });
+      if (!collection) {
+        return { state: 'not_found' as const };
+      }
+      const message = queryError({ collection, query: input });
+      if (message) {
+        return { state: 'invalid_query' as const, message };
+      }
+      return { state: 'ok' as const, page: await queryMembers({ db, input }) };
+    });
+  }
+  updateMember(input: MemberUpdate & { now: string }) {
+    const { ownerId, readableId, resourceType, change, now } = input;
+    return this.sql.begin('immediate', async (db) => {
+      const [row] = await db.FindCollectionMember`
+        /* @notNull title */
+        select title,collections from collection_resource
+        where owner_id = ${ownerId} and readable_id = ${readableId}
+          and resource_type = ${resourceType} and unavailable_at is null
+      `;
+      if (!row) {
+        return { state: 'not_found' as const };
+      }
+      const current = row.collections ? (JSON.parse(row.collections) as ResourceCollections) : null;
+      const result = await prepareMemberships({
+        db,
+        resource: { ownerId, collections: current },
+        patch: input.collections,
+      });
+      if (result.state !== 'valid') {
+        return result;
+      }
+      if (result.changed) {
+        const values = result.collections && JSON.stringify(result.collections);
+        if (resourceType === 'asset') {
+          await db`update asset set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+        } else {
+          await db`update record set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+        }
+        await recordChange({
+          db,
+          ownerId,
+          readableId,
+          change,
+          resourceType,
+          name: row.title,
+          action: 'updated',
+          details: ['Collections updated'],
+          createdAt: now,
+        });
+      }
+      return { state: 'saved' as const, collections: result.collections };
+    });
+  }
+  create({
+    ownerId,
+    id,
+    title,
+    properties,
+    readableId,
+    now,
+    change,
+  }: Change & Collection & { id: string }) {
+    return this.sql.begin('immediate', async (db) => {
+      const inserted = await db.CreateCollection`
+        insert into collections(id, owner_id, readable_id, title, properties, created_at, updated_at)
+        values (${id}, ${ownerId}, ${readableId}, ${title}, ${JSON.stringify(properties)}, ${now}, ${now})
+        on conflict(owner_id, readable_id) do nothing returning readable_id
+      `;
+      if (!inserted.length) {
+        return { state: 'title_conflict' as const };
+      }
+      await recordChange({
+        db,
+        ownerId,
+        change,
+        resourceType: 'collection',
+        readableId,
+        name: title,
+        action: 'created',
+        details: [],
+        createdAt: now,
+      });
+      return { state: 'saved' as const, collection: { readableId, title, properties } };
+    });
+  }
+  update(input: Change & UpdateCollection) {
+    return this.sql.begin('immediate', async (db) => {
+      const previous = await find({ ...input, db });
+      if (!previous) {
+        return { state: 'not_found' as const };
+      }
+      const {
+        ownerId,
+        readableId,
+        change,
+        now,
+        title = previous.title,
+        properties = previous.properties,
+      } = input;
+      const changed = JSON.stringify(properties) !== JSON.stringify(previous.properties);
+      if (!changed && previous.title === title) {
+        return { state: 'saved' as const, collection: previous };
+      }
+      if (changed) {
+        const conflict = await incompatibleValues({
+          db,
+          input,
+          previous: previous.properties,
+          next: properties,
+        });
+        if (conflict) {
+          return conflict;
+        }
+      }
+      await db`update collections set title=${title},properties=${JSON.stringify(properties)},updated_at=${now}
+     where owner_id=${ownerId} and readable_id=${readableId}`;
+      await recordChange({
+        db,
+        ownerId,
+        change,
+        resourceType: 'collection',
+        readableId,
+        name: title,
+        action: 'updated',
+        details: [
+          ...(previous.title !== title ? ['Title updated'] : []),
+          ...(changed ? ['Properties updated'] : []),
+        ],
+        createdAt: now,
+      });
+      return { state: 'saved' as const, collection: { readableId, title, properties } };
+    });
+  }
+}
+export type CollectionsRepositoryContract = Pick<
+  CollectionsRepository,
+  'find' | 'list' | 'query' | 'create' | 'update' | 'updateMember'
+>;

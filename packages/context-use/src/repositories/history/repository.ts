@@ -1,5 +1,6 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
+import { HistoryEventSchema } from '#backend/models/history/event.ts';
 import type { ResourceChange } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
@@ -38,6 +39,7 @@ export class HistoryRepository implements HistoryRepositoryContract {
           when 'entity' then exists (select 1 from "entity" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
           when 'page' then exists (select 1 from "knowledge_page" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
           when 'asset' then exists (select 1 from "asset" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "archived_at" is null)
+          when 'collection' then exists (select 1 from "collections" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id")
           when 'record' then exists (select 1 from "record" where "owner_id" = ${ownerId} and "readable_id" = history."readable_id" and "deleted_at" is null)
         end as "available"
       from "resource_change" history
@@ -50,10 +52,9 @@ export class HistoryRepository implements HistoryRepositoryContract {
     `;
     const items: ResourceChange[] = rows.slice(0, limit).map((row) => ({
       sequence: Number(row.sequence),
-      resourceType: row.resourceType as ResourceChange['resourceType'],
+      ...HistoryEventSchema.parse(row),
       readableId: row.readableId,
       name: row.name,
-      action: row.action as ResourceChange['action'],
       message: row.message,
       clientName: row.clientName,
       details: JSON.parse(row.details) as string[],

@@ -20,12 +20,19 @@ export const McpListInputSchema = z.object({
     .describe('Opaque continuation cursor returned by the preceding list call'),
 });
 
-type McpListKind = 'assets' | 'entities' | 'knowledge_pages';
+const ListKind = z.enum([
+  'assets',
+  'entities',
+  'knowledge_pages',
+  'collections',
+  'collection_members',
+]);
+type McpListKind = z.infer<typeof ListKind>;
 
 const CursorPayloadSchema = z.object({
   version: z.literal(1),
   scope: z.string().optional(),
-  list: z.union([z.literal('assets'), z.literal('entities'), z.literal('knowledge_pages')]),
+  list: ListKind,
   offset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 

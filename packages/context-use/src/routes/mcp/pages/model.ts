@@ -18,6 +18,7 @@ import {
   McpPagePublicationSchema,
   mcpPagePublication,
 } from '#backend/routes/mcp/publications/model.ts';
+import { McpMembershipFields, mcpMemberships } from '../collections/model.ts';
 
 export const McpKnowledgePageSummarySchema = z.object({
   address: PageAddressSchema,
@@ -55,6 +56,7 @@ const McpKnowledgePageRevisionSchema = z.object({
 });
 
 export const McpKnowledgePageSchema = McpKnowledgePageSummarySchema.extend({
+  ...McpMembershipFields,
   markdown: z.string(),
   mentions: z.array(McpEntitySchema),
   references: z.array(McpKnowledgePageReferenceSchema),
@@ -108,6 +110,7 @@ function mcpKnowledgePageRevision(revision: KnowledgePageRevisionSummary) {
 export function mcpKnowledgePage(page: KnowledgePage) {
   return {
     ...mcpKnowledgePageSummary(page),
+    ...mcpMemberships(page),
     markdown: page.markdown,
     mentions: page.mentions.map(mcpEntity),
     references: page.references.map(mcpKnowledgePageReference),

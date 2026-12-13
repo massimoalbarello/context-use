@@ -26,6 +26,7 @@ import type {
   ApiKeysServiceContract,
 } from '#backend/services/api-keys/service.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
+import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { HealthServiceContract } from '#backend/services/health/service.ts';
 import type { HistoryServiceContract } from '#backend/services/history/service.ts';
@@ -41,6 +42,7 @@ import type {
   RecordsIngestionContract,
 } from '#backend/services/records/service.ts';
 import { createAssetFacesController } from './assets/[assetReadableId]/faces/controller.ts';
+import { createCollectionsController } from './collections/controller.ts';
 import { createEntityImagesController } from './entities/[entityReadableId]/images/controller.ts';
 import { createFaceRecognitionController } from './face-recognition/controller.ts';
 
@@ -49,6 +51,7 @@ export function createApiController({
   auth,
   assetsService,
   entitiesService,
+  collectionsService,
   historyService,
   healthService,
   retrievalService,
@@ -66,6 +69,7 @@ export function createApiController({
   auth: Auth;
   assetsService: AssetsServiceContract;
   entitiesService: EntitiesServiceContract;
+  collectionsService: CollectionsServiceContract;
   historyService: HistoryServiceContract;
   healthService: HealthServiceContract;
   retrievalService: HypermediaRetrievalServiceContract;
@@ -100,6 +104,7 @@ export function createApiController({
     .use(createHypermediaSearchController({ auth, retrievalService }))
     .use(createPublicSiteController({ auth, publicSiteService }))
     .use(createPublicationsController({ auth, publicationApprovalService }))
+    .use(createCollectionsController({ auth, collectionsService }))
     .use(createPagesController({ auth, pagesService }))
     .use(createPageReadableIdController({ auth, pagesService }))
     .use(createPagePublicationPreviewController({ auth, ...pagePreview }))

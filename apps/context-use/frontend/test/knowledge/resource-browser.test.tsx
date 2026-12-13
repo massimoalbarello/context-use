@@ -61,6 +61,18 @@ async function renderResourceBrowser({
     createdAt: timestamp,
     updatedAt: timestamp,
   };
+  const collection: KnowledgePage['collectionDefinitions'][number] = {
+    readableId: 'projects',
+    title: 'Projects',
+    properties: [
+      { key: 'status', title: 'Status', type: 'category', options: ['Ready'] },
+      { key: 'deadline', title: 'Due', type: 'date' },
+    ],
+  };
+  const properties = { deadline: '2026-12-01', status: 'Ready' };
+  const memberships = path.startsWith('/app/collections')
+    ? { collections: { projects: properties }, collectionDefinitions: [collection] }
+    : { collections: null, collectionDefinitions: [] };
   const asset: Asset = {
     archivedAt: null,
     publishedAt: null,
@@ -73,8 +85,10 @@ async function renderResourceBrowser({
     updatedAt: timestamp,
     usages: [],
     depicts: [],
+    ...memberships,
   };
   const record: ContextRecord = {
+    ...memberships,
     publishedAt: null,
     readableId: 'research',
     title: 'Research notes',
@@ -88,6 +102,7 @@ async function renderResourceBrowser({
     source: { provider: 'notion', kind: 'note', id: 'source-record', url: null },
   };
   const page: KnowledgePage = {
+    ...memberships,
     archivedAt: null,
     publishedAt: unpublishedPage ? timestamp.toISOString() : null,
     publishedRevisionNumber: unpublishedPage ? 1 : null,
@@ -191,6 +206,26 @@ async function renderResourceBrowser({
     }
     const responses: Record<string, unknown> = {
       '/api/hypermedia/search': { results: [], totalMatches: 0 },
+      '/api/collections': {
+        items: [{ ...collection, memberCount: 3 }],
+        total: 1,
+        nextOffset: null,
+      },
+      '/api/collections/projects': collection,
+      '/api/collections/projects/query': {
+        items: [
+          { resourceType: 'page', readableId: page.readableId, title: page.title, properties },
+          {
+            resourceType: 'record',
+            readableId: record.readableId,
+            title: record.title,
+            properties,
+          },
+          { resourceType: 'asset', readableId: asset.readableId, title: asset.name, properties },
+        ],
+        total: 3,
+        nextOffset: null,
+      },
       '/api/pages': collectionResponse({ url, item: page }),
       '/api/entities': collectionResponse({ url, item: entity }),
       '/api/assets': collectionResponse({ url, item: asset }),
@@ -210,6 +245,7 @@ async function renderResourceBrowser({
       },
       '/api/assets/chart': asset,
       '/api/assets/chart/preview': {
+        ...memberships,
         archivedAt: asset.archivedAt,
         readableId: asset.readableId,
         name: asset.name,
@@ -1049,6 +1085,34 @@ test('changing status preserves visibility and page search criteria while cleari
     expect(app.router.state.location.search.interval).toBe('with');
     expect(app.router.state.location.search.resourceId).toBeUndefined();
     expect(screen.getByRole('tab', { name: 'Public', selected: true })).toBeTruthy();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('collection rows open typed previews without losing the table sort or private properties', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections' });
+  const user = userEvent.setup();
+  try {
+    await user.click(await screen.findByRole('link', { name: /Projects/ }));
+    await user.click(await screen.findByRole('button', { name: 'Due' }));
+    const table = within(await screen.findByRole('table', { name: 'Projects' }));
+    for (const [title, kind] of [
+      ['Launch plan', 'page'],
+      ['Research notes', 'record'],
+      ['Launch chart', 'asset'],
+    ] as const) {
+      await user.click(await table.findByRole('link', { name: title }));
+      const preview = within(await screen.findByRole('complementary', { name: /preview/ }));
+      await preview.findByRole('link', { name: 'Projects' });
+      expect(preview.getByText('Ready')).toBeTruthy();
+      expect(app.router.state.location.pathname).toBe('/app/collections/projects');
+      expect(app.router.state.location.search).toMatchObject({
+        sort: { property: 'deadline', direction: 'asc' },
+        resource: kind,
+      });
+      await user.click(preview.getByRole('button', { name: 'Close preview' }));
+    }
   } finally {
     app.dispose();
   }

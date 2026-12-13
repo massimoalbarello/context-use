@@ -299,6 +299,7 @@ function expectWriteMessage({
   };
   const mediaTypes = Object.values(contract.requestBody?.content ?? {});
   const requiresMessage = !(
+    path === '/api/collections/{collectionReadableId}/query' ||
     path.startsWith('/api/face-recognition/') ||
     (path.startsWith('/api/assets/') && path.includes('/faces/'))
   );

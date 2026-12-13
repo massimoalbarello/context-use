@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { StatusMap } from 'elysia';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
+import { CollectionsService } from '#backend/services/collections/service.ts';
 import { headingAnchors } from '../../../../apps/context-use/frontend/test/pages/heading-anchors.fixture.ts';
 import { CHANGE, NOW, withPublicResources } from './fixture.ts';
 
@@ -797,4 +799,38 @@ test('published PDFs retain their embeds and prose while bytes stay behind publi
       expect((await request({ id })).status).toBe(StatusMap['Not Found']);
     },
   );
+});
+
+test('updating private collection metadata leaves both public representations unchanged', async () => {
+  await withPublicResources(async ({ database, repository, create, publish, request }) => {
+    const page = await create({ markdown: '# Published project\n\nCurrent plan.' });
+    const id = await publish({ readableId: page.readableId });
+    const render = () =>
+      Promise.all(
+        [false, true].map(async (markdown) => {
+          const response = await request({ id, markdown });
+          expect(response.status).toBe(StatusMap.OK);
+          return response.text();
+        }),
+      );
+    const before = await render();
+    const collections = new CollectionsService(new CollectionsRepository(database));
+    await collections.create({
+      ownerId: 'owner-a',
+      change: CHANGE,
+      title: 'Private work',
+      properties: [{ key: 'notes', type: 'text', title: 'Notes' }],
+    });
+    expect(
+      await repository.updateCollections({
+        ownerId: 'owner-a',
+        readableId: page.readableId,
+        actor: { kind: 'owner' },
+        message: 'Private status',
+        updatedAt: new Date().toISOString(),
+        collections: { 'private-work': { notes: 'Confidential' } },
+      }),
+    ).toEqual({ state: 'saved' });
+    expect(await render()).toEqual(before);
+  });
 });

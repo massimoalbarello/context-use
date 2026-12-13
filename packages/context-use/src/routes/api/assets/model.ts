@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 import type { Asset, AssetSummary, AssetUsage } from '#backend/models/assets/model.ts';
 import { MAX_ASSET_BYTES, MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import {
   AssetSummarySchema,
   assetSummaryResponse,
@@ -20,6 +21,7 @@ import {
 } from '#backend/routes/api/pages/model.ts';
 import { PublicationVisibilitySchema } from '#backend/routes/api/publications/model.ts';
 import { ResourceStatusSchema } from '#backend/routes/api/resource-archiving/state-model.ts';
+import { membershipResponse, memberships } from '../collections/model.ts';
 
 export const KnowledgePageAssetUsageSchema = t.Object({
   kind: t.Literal('page'),
@@ -53,6 +55,7 @@ export const AssetResourceInUseResponseSchema = t.Object({
 
 export const AssetSchema = t.Object({
   ...AssetSummarySchema.properties,
+  ...memberships,
   usages: t.Array(AssetUsageSchema),
   depicts: t.Array(
     t.Object({
@@ -62,17 +65,21 @@ export const AssetSchema = t.Object({
   ),
 });
 
-export const AssetPreviewSchema = t.Pick(AssetSummarySchema, [
-  'archivedAt',
-  'readableId',
-  'name',
-  'mediaType',
-  'extension',
-  'sizeBytes',
-]);
+export const AssetPreviewSchema = t.Object({
+  ...memberships,
+  ...t.Pick(AssetSummarySchema, [
+    'archivedAt',
+    'readableId',
+    'name',
+    'mediaType',
+    'extension',
+    'sizeBytes',
+  ]).properties,
+});
 
-export function assetPreviewResponse(asset: AssetSummary) {
+export function assetPreviewResponse(asset: AssetSummary & ResourceMemberships) {
   return {
+    ...membershipResponse(asset),
     archivedAt: asset.archivedAt ? new Date(asset.archivedAt) : null,
     readableId: asset.readableId,
     name: asset.name,
@@ -135,6 +142,7 @@ export function assetUsageResponse(usage: AssetUsage) {
 export function assetResponse(asset: Asset) {
   return {
     ...assetSummaryResponse(asset),
+    ...membershipResponse(asset),
     usages: asset.usages.map(assetUsageResponse),
     depicts: asset.depicts.map(({ entity, source }) => ({
       entity: entityReferenceResponse(entity),

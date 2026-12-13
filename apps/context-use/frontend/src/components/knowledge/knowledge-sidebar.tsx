@@ -1,6 +1,6 @@
 import { cn } from '@repo/ui/class-names';
 import { Link } from '@tanstack/react-router';
-import { FileInput, FileText, History, Image, RefreshCw, Users } from 'lucide-react';
+import { FileInput, FileText, History, Image, RefreshCw, Table2, Users } from 'lucide-react';
 import { Fragment } from 'react';
 import { isNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
@@ -10,6 +10,7 @@ import { useKnowledgeWorkspace } from './knowledge-workspace';
 const destinations = [
   { to: '/app/history', label: 'History', icon: History },
   { to: '/app/syncs', label: 'Syncs', icon: RefreshCw },
+  { to: '/app/collections', label: 'Collections', icon: Table2 },
   { to: '/app/entities', label: 'Entities', icon: Users },
   { to: '/app/pages', label: 'Pages', icon: FileText },
   { to: '/app/assets', label: 'Assets', icon: Image },

@@ -9,6 +9,8 @@ import { ResourceViewer } from '../../src/mcp-app/resource-viewer';
 import { mockViewport } from '../support/viewport';
 
 const page: Page = {
+  collections: null,
+  collectionDefinitions: [],
   address: 'context-use://page/notes',
   readableId: 'notes',
   title: 'Notes',
@@ -113,6 +115,8 @@ test('renders a private CSV using the download capability returned by read_asset
             updatedAt: page.updatedAt,
             usages: [],
             depicts: [],
+            collections: null,
+            collectionDefinitions: [],
           }),
         );
       },
@@ -164,6 +168,8 @@ test('visible audio and video embeds request a download only for the selected cl
             updatedAt: page.updatedAt,
             usages: [],
             depicts: [],
+            collections: null,
+            collectionDefinitions: [],
           }),
         );
       },
@@ -341,4 +347,101 @@ test('renders untrusted Markdown without running HTML or fetching remote images'
   );
   await user.click(screen.getByRole('link', { name: 'External' }));
   expect(opened).toEqual(['https://example.com']);
+});
+
+test('browses an ordered collection, pages through mixed members and returns to the same sort', async () => {
+  const address = 'context-use://collection/projects';
+  const definition = {
+    address,
+    readableId: 'projects',
+    title: 'Projects',
+    properties: [
+      { key: 'stage', title: 'Stage', type: 'category', options: ['Ready'] },
+      { key: 'due', title: 'Deadline', type: 'date' },
+    ],
+  };
+  const properties = { due: '2026-11-30', stage: 'Ready' };
+  const memberships = {
+    collections: { projects: properties },
+    collectionDefinitions: [definition],
+  };
+  const record = {
+    address: 'context-use://record/notes',
+    readableId: 'notes',
+    title: 'Meeting',
+    resourceType: 'record',
+    properties,
+  };
+  const queries: unknown[] = [];
+  const user = setup({
+    address,
+    call: ({ name, arguments: args }) => {
+      switch (name) {
+        case 'read_collection':
+          return Promise.resolve(success(definition));
+        case 'query_collection': {
+          queries.push(args);
+          const items = args?.cursor
+            ? [record]
+            : [
+                {
+                  resourceType: 'page',
+                  readableId: 'notes',
+                  title: page.title,
+                  address: page.address,
+                  properties,
+                },
+              ];
+          return Promise.resolve(
+            success({ items, total: 2, nextCursor: args?.cursor ? null : 'more' }),
+          );
+        }
+        case 'read_record':
+          return Promise.resolve(
+            success({
+              ...record,
+              ...memberships,
+              publication: { isPublic: false },
+              source: { provider: 'calendar', kind: 'meeting', id: 'event' },
+              body: '**Agenda**\n\n![Remote](https://example.net/image.png)',
+              backlinks: [],
+            }),
+          );
+        case 'read_knowledge_page':
+          return Promise.resolve(
+            success({ ...page, markdown: `\n${page.markdown}`, ...memberships }),
+          );
+        default:
+          throw new Error(name);
+      }
+    },
+  });
+  await screen.findByRole('button', { name: 'Notes' });
+  expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+    'Name',
+    'Stage',
+    'Deadline',
+  ]);
+  await user.click(screen.getByRole('button', { name: 'Deadline' }));
+  await user.click(await screen.findByRole('button', { name: 'Load more' }));
+  await user.click(await screen.findByRole('button', { name: 'Meeting' }));
+  expect(queries.at(-1)).toMatchObject({
+    address,
+    sort: { property: 'due', direction: 'asc' },
+    cursor: 'more',
+  });
+  await screen.findByText('Agenda');
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.getByText('Ready')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  await user.click(await screen.findByRole('button', { name: 'Notes' }));
+  await screen.findByRole('heading', { name: 'Notes' });
+  expect(screen.getAllByRole('term').map((field) => field.textContent)).toEqual([
+    'Stage',
+    'Deadline',
+  ]);
+  await user.click(screen.getByRole('button', { name: 'Projects' }));
+  expect(
+    (await screen.findByRole('columnheader', { name: 'Deadline' })).getAttribute('aria-sort'),
+  ).toBe('ascending');
 });

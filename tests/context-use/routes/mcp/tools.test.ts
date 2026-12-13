@@ -21,13 +21,22 @@ import {
 import { temporalBoundsFrom } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { HypermediaRetrievalRepository } from '#backend/repositories/hypermedia-retrieval/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-profiles/repository.ts';
 import { PublicationsRepository } from '#backend/repositories/publications/repository.ts';
+import {
+  CollectionListSchema,
+  CollectionResultsSchema,
+} from '#backend/routes/mcp/collections/model.ts';
 import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { AssetsService, type AssetsServiceContract } from '#backend/services/assets/service.ts';
+import {
+  CollectionsService,
+  type CollectionsServiceContract,
+} from '#backend/services/collections/service.ts';
 import {
   EntitiesService,
   type EntitiesServiceContract,
@@ -42,7 +51,10 @@ import {
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
 import { registerMcpApp } from '../../../../apps/context-use/server/mcp-app/register.ts';
-import { unusedAssetFacesService } from '../../../../packages/context-use/test/support/app.ts';
+import {
+  unusedAssetFacesService,
+  unusedCollectionsService,
+} from '../../../../packages/context-use/test/support/app.ts';
 import {
   unusedAssetTransferCapabilities,
   unusedHypermediaRetrievalService,
@@ -77,6 +89,8 @@ const entity: Entity = {
 };
 
 const page: KnowledgePage = {
+  collections: null,
+  collectionDefinitions: [],
   archivedAt: null,
   publicId: null,
   publishedAt: null,
@@ -152,6 +166,7 @@ async function withMcpClient<T>({
   assetsService = unusedAssetsService,
   entitiesService = unusedEntitiesService,
   retrievalService = unusedHypermediaRetrievalService,
+  collectionsService = unusedCollectionsService,
   pagesService = unusedPagesService,
   profilesService = unusedKnowledgeProfilesService,
   recordsService = unusedMcpRecordsService,
@@ -161,6 +176,7 @@ async function withMcpClient<T>({
   assetsService?: AssetsServiceContract;
   entitiesService?: EntitiesServiceContract;
   retrievalService?: Pick<HypermediaRetrievalServiceContract, 'search'>;
+  collectionsService?: CollectionsServiceContract;
   pagesService?: KnowledgePagesServiceContract;
   profilesService?: KnowledgeProfilesServiceContract;
   recordsService?: Pick<RecordResourcesServiceContract, 'findResource'>;
@@ -174,6 +190,7 @@ async function withMcpClient<T>({
     assetsService,
     entitiesService,
     retrievalService,
+    collectionsService,
     pagesService,
     profilesService,
     transferCapabilities: unusedAssetTransferCapabilities,
@@ -221,6 +238,12 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
         'update_entity',
         'archive_entity',
         'search_hypermedia',
+        'create_collection',
+        'update_collection',
+        'list_collections',
+        'read_collection',
+        'query_collection',
+        'update_resource_collections',
         'read_hypermedia_curation_guide',
         'create_knowledge_page',
         'list_knowledge_pages',
@@ -317,7 +340,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
       ).toBe(false);
       const updatePageTool = tools.find(({ name }) => name === 'update_knowledge_page');
       expect(updatePageTool?.description).toStartWith(
-        'Create a new revision of one knowledge page.',
+        'Create a new revision of one knowledge page or update its private collection properties.',
       );
       expect(updatePageTool?.description).toContain(
         'Updating a public page requires explicit user confirmation',
@@ -398,6 +421,8 @@ test('only show_resource exposes the self-contained MCP app without owner data i
         'show_resource',
       ]);
       for (const address of [
+        'context-use://collection/projects',
+        'context-use://record/meeting',
         'context-use://page/notes#summary',
         'context-use://entity/steve-jobs',
         'context-use://asset/original-ipod-photo',
@@ -723,6 +748,8 @@ test('record search previews have exact owner-scoped read paths without imported
                 ...record,
                 body: markdown,
                 backlinks: [page],
+                collections: null,
+                collectionDefinitions: [],
               }
             : null,
         );
@@ -2201,6 +2228,155 @@ test('onboarding resumes a partial seed and retires both linked guides on finish
           (await client.callTool({ name: 'list_knowledge_pages', arguments: {} }))
             .structuredContent,
         ).toMatchObject({ total: 0, items: [] });
+      },
+    });
+  } finally {
+    await database.close();
+    await rm(dataFolder, { recursive: true, force: true });
+  }
+});
+
+test('collection tools keep UUIDs private and scope page cursors to the query', async () => {
+  const dataFolder = await mkdtemp(join(tmpdir(), 'collection-tools-'));
+  const database = await createSqliteDatabase({ dataFolder });
+  try {
+    await runMigrations({ db: database });
+    await seedMcpAuthorization(database);
+    const pagesService = new KnowledgePagesService({
+      pages: new KnowledgePagesRepository(database),
+      storage: new LocalStorage(join(dataFolder, 'objects')),
+    });
+    const collectionsService = new CollectionsService(new CollectionsRepository(database));
+    await withMcpClient({
+      actor: { ...principal, ownerId: OWNER_USER_ID },
+      pagesService,
+      collectionsService,
+      run: async (client) => {
+        const changeMessage = 'Track projects';
+        const address = 'context-use://collection/projects';
+        const properties = [
+          { key: 'stage', title: 'Stage', type: 'category', options: ['Open', 'Done'] },
+        ];
+        const created = await client.callTool({
+          name: 'create_collection',
+          arguments: { title: 'Projects', properties, changeMessage },
+        });
+        expect(created.structuredContent).toEqual({
+          title: 'Projects',
+          readableId: 'projects',
+          properties,
+          address,
+        });
+        await client.callTool({
+          name: 'create_collection',
+          arguments: { title: 'Archive', changeMessage },
+        });
+        const list = await client.callTool({ name: 'list_collections', arguments: { limit: 1 } });
+        const listed = CollectionListSchema.parse(list.structuredContent);
+        expect(listed.total).toBe(2);
+        expect(listed.nextCursor).toBeTypeOf('string');
+        const second = await client.callTool({
+          name: 'list_collections',
+          arguments: { cursor: listed.nextCursor },
+        });
+        expect(second.structuredContent).toMatchObject({ items: [{ address }], nextCursor: null });
+        const guide_version = await readHypermediaCurationGuideVersion(client);
+        for (const title of ['Alpha', 'Bravo']) {
+          const page = await client.callTool({
+            name: 'create_knowledge_page',
+            arguments: { markdown: `# ${title}\n\nBody`, guide_version, changeMessage },
+          });
+          const args = {
+            address: (page.structuredContent as { address: string }).address,
+            guide_version,
+            changeMessage,
+          };
+          const invalid = await client.callTool({
+            name: 'update_knowledge_page',
+            arguments: { ...args, collections: { projects: { stage: 'Unknown' } } },
+          });
+          expect(invalid.structuredContent).toMatchObject({
+            error: {
+              code: 'invalid_collection_property',
+              property: 'stage',
+              allowedValues: ['Open', 'Done'],
+            },
+          });
+          const collections = { projects: { stage: 'Open' } };
+          const edit = await client.callTool({
+            name: 'update_knowledge_page',
+            arguments: { ...args, collections },
+          });
+          expect(edit.structuredContent).toEqual({ revisionNumber: 1 });
+          expect(edit._meta?.page).toMatchObject({
+            collectionDefinitions: [{ address, properties }],
+            collections,
+          });
+          expectNoInternalResourceIds(edit._meta);
+        }
+        const query = {
+          address,
+          limit: 1,
+          filters: [{ property: 'stage', operator: 'equals', value: 'Open' }],
+        };
+        const first = await client.callTool({ name: 'query_collection', arguments: query });
+        expect(first.structuredContent).toMatchObject({
+          items: [{ title: 'Alpha', properties: { stage: 'Open' } }],
+          total: 2,
+        });
+        const cursor = CollectionResultsSchema.parse(first.structuredContent).nextCursor;
+        expect(cursor).toBeTypeOf('string');
+        const wrong = await client.callTool({
+          name: 'query_collection',
+          arguments: { address, cursor },
+        });
+        expect(errorCode(wrong)).toBe('invalid_cursor');
+        const next = await client.callTool({
+          name: 'query_collection',
+          arguments: { ...query, cursor },
+        });
+        expect(next.structuredContent).toMatchObject({
+          items: [{ title: 'Bravo' }],
+          nextCursor: null,
+        });
+        const blocked = await client.callTool({
+          name: 'update_collection',
+          arguments: { address, changeMessage, properties: [] },
+        });
+        expect(blocked.structuredContent).toMatchObject({
+          error: { code: 'property_in_use', affected: 2 },
+        });
+        const read = await client.callTool({ name: 'read_collection', arguments: { address } });
+        expect(read.structuredContent).toEqual(created.structuredContent);
+        const patch = { collections: { projects: {} }, changeMessage };
+        const rejected = await client.callTool({
+          name: 'update_resource_collections',
+          arguments: { address: 'context-use://entity/alpha', ...patch },
+        });
+        expect(rejected.isError).toBe(true);
+        await database`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
+         values ('asset-id',${OWNER_USER_ID},'alpha','Alpha','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key',${NOW},${NOW})`;
+        const assetAddress = 'context-use://asset/alpha';
+        const asset = await client.callTool({
+          name: 'update_resource_collections',
+          arguments: { address: assetAddress, ...patch },
+        });
+        expect(asset.structuredContent).toEqual({
+          address: assetAddress,
+          collections: patch.collections,
+        });
+        const filtered = await client.callTool({
+          name: 'query_collection',
+          arguments: { address, resourceTypes: ['asset'] },
+        });
+        expect(filtered.structuredContent).toMatchObject({
+          items: [{ resourceType: 'asset', address: assetAddress }],
+          total: 1,
+        });
+        const [stored] = await database`select id from collections where readable_id='projects'`;
+        expect(JSON.stringify([created, list, second, first, next, blocked, read])).not.toContain(
+          stored.id,
+        );
       },
     });
   } finally {

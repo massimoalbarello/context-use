@@ -31,6 +31,7 @@ import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { MAX_ASSET_BYTES } from '#backend/models/assets/model.ts';
 import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
+import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { FacesRepository } from '#backend/repositories/faces/repository.ts';
 import { HealthRepository } from '#backend/repositories/health/repository.ts';
@@ -50,6 +51,7 @@ import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetFacesService } from '#backend/services/assets/faces.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
+import { CollectionsService } from '#backend/services/collections/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
 import { HealthService } from '#backend/services/health/service.ts';
 import { HistoryService } from '#backend/services/history/service.ts';
@@ -174,6 +176,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
     const apiKeysService = new ApiKeysService({
       keys: new ApiKeysRepository(database),
     });
+    const collectionsService = new CollectionsService(new CollectionsRepository(database));
     const pagesService = new KnowledgePagesService({
       pages: pagesRepository,
       storage,
@@ -194,6 +197,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
           assetsService,
           entitiesService,
           retrievalService,
+          collectionsService,
           pagesService,
           profilesService,
           recordsService,
@@ -232,6 +236,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
         publicOwnerId: OWNER_USER_ID,
       },
       requestLogger,
+      collectionsService,
       historyService: new HistoryService(new HistoryRepository(retrievalDatabase)),
       auth,
       assetsService,

@@ -466,6 +466,8 @@ test('assets are server-inspected, linked or assigned, and archived only when un
     );
     expect(previewDetailResponse.status).toBe(StatusMap.OK);
     expect(await previewDetailResponse.json()).toEqual({
+      collections: null,
+      collectionDefinitions: [],
       archivedAt: null,
       readableId: 'quarterly-chart',
       name: 'Quarterly chart',

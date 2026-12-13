@@ -1,6 +1,12 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
 import { type Page, pageFrom } from '#backend/lib/pagination.ts';
+import type {
+  CollectionsPatch,
+  MembershipError,
+  ResourceCollections,
+} from '#backend/models/collections/membership.ts';
+import type { Collection } from '#backend/models/collections/model.ts';
 import type { Entity } from '#backend/models/entities/model.ts';
 import { type ChangeContext, changedText } from '#backend/models/history/model.ts';
 import type {
@@ -27,8 +33,10 @@ import type {
 } from '#backend/models/resource-archiving/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { entityFrom } from '#backend/views/entities/entity-view.ts';
+import { collectionDefinitions, prepareMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
+import { type MembershipUpdate, saveMemberships } from './collections.ts';
 import { prunePageRevisions } from './revision-retention.ts';
 
 export interface KnowledgePagesRepositoryContract {
@@ -69,7 +77,16 @@ export interface KnowledgePagesRepositoryContract {
     | { state: 'readable_id_conflict' }
     | { state: 'link_target_not_found'; target: string }
   >;
+  updateCollections(
+    input: MembershipUpdate,
+  ): Promise<
+    | MembershipError
+    | { state: 'not_found' }
+    | { state: 'revision_conflict'; currentRevisionNumber: number }
+    | { state: 'saved' }
+  >;
   update(input: {
+    collections?: CollectionsPatch;
     revisionId: string;
     ownerId: string;
     readableId: string;
@@ -87,6 +104,7 @@ export interface KnowledgePagesRepositoryContract {
     updatedAt: string;
   }): Promise<
     | { state: 'updated'; page: StoredKnowledgePage }
+    | MembershipError
     | { state: 'unchanged'; page: StoredKnowledgePage }
     | { state: 'not_found' }
     | { state: 'revision_conflict'; currentRevisionNumber: number }
@@ -105,6 +123,7 @@ export interface KnowledgePagesRepositoryContract {
   }): Promise<Page<KnowledgePageSummary>>;
   preview(input: { ownerId: string; readableId: string; includeArchived?: boolean }): Promise<{
     page: StoredKnowledgePage;
+    collectionDefinitions: Collection[];
     mentions: Entity[];
     recordReferences: KnowledgePageRecordReference[];
   } | null>;
@@ -127,6 +146,7 @@ export interface KnowledgePagesRepositoryContract {
   }): Promise<ArchiveResult<KnowledgePageReference>>;
   detail(input: { ownerId: string; readableId: string; includeArchived?: boolean }): Promise<{
     page: StoredKnowledgePage;
+    collectionDefinitions: Collection[];
     mentions: Entity[];
     references: KnowledgePageReference[];
     recordReferences: KnowledgePageRecordReference[];
@@ -192,7 +212,12 @@ async function revisionAuthorColumns({
 }
 
 function storedPageFrom(row: StoredPageRow): StoredKnowledgePage {
-  return { ...row, revisionNumber: Number(row.revisionNumber), sizeBytes: Number(row.sizeBytes) };
+  return {
+    ...row,
+    collections: row.collections ? (JSON.parse(row.collections) as ResourceCollections) : null,
+    revisionNumber: Number(row.revisionNumber),
+    sizeBytes: Number(row.sizeBytes),
+  };
 }
 
 function summaryFrom(row: SummaryRow): KnowledgePageSummary {
@@ -233,7 +258,7 @@ async function findCurrentKnowledgePage({
   const rows = await db.FindCurrentKnowledgePage`
     /* @notNull id ownerId readableId currentRevisionId revisionNumber title excerpt storageKey contentHash sizeBytes createdAt updatedAt */
     select page."id", page."owner_id" as "ownerId", page."readable_id" as "readableId",
-      page."current_revision_id" as "currentRevisionId",
+      page."current_revision_id" as "currentRevisionId", page."collections",
       revision."revision_number" as "revisionNumber", revision."title", revision."excerpt",
       revision."temporal_coverage" as "temporalCoverage",
       page."public_id" as "publicId", page."published_at" as "publishedAt", page."archived_at" as "archivedAt",
@@ -253,6 +278,34 @@ async function findCurrentKnowledgePage({
       and page."archived_at" is null
   `;
   return rows[0] ? storedPageFrom(rows[0]) : null;
+}
+
+async function preparePageUpdate({
+  db,
+  input,
+}: {
+  db: TypedSQL<Queries>;
+  input: Omit<MembershipUpdate, 'collections'> & { collections?: CollectionsPatch };
+}) {
+  const current = await findCurrentKnowledgePage({
+    db,
+    ownerId: input.ownerId,
+    readableId: input.readableId,
+  });
+  if (!current) {
+    return { state: 'not_found' as const };
+  }
+  if (
+    input.expectedRevisionNumber !== undefined &&
+    input.expectedRevisionNumber !== current.revisionNumber
+  ) {
+    return { state: 'revision_conflict' as const, currentRevisionNumber: current.revisionNumber };
+  }
+  const memberships = await prepareMemberships({ db, resource: current, patch: input.collections });
+  if (memberships.state !== 'valid') {
+    return memberships;
+  }
+  return { state: 'ready' as const, current, memberships };
 }
 
 async function resolveLinks({
@@ -504,6 +557,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
           readableId: input.readableId,
           currentRevisionId: input.revisionId,
           revisionNumber: 1,
+          collections: null,
           archivedAt: null,
           publicId: null,
           publishedAt: null,
@@ -521,45 +575,30 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     });
   }
 
-  update(input: {
-    revisionId: string;
-    ownerId: string;
-    readableId: string;
-    expectedRevisionNumber: number;
-    title: string;
-    excerpt: string;
-    searchableText: string;
-    temporalCoverage: ParsedTemporalCoverage | null;
-    storageKey: string;
-    contentHash: string;
-    sizeBytes: number;
-    links: KnowledgePageLinkSet;
-    actor: KnowledgePageRevisionActor;
-    message: string;
-    updatedAt: string;
-  }): Promise<
-    | { state: 'updated'; page: StoredKnowledgePage }
-    | { state: 'unchanged'; page: StoredKnowledgePage }
-    | { state: 'not_found' }
-    | { state: 'revision_conflict'; currentRevisionNumber: number }
-    | { state: 'link_target_not_found'; target: string }
-  > {
+  updateCollections(
+    input: MembershipUpdate,
+  ): ReturnType<KnowledgePagesRepositoryContract['updateCollections']> {
+    return this.sql.begin('immediate', async (db) => {
+      const prepared = await preparePageUpdate({ db, input });
+      if (prepared.state !== 'ready') {
+        return prepared;
+      }
+      const { current, memberships } = prepared;
+      await saveMemberships({ db, input, page: current, memberships });
+      return { state: 'saved' };
+    });
+  }
+
+  update(
+    input: Parameters<KnowledgePagesRepositoryContract['update']>[0],
+  ): ReturnType<KnowledgePagesRepositoryContract['update']> {
     const temporal = temporalRevisionColumns(input.temporalCoverage);
     return this.sql.begin('immediate', async (db) => {
-      const current = await findCurrentKnowledgePage({
-        db,
-        ownerId: input.ownerId,
-        readableId: input.readableId,
-      });
-      if (!current) {
-        return { state: 'not_found' } as const;
+      const prepared = await preparePageUpdate({ db, input });
+      if (prepared.state !== 'ready') {
+        return prepared;
       }
-      if (current.revisionNumber !== input.expectedRevisionNumber) {
-        return {
-          state: 'revision_conflict' as const,
-          currentRevisionNumber: current.revisionNumber,
-        };
-      }
+      const { current, memberships } = prepared;
       if (
         current.contentHash === input.contentHash &&
         current.temporalCoverage === temporal.expression
@@ -570,7 +609,8 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
           pageId: current.id,
           now: input.updatedAt,
         });
-        return { state: 'unchanged' as const, page: current };
+        const page = await saveMemberships({ db, input, page: current, memberships });
+        return { state: 'unchanged' as const, page };
       }
       const resolved = await resolveLinks({
         db,
@@ -610,7 +650,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       });
       await db`
         update "knowledge_page"
-        set "current_revision_id" = ${input.revisionId}, "updated_at" = ${input.updatedAt}
+        set "current_revision_id" = ${input.revisionId}, "collections" = ${memberships.collections && JSON.stringify(memberships.collections)}, "updated_at" = ${input.updatedAt}
         where "id" = ${current.id} and "owner_id" = ${input.ownerId}
       `;
       await replaceSearchDocument({
@@ -640,6 +680,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
             before: current.temporalCoverage,
             after: temporal.expression,
           }),
+          ...(memberships.changed ? ['Collections updated'] : []),
           ...(current.contentHash !== input.contentHash ? ['Content updated'] : []),
         ],
         pageRevisionNumber: revisionNumber,
@@ -655,6 +696,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
         state: 'updated' as const,
         page: {
           ...current,
+          collections: memberships.collections,
           currentRevisionId: input.revisionId,
           revisionNumber,
           title: input.title,
@@ -874,7 +916,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     const rows = await this.sql.FindKnowledgePage`
       /* @notNull id ownerId readableId currentRevisionId revisionNumber title excerpt storageKey contentHash sizeBytes createdAt updatedAt */
       select page."id", page."owner_id" as "ownerId", page."readable_id" as "readableId",
-        page."current_revision_id" as "currentRevisionId",
+        page."current_revision_id" as "currentRevisionId", page."collections",
         revision."revision_number" as "revisionNumber", revision."title", revision."excerpt",
         revision."temporal_coverage" as "temporalCoverage",
         page."public_id" as "publicId", page."published_at" as "publishedAt", page."archived_at" as "archivedAt",
@@ -906,6 +948,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     includeArchived?: boolean;
   }): Promise<{
     page: StoredKnowledgePage;
+    collectionDefinitions: Collection[];
     mentions: Entity[];
     recordReferences: KnowledgePageRecordReference[];
   } | null> {
@@ -913,11 +956,12 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     if (!page) {
       return null;
     }
-    const [mentions, recordReferences] = await Promise.all([
+    const [definitions, mentions, recordReferences] = await Promise.all([
+      collectionDefinitions({ db: this.sql, ownerId, keys: Object.keys(page.collections ?? {}) }),
       this.listMentions({ ownerId, revisionId: page.currentRevisionId }),
       this.recordReferenceRows({ ownerId, sourceRevisionId: page.currentRevisionId }),
     ]);
-    return { page, mentions, recordReferences };
+    return { page, collectionDefinitions: definitions, mentions, recordReferences };
   }
 
   unarchive(input: {
@@ -1085,6 +1129,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     includeArchived?: boolean;
   }): Promise<{
     page: StoredKnowledgePage;
+    collectionDefinitions: Collection[];
     mentions: Entity[];
     references: KnowledgePageReference[];
     recordReferences: KnowledgePageRecordReference[];
@@ -1096,8 +1141,9 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     if (!page) {
       return null;
     }
-    const [mentions, references, recordReferences, backlinks, assetUsages, revisions] =
+    const [definitions, mentions, references, recordReferences, backlinks, assetUsages, revisions] =
       await Promise.all([
+        collectionDefinitions({ db: this.sql, ownerId, keys: Object.keys(page.collections ?? {}) }),
         this.listMentions({ ownerId, revisionId: page.currentRevisionId }),
         this.referenceRows({ ownerId, sourceRevisionId: page.currentRevisionId }),
         this.recordReferenceRows({ ownerId, sourceRevisionId: page.currentRevisionId }),
@@ -1116,6 +1162,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       ]);
     return {
       page,
+      collectionDefinitions: definitions,
       mentions,
       references,
       recordReferences,
