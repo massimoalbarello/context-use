@@ -74,7 +74,6 @@ export function createDemoApp({
 }) {
   const auth = createDemoIdentity();
   const dependencies = { ...resources, auth };
-  const faceDependencies = { auth, faces: resources.assetsService.faces };
   // Only these resource controllers receive the demo identity. Account, credential,
   // sync runtime, MCP, and public-site controllers belong exclusively to the instance app.
   const api = new Elysia({ prefix: '/api', strictPath: true })
@@ -85,11 +84,11 @@ export function createDemoApp({
     .use(createHistoryController(dependencies))
     .use(createAssetsController(dependencies))
     .use(createAssetReadableIdController(dependencies))
-    .use(createAssetFacesController(faceDependencies))
+    .use(createAssetFacesController(dependencies))
     .use(createEntitiesController(dependencies))
     .use(createEntityReadableIdController(dependencies))
-    .use(createEntityImagesController(faceDependencies))
-    .use(createFaceRecognitionController(faceDependencies))
+    .use(createEntityImagesController(dependencies))
+    .use(createFaceRecognitionController(dependencies))
     .use(createHypermediaSearchController(dependencies))
     .use(createPagesController(dependencies))
     .use(createPageReadableIdController(dependencies))

@@ -6,7 +6,9 @@ export type FaceDecision = (typeof FACE_DECISIONS)[number];
 export const MAX_FACES_PER_IMAGE = 100;
 
 export interface FaceModel {
+  /** Change whenever a saved image needs reanalysis, including model and preprocessing changes. */
   readonly analysisVersion: string;
+  /** Share only between models whose embeddings and matching thresholds are interchangeable. */
   readonly embeddingSpace: string;
   readonly dimensions: number;
   readonly name: string;

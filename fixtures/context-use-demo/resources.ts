@@ -49,18 +49,16 @@ export function createDemoResources({
     crops,
     analyzer,
   });
-  const faces = createDemoFaces(facesService);
   return {
     facesService,
+    faces: createDemoFaces(facesService),
     publicationApprovalService: createDemoPublications(new PublicationsRepository(database)),
     assetsService: new AssetsService({
       assets,
       storage,
-      faces,
     }),
     entitiesService: new EntitiesService({
       assets,
-      onPersonPortraitAvailable: (input) => faces.preparePortrait(input),
       entities,
     }),
     historyService: new HistoryService(new HistoryRepository(database)),

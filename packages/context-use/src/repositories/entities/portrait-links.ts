@@ -1,7 +1,7 @@
 import type { TypedSQL } from '@ilbertt/bun-sqlgen';
 import type { Queries } from '#backend/queries.gen.ts';
 
-/** Called inside the entity mutation's transaction, before any background portrait analysis. */
+/** Keep stored links consistent inside the entity transaction, even in a host without analysis. */
 export async function retireInvalidPortraitReference({
   db,
   ownerId,

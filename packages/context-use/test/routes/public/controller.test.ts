@@ -13,7 +13,6 @@ import { PublicationsRepository } from '#backend/repositories/publications/repos
 import { createPublicController } from '#backend/routes/public/controller.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
-import { unusedAssetFacesService } from '../../support/app.ts';
 
 const RANGE_END = 7;
 const NOW = '2026-09-24T09:00:00.000Z';
@@ -54,7 +53,6 @@ async function publicAssetsFixture({
   const assets = new AssetsService({
     assets: assetsRepository,
     storage,
-    faces: unusedAssetFacesService,
   });
   const resources = new PublicResourcesRepository(database);
   const service = new PublicResourcesService({ resources, storage });

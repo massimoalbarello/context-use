@@ -19,8 +19,6 @@ import { FaceProcessingWorker } from './processing-worker.ts';
 const ANALYSIS_TIMEOUT_MS = 90_000;
 const MODEL_RETRY_MS = 30_000;
 const REMATCH_BATCH_SIZE = 50;
-const DEFAULT_IMAGE_LIMIT = 30;
-const logger = createLogger({ scope: 'face-analysis' });
 
 type AssetInput = { ownerId: string; readableId: string };
 
@@ -31,9 +29,10 @@ export class FaceProcessingBusyError extends Error {
 }
 
 export class AssetFacesService {
+  private readonly logger = createLogger({ scope: 'face-analysis' });
   private readonly repository: FacesRepositoryContract;
-  private readonly assets: AssetsRepositoryContract;
-  private readonly entities: EntityRepositoryContract;
+  private readonly assets: Pick<AssetsRepositoryContract, 'find' | 'detail'>;
+  private readonly entities: Pick<EntityRepositoryContract, 'find'>;
   private readonly storage: Storage;
   private readonly crops: Storage;
   private readonly analyzer: FaceAnalyzer;
@@ -46,8 +45,8 @@ export class AssetFacesService {
 
   constructor(input: {
     repository: FacesRepositoryContract;
-    assets: AssetsRepositoryContract;
-    entities: EntityRepositoryContract;
+    assets: Pick<AssetsRepositoryContract, 'find' | 'detail'>;
+    entities: Pick<EntityRepositoryContract, 'find'>;
     storage: Storage;
     crops: Storage;
     analyzer: FaceAnalyzer;
@@ -338,7 +337,7 @@ export class AssetFacesService {
         assetId: entity.image.id,
       });
     } catch {
-      logger.error('Could not prepare the portrait reference; the selected image is saved.');
+      this.logger.error('Could not prepare the portrait reference; the selected image is saved.');
     }
   }
 
@@ -454,27 +453,6 @@ export class AssetFacesService {
     }
   }
 
-  async images(input: {
-    ownerId: string;
-    entityReadableId: string;
-    offset: number;
-    limit?: number;
-  }) {
-    const entity = await this.entities.find({
-      ownerId: input.ownerId,
-      readableId: input.entityReadableId,
-    });
-    if (!entity) {
-      return null;
-    }
-    const limit = input.limit ?? DEFAULT_IMAGE_LIMIT;
-    const images = await this.repository.images({ ...input, limit: limit + 1 });
-    return {
-      items: images.slice(0, limit),
-      nextOffset: images.length > limit ? input.offset + limit : null,
-    };
-  }
-
   private matchAsset(input: { ownerId: string; assetId: string }) {
     return this.repository.matchAsset({ ...input, model: this.analyzer.model });
   }
@@ -508,7 +486,7 @@ export class AssetFacesService {
       try {
         await this.crops.delete(key);
       } catch {
-        logger.warn('Could not remove an obsolete face crop.');
+        this.logger.warn('Could not remove an obsolete face crop.');
       }
     }
   }
@@ -518,8 +496,6 @@ export type AssetFacesServiceContract = Pick<
   AssetFacesService,
   | 'detail'
   | 'process'
-  | 'notifyAssetSaved'
-  | 'preparePortrait'
   | 'annotate'
   | 'crop'
   | 'settings'
@@ -528,5 +504,4 @@ export type AssetFacesServiceContract = Pick<
   | 'processing'
   | 'checkModel'
   | 'retryFailed'
-  | 'images'
 >;

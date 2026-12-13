@@ -1,4 +1,3 @@
-import type { AssetSummary } from '#backend/models/assets/model.ts';
 import type {
   AssetFaces,
   FaceAnnotation,
@@ -76,10 +75,4 @@ export interface FacesRepositoryContract {
     after: string | null;
     limit: number;
   }): Promise<Array<{ id: string; readableId: string; mediaType: string }>>;
-  images(input: {
-    ownerId: string;
-    entityReadableId: string;
-    offset: number;
-    limit: number;
-  }): Promise<AssetSummary[]>;
 }

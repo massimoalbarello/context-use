@@ -10,6 +10,9 @@
   "exports": {
     ".": "./src/main.ts",
     "./build": "./build.ts",
+    "./face-recognition": "./src/face-recognition.ts",
+    "./face-recognition/custom": "./src/face-recognition/main.ts",
+    "./face-recognition/build": "./scripts/shared/build-face-recognition.ts",
     "./open-sync": "./src/open-sync.ts",
     "./open-sync/build": "./scripts/shared/build-sync.ts",
     "./cron": "./cron.ts",
@@ -31,6 +34,7 @@
     "cron.ts",
     "native/faces",
     "scripts/build-faces.ts",
+    "scripts/shared/build-face-recognition.ts",
     "scripts/shared/build-sync.ts",
     "scripts/shared/build-assets.ts"
   ],

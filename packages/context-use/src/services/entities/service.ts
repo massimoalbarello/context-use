@@ -11,12 +11,15 @@ import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts
 import type { AssetsRepositoryContract } from '#backend/repositories/assets/repository.ts';
 import type { EntityRepositoryContract } from '#backend/repositories/entities/repository.ts';
 
-type PersonPortraitAvailable = (input: { ownerId: string; readableId: string }) => Promise<void>;
+const DEFAULT_IMAGE_LIMIT = 30;
+
+type PortraitInput = { ownerId: string; readableId: string };
+type PersonPortraitAvailable = (input: PortraitInput) => Promise<void>;
 
 export class EntitiesService {
   private readonly assets: Pick<AssetsRepositoryContract, 'find'>;
   private readonly entities: EntityRepositoryContract;
-  private readonly onPersonPortraitAvailable: PersonPortraitAvailable;
+  private readonly onPersonPortraitAvailable?: PersonPortraitAvailable;
 
   constructor({
     assets,
@@ -25,7 +28,7 @@ export class EntitiesService {
   }: {
     assets: Pick<AssetsRepositoryContract, 'find'>;
     entities: EntityRepositoryContract;
-    onPersonPortraitAvailable: PersonPortraitAvailable;
+    onPersonPortraitAvailable?: PersonPortraitAvailable;
   }) {
     this.assets = assets;
     this.entities = entities;
@@ -86,7 +89,10 @@ export class EntitiesService {
     description: string;
     entityType?: EntityType | null;
   }): Promise<Entity | null> {
-    const previous = input.entityType === 'person' ? await this.entities.find(input) : null;
+    const previous =
+      this.onPersonPortraitAvailable && input.entityType === 'person'
+        ? await this.entities.find(input)
+        : null;
     const entity = await this.entities.update({
       ownerId: input.ownerId,
       change: input.change,
@@ -102,12 +108,30 @@ export class EntitiesService {
       entity?.entityType === 'person' &&
       entity.image
     ) {
-      await this.onPersonPortraitAvailable({
-        ownerId: input.ownerId,
-        readableId: input.readableId,
-      });
+      await this.preparePortrait(input);
     }
     return entity;
+  }
+
+  async images(input: {
+    ownerId: string;
+    entityReadableId: string;
+    offset: number;
+    limit?: number;
+  }) {
+    const entity = await this.entities.find({
+      ownerId: input.ownerId,
+      readableId: input.entityReadableId,
+    });
+    if (!entity) {
+      return null;
+    }
+    const limit = input.limit ?? DEFAULT_IMAGE_LIMIT;
+    const images = await this.entities.images({ ...input, limit: limit + 1 });
+    return {
+      items: images.slice(0, limit),
+      nextOffset: images.length > limit ? input.offset + limit : null,
+    };
   }
 
   async setImage(input: {
@@ -134,12 +158,13 @@ export class EntitiesService {
       updatedAt: new Date().toISOString(),
     });
     if (result.state === 'updated' && result.entity.entityType === 'person') {
-      await this.onPersonPortraitAvailable({
-        ownerId: input.ownerId,
-        readableId: input.readableId,
-      });
+      await this.preparePortrait(input);
     }
     return result;
+  }
+
+  private preparePortrait({ ownerId, readableId }: PortraitInput): Promise<void> {
+    return this.onPersonPortraitAvailable?.({ ownerId, readableId }) ?? Promise.resolve();
   }
 
   removeImage(input: { change: ChangeContext; ownerId: string; readableId: string }) {
@@ -152,7 +177,7 @@ export class EntitiesService {
       unarchivedAt: new Date().toISOString(),
     });
     if (result.state === 'unarchived') {
-      await this.onPersonPortraitAvailable(input);
+      await this.preparePortrait(input);
     }
     return result;
   }
@@ -169,5 +194,13 @@ export class EntitiesService {
 
 export type EntitiesServiceContract = Pick<
   EntitiesService,
-  'create' | 'list' | 'preview' | 'update' | 'setImage' | 'removeImage' | 'archive' | 'unarchive'
+  | 'create'
+  | 'list'
+  | 'preview'
+  | 'images'
+  | 'update'
+  | 'setImage'
+  | 'removeImage'
+  | 'archive'
+  | 'unarchive'
 >;

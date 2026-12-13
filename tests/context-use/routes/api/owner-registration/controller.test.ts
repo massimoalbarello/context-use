@@ -17,7 +17,6 @@ import { OwnerRegistrationService } from '#backend/services/owner-registration/s
 import type { FrontendAssetsServiceContract } from '../../../../../apps/context-use/server/frontend-assets/service.ts';
 import {
   unusedApiKeysService,
-  unusedAssetFacesService,
   unusedHistoryService,
   unusedManagedSyncsService,
   unusedPublicationApprovalService,
@@ -57,7 +56,6 @@ const frontendAssetsService: FrontendAssetsServiceContract = {
 };
 const assetsService: AssetsServiceContract = {
   preview: unexpectedCall,
-  faces: unusedAssetFacesService,
   create: unexpectedCall,
   list: unexpectedCall,
   detail: unexpectedCall,
@@ -68,6 +66,7 @@ const assetsService: AssetsServiceContract = {
 };
 const entitiesService: EntitiesServiceContract = {
   preview: unexpectedCall,
+  images: unexpectedCall,
   setImage: unexpectedCall,
   removeImage: unexpectedCall,
   create: unexpectedCall,

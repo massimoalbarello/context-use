@@ -46,6 +46,8 @@ export type FaceAnalysis = z.infer<typeof FaceAnalysisSchema>;
 export interface FaceAnalyzer {
   /** Fixed for this analyzer's lifetime. Replace the analyzer to change models. */
   readonly model: FaceModel;
+  /** Release per-host resources after all in-flight work has stopped. */
+  close?(): Promise<void>;
   status(): Promise<FaceModelStatus>;
   check(signal: AbortSignal): Promise<void>;
   /** Image bytes carry their verified media type; storage paths never cross this boundary. */

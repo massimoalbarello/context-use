@@ -23,10 +23,7 @@ import { AssetsService, type AssetsServiceContract } from '#backend/services/ass
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import { registerMcpApp } from '../../../../../apps/context-use/server/mcp-app/register.ts';
-import {
-  unusedAssetFacesService,
-  unusedCollectionsService,
-} from '../../../../../packages/context-use/test/support/app.ts';
+import { unusedCollectionsService } from '../../../../../packages/context-use/test/support/app.ts';
 import {
   unusedHypermediaRetrievalService,
   unusedKnowledgeProfilesService,
@@ -72,6 +69,7 @@ const principal: McpClientAuthorizationPrincipal = {
 
 const unusedEntitiesService: EntitiesServiceContract = {
   preview: unexpectedCall,
+  images: unexpectedCall,
   setImage: unexpectedCall,
   removeImage: unexpectedCall,
   create: unexpectedCall,
@@ -129,7 +127,6 @@ async function withAssetMcp({
   const database = await createSqliteDatabase({ dataFolder });
   const storage = new LocalStorage(join(dataFolder, 'objects'));
   const assetsService = new AssetsService({
-    faces: unusedAssetFacesService,
     assets: new AssetsRepository(database),
     storage,
   });
@@ -458,7 +455,6 @@ test('raw upload endpoints enforce required headers and byte limits before one A
   let createCalls = 0;
   const assetsService: AssetsServiceContract = {
     preview: unexpectedCall,
-    faces: unusedAssetFacesService,
     create: async (input) => {
       createCalls += 1;
       expect(input).toEqual(
@@ -650,7 +646,6 @@ test('asset updates return no echoed state and archive blockers expose only publ
   const assetsService: AssetsServiceContract = {
     unarchive: unexpectedCall,
     preview: unexpectedCall,
-    faces: unusedAssetFacesService,
     create: unexpectedCall,
     list: unexpectedCall,
     detail: unexpectedCall,
