@@ -1,6 +1,6 @@
 import { createLogger } from '#backend/lib/logger.ts';
 import type { StorageClient } from '#backend/lib/storage/storage.ts';
-import { readVerifiedText } from '#backend/lib/storage/verified-file.ts';
+import { readVerifiedBytes, readVerifiedText } from '#backend/lib/storage/verified-file.ts';
 import type { CollectionsPatch, MembershipError } from '#backend/models/collections/membership.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import { diffPageMarkdown, type KnowledgePageDiff } from '#backend/models/knowledge-pages/diff.ts';
@@ -42,10 +42,6 @@ export type KnowledgePageMutationResult =
   | { state: 'revision_conflict'; currentRevisionNumber: number }
   | { state: 'link_target_not_found'; target: string };
 
-function contentHash(markdown: string): string {
-  return new Bun.CryptoHasher('sha256').update(markdown).digest('hex');
-}
-
 export class KnowledgePagesService {
   private readonly logger = createLogger({ scope: 'knowledge-pages' });
   private readonly pages: KnowledgePagesRepositoryContract;
@@ -86,43 +82,34 @@ export class KnowledgePagesService {
         })
       : derivedReadableId;
     const pageId = Bun.randomUUIDv7();
-    const revisionId = Bun.randomUUIDv7();
-    const storageKey = this.storageKey({
+    const revision = await this.writeRevisionFile({
       ownerId: input.ownerId,
       pageId,
-      revisionId,
+      markdown: input.markdown,
     });
-    const sizeBytes = Buffer.byteLength(input.markdown, 'utf8');
-    await this.storage.write(
-      storageKey,
-      new Blob([input.markdown], { type: 'text/markdown;charset=utf-8' }),
-    );
 
     let result: Awaited<ReturnType<KnowledgePagesRepositoryContract['create']>>;
     try {
       result = await this.pages.create({
         pageId,
-        revisionId,
+        ...revision,
         ownerId: input.ownerId,
         readableId,
         title: parsed.title,
         excerpt: parsed.excerpt,
         searchableText: parsed.searchableText,
         temporalCoverage: parsedTemporalCoverage,
-        storageKey,
-        contentHash: contentHash(input.markdown),
-        sizeBytes,
         links: parsed.links,
         actor: input.actor,
         message: input.message,
         createdAt: new Date().toISOString(),
       });
     } catch (error) {
-      await this.storage.delete(storageKey);
+      await this.storage.delete(revision.storageKey);
       throw error;
     }
     if (result.state !== 'created') {
-      await this.storage.delete(storageKey);
+      await this.storage.delete(revision.storageKey);
       return result.state === 'readable_id_conflict' ? { state: 'title_conflict' } : result;
     }
     const page = await this.detail({ ownerId: input.ownerId, readableId });
@@ -323,22 +310,16 @@ export class KnowledgePagesService {
     if (parsedTemporalCoverage && 'state' in parsedTemporalCoverage) {
       return parsedTemporalCoverage;
     }
-    const revisionId = Bun.randomUUIDv7();
-    const storageKey = this.storageKey({
+    const revision = await this.writeRevisionFile({
       ownerId: input.ownerId,
       pageId: existing.id,
-      revisionId,
+      markdown: input.markdown,
     });
-    const sizeBytes = Buffer.byteLength(input.markdown, 'utf8');
-    await this.storage.write(
-      storageKey,
-      new Blob([input.markdown], { type: 'text/markdown;charset=utf-8' }),
-    );
 
     let result: Awaited<ReturnType<KnowledgePagesRepositoryContract['update']>>;
     try {
       result = await this.pages.update({
-        revisionId,
+        ...revision,
         ownerId: input.ownerId,
         readableId: input.readableId,
         collections: input.collections,
@@ -347,20 +328,17 @@ export class KnowledgePagesService {
         excerpt: parsed.excerpt,
         searchableText: parsed.searchableText,
         temporalCoverage: parsedTemporalCoverage,
-        storageKey,
-        contentHash: contentHash(input.markdown),
-        sizeBytes,
         links: parsed.links,
         actor: input.actor,
         message: input.message,
         updatedAt: new Date().toISOString(),
       });
     } catch (error) {
-      await this.storage.delete(storageKey);
+      await this.storage.delete(revision.storageKey);
       throw error;
     }
     if (result.state !== 'updated') {
-      await this.storage.delete(storageKey);
+      await this.storage.delete(revision.storageKey);
       if (result.state !== 'unchanged') {
         return result;
       }
@@ -459,16 +437,47 @@ export class KnowledgePagesService {
     });
   }
 
-  private storageKey({
+  private async writeRevisionFile({
     ownerId,
     pageId,
-    revisionId,
+    markdown,
   }: {
     ownerId: string;
     pageId: string;
-    revisionId: string;
-  }): string {
-    return `${ownerId}/pages/${pageId}/revisions/${revisionId}.md`;
+    markdown: string;
+  }) {
+    const revisionId = Bun.randomUUIDv7();
+    const storageKey = `${ownerId}/pages/${pageId}/revisions/${revisionId}.md`;
+    const bytes = new TextEncoder().encode(markdown);
+    const file = {
+      storageKey,
+      sizeBytes: bytes.byteLength,
+      contentHash: Bun.SHA256.hash(bytes, 'hex'),
+    };
+    try {
+      const written = await this.storage.write(
+        storageKey,
+        new Blob([bytes], { type: 'text/markdown;charset=utf-8' }),
+      );
+      if (written !== file.sizeBytes) {
+        throw new Error('Knowledge page file was not fully written');
+      }
+      await readVerifiedBytes({
+        storage: this.storage,
+        ...file,
+        label: `New knowledge page revision ${revisionId}`,
+      });
+      return { revisionId, ...file };
+    } catch (error) {
+      try {
+        if (await this.storage.exists(storageKey)) {
+          await this.storage.delete(storageKey);
+        }
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Page revision write and cleanup failed');
+      }
+      throw error;
+    }
   }
 
   private summary(page: StoredKnowledgePage): KnowledgePageSummary {
