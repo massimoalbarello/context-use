@@ -1,6 +1,7 @@
 import { createLogger } from '#backend/lib/logger.ts';
 import type { StorageClient } from '#backend/lib/storage/storage.ts';
 import { readVerifiedText } from '#backend/lib/storage/verified-file.ts';
+import type { CollectionsPatch, MembershipError } from '#backend/models/collections/membership.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import { diffPageMarkdown, type KnowledgePageDiff } from '#backend/models/knowledge-pages/diff.ts';
 import {
@@ -31,6 +32,8 @@ import type { ResourceStatus } from '#backend/models/resource-archiving/model.ts
 import type { KnowledgePagesRepositoryContract } from '#backend/repositories/knowledge-pages/repository.ts';
 
 export type KnowledgePageMutationResult =
+  | MembershipError
+  | { state: 'invalid_update'; message: string }
   | { state: 'saved'; page: KnowledgePage }
   | { state: 'invalid_markdown'; message: string }
   | { state: 'invalid_temporal_coverage'; message: string }
@@ -159,6 +162,7 @@ export class KnowledgePagesService {
     const { page, ...links } = detail;
     return {
       ...this.summary(page),
+      collections: page.collections,
       markdown: await this.readMarkdown(page),
       ...links,
     };
@@ -177,10 +181,12 @@ export class KnowledgePagesService {
     if (!preview) {
       return null;
     }
-    const { page, mentions, recordReferences } = preview;
+    const { page, mentions, recordReferences, collectionDefinitions } = preview;
     return {
       ...this.summary(page),
+      collections: page.collections,
       markdown: await this.readMarkdown(page),
+      collectionDefinitions,
       mentions,
       recordReferences,
     };
@@ -260,10 +266,46 @@ export class KnowledgePagesService {
     actor: KnowledgePageRevisionActor;
     message: string;
     readableId: string;
-    expectedRevisionNumber: number;
-    markdown: string;
+    collections?: CollectionsPatch;
+    expectedRevisionNumber?: number;
+    markdown?: string;
     temporalCoverage?: string | null;
   }): Promise<KnowledgePageMutationResult> {
+    if (input.markdown === undefined) {
+      if (!input.collections || input.temporalCoverage !== undefined) {
+        return {
+          state: 'invalid_update',
+          message:
+            'Provide collections or complete Markdown. Time coverage edits require Markdown.',
+        };
+      }
+      const result = await this.pages.updateCollections({
+        ...input,
+        collections: input.collections,
+        updatedAt: new Date().toISOString(),
+      });
+      if (result.state !== 'saved') {
+        return result;
+      }
+      const page = await this.detail({ ownerId: input.ownerId, readableId: input.readableId });
+      return page ? { state: 'saved', page } : { state: 'not_found' };
+    }
+    if (input.expectedRevisionNumber === undefined) {
+      return { state: 'invalid_update', message: 'Markdown edits require expectedRevisionNumber.' };
+    }
+    return this.updateContent({
+      ...input,
+      markdown: input.markdown,
+      expectedRevisionNumber: input.expectedRevisionNumber,
+    });
+  }
+
+  private async updateContent(
+    input: Parameters<KnowledgePagesService['update']>[0] & {
+      markdown: string;
+      expectedRevisionNumber: number;
+    },
+  ): Promise<KnowledgePageMutationResult> {
     const parsed = this.parse(input.markdown);
     if ('message' in parsed) {
       return parsed;
@@ -299,6 +341,7 @@ export class KnowledgePagesService {
         revisionId,
         ownerId: input.ownerId,
         readableId: input.readableId,
+        collections: input.collections,
         expectedRevisionNumber: input.expectedRevisionNumber,
         title: parsed.title,
         excerpt: parsed.excerpt,

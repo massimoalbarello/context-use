@@ -567,6 +567,13 @@ export interface ISearchHypermediaResult {
     updatedAt: string;
 }
 
+/** Result of query `PageCollectionDefinitions`. */
+export interface IPageCollectionDefinitionsResult {
+    readableId: string;
+    title: string;
+    properties: string;
+}
+
 /** Result of query `FindKnowledgePageOwnerRevisionAuthor`. */
 export interface IFindKnowledgePageOwnerRevisionAuthorResult {
     name: string;
@@ -578,6 +585,7 @@ export interface IFindCurrentKnowledgePageResult {
     ownerId: string;
     readableId: string;
     currentRevisionId: string;
+    collections: string | null;
     revisionNumber: number;
     title: string;
     excerpt: string;
@@ -659,6 +667,7 @@ export interface IFindKnowledgePageResult {
     ownerId: string;
     readableId: string;
     currentRevisionId: string;
+    collections: string | null;
     revisionNumber: number;
     title: string;
     excerpt: string;
@@ -1330,6 +1339,7 @@ export interface Queries {
     PingDatabase: IPingDatabaseResult;
     ListResourceHistory: IListResourceHistoryResult;
     SearchHypermedia: ISearchHypermediaResult;
+    PageCollectionDefinitions: IPageCollectionDefinitionsResult;
     FindKnowledgePageOwnerRevisionAuthor: IFindKnowledgePageOwnerRevisionAuthorResult;
     FindCurrentKnowledgePage: IFindCurrentKnowledgePageResult;
     ResolveRecordLink: IResolveRecordLinkResult;

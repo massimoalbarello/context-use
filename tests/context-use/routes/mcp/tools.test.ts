@@ -77,6 +77,8 @@ const entity: Entity = {
 };
 
 const page: KnowledgePage = {
+  collections: null,
+  collectionDefinitions: [],
   archivedAt: null,
   publicId: null,
   publishedAt: null,
