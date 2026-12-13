@@ -8,6 +8,57 @@ on:
   workflow_dispatch:
 
 jobs:
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - uses: ./.github/actions/prepare
+
+      - name: Check Types
+        run: bun check:types
+
+  codestyle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - uses: ./.github/actions/prepare
+
+      - name: Check JS Codestyle
+        run: bun check:codestyle
+
+      - name: Check frontend design and query contracts
+        run: bun check:frontend
+
+      - name: Check backend dependency boundaries
+        run: bun check:backend
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - uses: ./.github/actions/prepare
+
+      - name: Test
+        run: bun run test
+
+  checks-passed:
+    if: always()
+    name: checks:required
+    needs: [types, codestyle, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every check to succeed
+        run: |
+          test "${{ needs.types.result }}" = success
+          test "${{ needs.codestyle.result }}" = success
+          test "${{ needs.tests.result }}" = success
+
   build:
     name: build:required
     runs-on: ubuntu-latest
