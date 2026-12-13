@@ -136,6 +136,10 @@ test(
       expect(unchanged.output).toContain('packaged contents are unchanged');
       expect(publications).toBe(2);
       expect(tags.beta).toBe('0.1.0-beta.3');
+
+      // Identical package contents still start a deliberately bumped release series.
+      expect(await publishBuiltPackage('0.2.0-beta.1')).toMatchObject({ exitCode: 0 });
+      expect(tags.beta).toBe('0.2.0-beta.1');
     } finally {
       await registry.stop(true);
       await rm(root, { recursive: true, force: true });
