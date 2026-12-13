@@ -76,7 +76,7 @@ export function CollectionPreview({
         renderMember={(member) => (
           <button
             type="button"
-            className="truncate text-left hover:underline"
+            className="text-left hover:underline"
             onClick={() => onOpen(member.address)}
           >
             {member.title}
