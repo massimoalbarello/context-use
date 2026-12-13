@@ -10,6 +10,7 @@ import { useUpdateEntity } from '../../lib/hooks/use-update-entity';
 import type { EntityDetail as Entity } from '../../queries/entities';
 import { entityPagesQueryOptions } from '../../queries/pages';
 import { publicationStatusQueryOptions } from '../../queries/publications';
+import { ResourceCollections } from '../collections/resource-collections';
 import { EntityIdentityEditor } from '../entities/entity-identity-editor';
 import { EntityImageEditor } from '../entities/entity-image-editor';
 import { EntityAvatar } from '../entities/entity-link';
@@ -64,6 +65,7 @@ export function EntityDetail({ id, onArchived }: { id: string; onArchived: () =>
             <p className="mt-3 text-muted-foreground">{entity.description}</p>
           </div>
         </div>
+        <ResourceCollections resource={entity} />
       </ArchivedResourceDetail>
     );
   }
@@ -164,6 +166,8 @@ function EntityDetailContent({ entity, onArchived }: { entity: Entity; onArchive
       {!entity.isSelf && archiveConflict && <EntityArchiveConflict reason={archiveConflict} />}
 
       <EntityPublicationReview approval={approval} />
+
+      <ResourceCollections resource={entity} />
 
       <div
         className={cn('grid items-start gap-8', entity.entityType === 'person' && 'md:grid-cols-2')}

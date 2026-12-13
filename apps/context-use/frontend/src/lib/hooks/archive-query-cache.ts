@@ -74,6 +74,7 @@ export function settleArchivedEntityQueries({
   queryClient.removeQueries({ queryKey: detailQueryKey, exact: true });
   queryClient.removeQueries({ queryKey: previewQueryKey, exact: true });
   void queryClient.invalidateQueries({ queryKey: entitiesListQueryKey });
+  void queryClient.invalidateQueries({ queryKey: collectionsQueryKey });
   void queryClient.invalidateQueries({ queryKey: historyQueryKey });
   void queryClient.invalidateQueries({ queryKey: knowledgeSuggestionsQueryKey });
 }

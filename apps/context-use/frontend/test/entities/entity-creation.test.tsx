@@ -25,6 +25,8 @@ async function creationWorld({ onboarding = false, failImage = false, failUpload
     updatedAt: timestamp,
   };
   const entity: EntityDetail = {
+    collections: null,
+    collectionDefinitions: [],
     archivedAt: null,
     publishedAt: null,
     readableId: 'alice',

@@ -3,6 +3,7 @@ import { Button } from '@repo/ui/button';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, FileInput, FileText, Image } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { EntityAvatar } from '../entities/entity-link';
 import { InfiniteScrollTrigger } from '../knowledge/infinite-scroll-trigger';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import { CollectionControls } from './collection-controls';
@@ -15,6 +16,21 @@ export type Member = {
   title: string;
   properties: Record<string, string>;
 };
+
+function MemberIcon({ member }: { member: Member }) {
+  if (member.resourceType === 'entity') {
+    return (
+      <>
+        <span className="sr-only">entity</span>
+        <EntityAvatar entity={{ name: member.title }} size="sm" />
+      </>
+    );
+  }
+  const Icon = resourceIcons[member.resourceType];
+  return (
+    <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={member.resourceType} />
+  );
+}
 
 function nextSort({
   sort,
@@ -87,27 +103,21 @@ export function CollectionView<T extends Member>({
         <TableBody>
           {results.data?.pages
             .flatMap((batch) => batch.items)
-            .map((item) => {
-              const Icon = resourceIcons[item.resourceType];
-              return (
-                <TableRow key={`${item.resourceType}/${item.readableId}`}>
-                  <TableCell className="max-w-80">
-                    <div className="flex items-center gap-2 font-medium">
-                      <Icon
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-label={item.resourceType}
-                      />
-                      {renderMember(item)}
-                    </div>
+            .map((item) => (
+              <TableRow key={`${item.resourceType}/${item.readableId}`}>
+                <TableCell className="max-w-80">
+                  <div className="flex items-center gap-2 font-medium">
+                    <MemberIcon member={item} />
+                    {renderMember(item)}
+                  </div>
+                </TableCell>
+                {collection.properties.map((field) => (
+                  <TableCell className="max-w-72 truncate border-l" key={field.key}>
+                    <PropertyValue property={field} values={item.properties} />
                   </TableCell>
-                  {collection.properties.map((field) => (
-                    <TableCell className="max-w-72 truncate border-l" key={field.key}>
-                      <PropertyValue property={field} values={item.properties} />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })}
+                ))}
+              </TableRow>
+            ))}
         </TableBody>
       </Table>
       {results.isPending && <p role="status">Loading members…</p>}

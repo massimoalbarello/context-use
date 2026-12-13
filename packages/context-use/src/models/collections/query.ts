@@ -23,7 +23,7 @@ const filter = z.union([
     value: z.array(PropertyValue).min(1).max(MAX_OPTIONS),
   }),
 ]);
-export const MEMBER_TYPES = ['page', 'asset', 'record'] as const;
+export const MEMBER_TYPES = ['entity', 'page', 'asset', 'record'] as const;
 export type MemberType = (typeof MEMBER_TYPES)[number];
 export const CollectionQuerySchema = z.object({
   resourceTypes: z.array(z.enum(MEMBER_TYPES)).min(1).max(MEMBER_TYPES.length).optional(),

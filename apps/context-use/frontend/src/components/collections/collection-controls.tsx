@@ -124,7 +124,7 @@ export function CollectionControls({
       <KeywordFilter
         inputId={inputId}
         value={query.search ?? ''}
-        placeholder="Search titles"
+        placeholder="Search names and titles"
         maxLength={MAX_COLLECTION_TITLE_LENGTH}
         onApply={(search) => onChange({ ...query, search: search || undefined })}
       />

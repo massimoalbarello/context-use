@@ -12,6 +12,7 @@ import {
   assetSuggestionsQueryKey,
   assetsListQueryKey,
 } from '../../src/queries/assets';
+import { collectionsQueryKey } from '../../src/queries/collections';
 import {
   entitiesListQueryKey,
   entityDetailsQueryKey,
@@ -122,6 +123,7 @@ test('entity archive refreshes only its active collections and pickers', () => {
   queryClient.setQueryData<unknown>(archivedDetailQueryKey, { readableId: 'maya-chen' });
   queryClient.setQueryData<unknown>(archivedPreviewQueryKey, { readableId: 'maya-chen' });
   queryClient.setQueryData(entitiesListQueryKey, { items: [] });
+  queryClient.setQueryData(collectionsQueryKey, { items: [] });
   queryClient.setQueryData([...knowledgeSuggestionsQueryKey, 'maya'], []);
   queryClient.setQueryData([...pageDetailsQueryKey, 'project-brief'], {
     readableId: 'project-brief',
@@ -136,6 +138,7 @@ test('entity archive refreshes only its active collections and pickers', () => {
   expect(queryClient.getQueryData(archivedDetailQueryKey)).toBeUndefined();
   expect(queryClient.getQueryData(archivedPreviewQueryKey)).toBeUndefined();
   expect(queryClient.getQueryState(entitiesListQueryKey)?.isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(collectionsQueryKey)?.isInvalidated).toBe(true);
   expect(queryClient.getQueryState([...knowledgeSuggestionsQueryKey, 'maya'])?.isInvalidated).toBe(
     true,
   );

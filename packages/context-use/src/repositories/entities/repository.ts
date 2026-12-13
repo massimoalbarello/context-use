@@ -1,6 +1,7 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
 import { type Page, pageFrom } from '#backend/lib/pagination.ts';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import {
   type Entity,
   type EntityType,
@@ -17,6 +18,7 @@ import type {
 } from '#backend/models/resource-archiving/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { entityFrom, entityTypeFrom } from '#backend/views/entities/entity-view.ts';
+import { resourceMemberships } from '../collection-memberships.ts';
 import { retireInvalidPortraitReference } from '../faces/portrait-links.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
@@ -26,6 +28,8 @@ export type SetEntityImageResult =
   | { state: 'not_found' }
   | { state: 'image_in_use' }
   | { state: 'image_not_public' };
+
+type EntityLookup = { ownerId: string; readableId: string; includeArchived?: boolean };
 
 export interface EntityRepositoryContract {
   create(input: {
@@ -46,11 +50,8 @@ export interface EntityRepositoryContract {
     visibility?: PublicationVisibility;
     entityType?: EntityTypeFilter;
   }): Promise<Page<Entity>>;
-  find(input: {
-    ownerId: string;
-    readableId: string;
-    includeArchived?: boolean;
-  }): Promise<Entity | null>;
+  find(input: EntityLookup): Promise<Entity | null>;
+  detail(input: EntityLookup): Promise<(Entity & ResourceMemberships) | null>;
   update(input: {
     ownerId: string;
     readableId: string;
@@ -214,33 +215,39 @@ export class EntitiesRepository implements EntityRepositoryContract {
     });
   }
 
-  find({
-    ownerId,
-    readableId,
-    includeArchived,
-  }: {
-    ownerId: string;
-    readableId: string;
-    includeArchived?: boolean;
-  }): Promise<Entity | null> {
-    return this.findWith({ db: this.sql, ownerId, readableId, includeArchived });
+  find(input: EntityLookup) {
+    return this.findWith({ ...input, db: this.sql });
   }
 
-  private async findWith({
+  async detail(input: EntityLookup) {
+    const row = await this.findRow({ ...input, db: this.sql });
+    if (!row) {
+      return null;
+    }
+    return {
+      ...row.entity,
+      ...(await resourceMemberships({
+        db: this.sql,
+        ownerId: input.ownerId,
+        raw: row.collections,
+      })),
+    };
+  }
+
+  private async findWith(input: EntityLookup & { db: TypedSQL<Queries> }) {
+    return (await this.findRow(input))?.entity ?? null;
+  }
+
+  private async findRow({
     db,
     ownerId,
     readableId,
     includeArchived = false,
-  }: {
-    db: TypedSQL<Queries>;
-    ownerId: string;
-    readableId: string;
-    includeArchived?: boolean;
-  }): Promise<Entity | null> {
+  }: EntityLookup & { db: TypedSQL<Queries> }) {
     const rows = await db.FindEntity`
       /* @notNull id readableId name description createdAt updatedAt */
       /* @type isSelf number */
-      select entity."id", entity."readable_id" as "readableId", entity."name",
+      select entity."id", entity."readable_id" as "readableId", entity."name", entity."collections",
         entity."description", entity."entity_type" as "entityType",
         entity."public_id" as "publicId", entity."published_at" as "publishedAt", entity."archived_at" as "archivedAt",
         profile."self_entity_id" is not null as "isSelf",
@@ -259,7 +266,11 @@ export class EntitiesRepository implements EntityRepositoryContract {
       where entity."owner_id" = ${ownerId} and entity."readable_id" = ${readableId}
         and (${includeArchived} or entity."archived_at" is null)
     `;
-    return rows[0] ? entityFrom(rows[0]) : null;
+    if (!rows[0]) {
+      return null;
+    }
+    const { collections, ...identity } = rows[0];
+    return { entity: entityFrom(identity), collections };
   }
 
   update({

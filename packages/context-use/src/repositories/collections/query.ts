@@ -17,7 +17,7 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
   const descending = sort?.direction === 'desc';
   const rows = await db.QueryCollectionMembers`
     /* @notNull total */
-    /* @type resourceType 'page' | 'asset' | 'record' */
+    /* @type resourceType 'entity' | 'page' | 'asset' | 'record' */
     /* @type properties string | null */
     with members as (
       select readable_id as readableId, resource_type as resourceType, title,

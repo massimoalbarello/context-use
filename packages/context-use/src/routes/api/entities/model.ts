@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
 import {
   ENTITY_TYPE_DESCRIPTION,
   ENTITY_TYPE_FILTERS,
@@ -12,6 +13,7 @@ import {
   AssetSummarySchema,
   assetSummaryResponse,
 } from '#backend/routes/api/assets/summary-model.ts';
+import { membershipResponse, memberships } from '#backend/routes/api/collections/model.ts';
 import {
   PaginationMetadataSchema,
   PaginationQuerySchema,
@@ -53,15 +55,23 @@ export const EntityReferenceSchema = t.Object({
   isSelf: EntitySchema.properties.isSelf,
 });
 
+export const EntityDetailSchema = t.Object({ ...EntitySchema.properties, ...memberships });
+
+export function entityDetailResponse(entity: Entity & ResourceMemberships) {
+  return { ...entityResponse(entity), ...membershipResponse(entity) };
+}
+
 export const EntityPreviewSchema = t.Object({
+  ...memberships,
   archivedAt: ArchivedAtSchema,
   name: EntitySchema.properties.name,
   description: EntitySchema.properties.description,
   image: t.Nullable(t.Pick(AssetSummarySchema, ['readableId'])),
 });
 
-export function entityPreviewResponse(entity: Entity) {
+export function entityPreviewResponse(entity: Entity & ResourceMemberships) {
   return {
+    ...membershipResponse(entity),
     archivedAt: entity.archivedAt ? new Date(entity.archivedAt) : null,
     name: entity.name,
     description: entity.description,

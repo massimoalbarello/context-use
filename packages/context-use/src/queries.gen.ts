@@ -189,7 +189,7 @@ export interface IResourceCollectionDefinitionsResult {
 
 /** Result of query `QueryCollectionMembers`. */
 export interface IQueryCollectionMembersResult {
-    resourceType: "page" | "asset" | "record";
+    resourceType: "entity" | "page" | "asset" | "record";
     readableId: string | null;
     title: string | null;
     properties: string | null;
@@ -282,6 +282,7 @@ export interface IFindEntityResult {
     id: string;
     readableId: string;
     name: string;
+    collections: string | null;
     description: string;
     entityType: string | null;
     publicId: string | null;

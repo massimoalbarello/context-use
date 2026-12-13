@@ -8,6 +8,9 @@ import {
   assetAddress,
   assetReadableId,
   collectionReadableId,
+  ENTITY_ADDRESS_PREFIX,
+  entityAddress,
+  entityReadableId,
   PAGE_ADDRESS_PREFIX,
   pageAddress,
   pageReadableId,
@@ -35,7 +38,25 @@ import {
   mcpCollection,
 } from './model.ts';
 
-const memberAddresses = { page: pageAddress, record: recordAddress, asset: assetAddress };
+const memberAddresses = {
+  entity: entityAddress,
+  page: pageAddress,
+  record: recordAddress,
+  asset: assetAddress,
+};
+
+function memberFromAddress(address: string) {
+  if (address.startsWith(PAGE_ADDRESS_PREFIX)) {
+    return { resourceType: 'page', readableId: pageReadableId(address) } as const;
+  }
+  if (address.startsWith(ENTITY_ADDRESS_PREFIX)) {
+    return { resourceType: 'entity', readableId: entityReadableId(address) } as const;
+  }
+  if (address.startsWith(ASSET_ADDRESS_PREFIX)) {
+    return { resourceType: 'asset', readableId: assetReadableId(address) } as const;
+  }
+  return { resourceType: 'record', readableId: recordReadableId(address) } as const;
+}
 
 function invalidCursor() {
   return mcpToolError({
@@ -64,7 +85,7 @@ export function registerCollectionTools({
     {
       title: 'Create collection',
       description:
-        'Create a private collection of pages, assets and records. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
+        'Create a private collection of entities, pages, assets or records. A collection can group people or companies, or mix resource types. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
       inputSchema: CreateCollectionSchema,
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -164,7 +185,7 @@ export function registerCollectionTools({
     {
       title: 'Query collection',
       description:
-        'Find active pages, assets and records by title search and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for text, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Repeat the same query with nextCursor to continue.',
+        'Find active entities, pages, assets and records by name or title and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for text, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Repeat the same query with nextCursor to continue.',
       inputSchema: McpListInputSchema.extend({
         address: CollectionAddressSchema,
         ...CollectionQuerySchema.shape,
@@ -214,7 +235,7 @@ export function registerCollectionTools({
     {
       title: 'Update resource collections',
       description:
-        'Patch private membership and properties on a page, asset or synced record without editing its content. Use collection keys with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use collection keys with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
       inputSchema: z.object({
         address: MemberAddressSchema,
         collections: CollectionsPatch,
@@ -224,26 +245,26 @@ export function registerCollectionTools({
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
     },
     async ({ address, collections, changeMessage }) => {
-      const result = address.startsWith(PAGE_ADDRESS_PREFIX)
-        ? await pagesService.update({
-            ownerId,
-            readableId: pageReadableId(address),
-            collections,
-            message: changeMessage,
-            actor: {
-              kind: 'mcp_client',
-              name: clientName,
-              clientAuthorizationId: principal.clientAuthorizationId,
-            },
-          })
-        : await collectionsService.updateMember({
-            ownerId,
-            collections,
-            change: { clientName, message: changeMessage },
-            ...(address.startsWith(ASSET_ADDRESS_PREFIX)
-              ? { resourceType: 'asset', readableId: assetReadableId(address) }
-              : { resourceType: 'record', readableId: recordReadableId(address) }),
-          });
+      const member = memberFromAddress(address);
+      const result =
+        member.resourceType === 'page'
+          ? await pagesService.update({
+              ownerId,
+              readableId: member.readableId,
+              collections,
+              message: changeMessage,
+              actor: {
+                kind: 'mcp_client',
+                name: clientName,
+                clientAuthorizationId: principal.clientAuthorizationId,
+              },
+            })
+          : await collectionsService.updateMember({
+              ownerId,
+              collections,
+              change: { clientName, message: changeMessage },
+              ...member,
+            });
       if (result.state === 'saved') {
         return mcpToolSuccess({
           address,

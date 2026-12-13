@@ -31,7 +31,7 @@ function Collections() {
           <WorkspaceEmpty
             eyebrow="Collections"
             title="Keep related resources together"
-            description="Ask your agent to create a collection and add pages, records or assets to it."
+            description="Ask your agent to create a collection and add entities, pages, records or assets to it."
           />
         )}
         <ul className="divide-y">

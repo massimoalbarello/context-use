@@ -43,7 +43,7 @@ const entity: Entity = {
 };
 
 const entitiesService: EntitiesServiceContract = {
-  preview: async () => entity,
+  preview: async () => ({ ...entity, collections: null, collectionDefinitions: [] }),
   setImage: unexpectedCall,
   removeImage: unexpectedCall,
   create: unexpectedCall,

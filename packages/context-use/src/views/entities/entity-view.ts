@@ -1,7 +1,7 @@
 import { ENTITY_TYPES, type Entity, type EntityType } from '#backend/models/entities/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
-export type EntityRow = Queries['FindEntity'];
+export type EntityRow = Queries['ListEntities'];
 
 export function entityTypeFrom(value: string | null): EntityType | null {
   if (value === null) {

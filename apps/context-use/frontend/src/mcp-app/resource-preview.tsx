@@ -7,6 +7,7 @@ import { resourceCardVariants } from '../components/knowledge/resource-list';
 import { KnowledgePageCardContent } from '../components/pages/knowledge-page-link';
 import { ENTITY_MENTIONS_PAGE_SIZE } from '../queries/entity-mentions';
 import type { Entity, McpAppClient } from './client';
+import { PreviewCollections } from './collection-preview';
 import { resourceQueryKey } from './queries';
 
 function previewQuery({ client, address }: { client: McpAppClient; address: string }) {
@@ -80,6 +81,7 @@ export function EntityPreview({
         }
       />
 
+      <PreviewCollections resource={entity} onOpen={onOpen} />
       <EntityPageSections
         query={mentions}
         renderPage={(page) => (

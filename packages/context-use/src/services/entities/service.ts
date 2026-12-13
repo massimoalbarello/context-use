@@ -75,7 +75,7 @@ export class EntitiesService {
   }
 
   preview(input: { ownerId: string; readableId: string; includeArchived?: boolean }) {
-    return this.entities.find(input);
+    return this.entities.detail(input);
   }
 
   async update(input: {

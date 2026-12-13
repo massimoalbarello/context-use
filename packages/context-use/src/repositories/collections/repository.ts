@@ -6,7 +6,7 @@ import type {
   ResourceCollections,
 } from '#backend/models/collections/membership.ts';
 import type { Collection, Property } from '#backend/models/collections/model.ts';
-import { queryError } from '#backend/models/collections/query.ts';
+import { type MemberType, queryError } from '#backend/models/collections/query.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { prepareMemberships } from '../collection-memberships.ts';
@@ -76,7 +76,7 @@ async function incompatibleValues({
 }
 
 export type MemberUpdate = Key & {
-  resourceType: 'record' | 'asset';
+  resourceType: Exclude<MemberType, 'page'>;
   collections: CollectionsPatch;
   change: ChangeContext;
 };
@@ -151,10 +151,16 @@ export class CollectionsRepository {
       }
       if (result.changed) {
         const values = result.collections && JSON.stringify(result.collections);
-        if (resourceType === 'asset') {
-          await db`update asset set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
-        } else {
-          await db`update record set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+        switch (resourceType) {
+          case 'entity':
+            await db`update entity set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+            break;
+          case 'asset':
+            await db`update asset set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+            break;
+          case 'record':
+            await db`update record set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+            break;
         }
         await recordChange({
           db,

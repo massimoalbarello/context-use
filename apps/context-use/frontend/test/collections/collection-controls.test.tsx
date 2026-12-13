@@ -29,12 +29,13 @@ test('combines resource type, category and text filters and clears them without 
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Filter collection' }));
   await user.click(await screen.findByRole('button', { name: 'record' }));
+  await user.click(screen.getByRole('button', { name: 'entity' }));
   await user.click(screen.getByRole('button', { name: 'Ready' }));
   await user.type(screen.getByRole('searchbox', { name: 'Notes contains' }), 'review{Enter}');
   const result = screen.getByLabelText('Query');
   expect(JSON.parse(result.textContent!)).toEqual({
     search: 'Launch',
-    resourceTypes: ['record'],
+    resourceTypes: ['record', 'entity'],
     filters: [
       { property: 'stage', operator: 'in', value: ['Ready'] },
       { property: 'notes', operator: 'contains', value: 'review' },

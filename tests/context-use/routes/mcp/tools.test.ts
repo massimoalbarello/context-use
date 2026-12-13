@@ -2251,6 +2251,11 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
       actor: { ...principal, ownerId: OWNER_USER_ID },
       pagesService,
       collectionsService,
+      entitiesService: new EntitiesService({
+        assets: new AssetsRepository(database),
+        entities: new EntitiesRepository(database),
+        onPersonPortraitAvailable: unusedAssetFacesService.preparePortrait,
+      }),
       run: async (client) => {
         const changeMessage = 'Track projects';
         const address = 'context-use://collection/projects';
@@ -2349,11 +2354,36 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         const read = await client.callTool({ name: 'read_collection', arguments: { address } });
         expect(read.structuredContent).toEqual(created.structuredContent);
         const patch = { collections: { projects: {} }, changeMessage };
-        const rejected = await client.callTool({
+        const entityAddress = 'context-use://entity/alpha';
+        const missing = await client.callTool({
           name: 'update_resource_collections',
-          arguments: { address: 'context-use://entity/alpha', ...patch },
+          arguments: { address: entityAddress, ...patch },
         });
-        expect(rejected.isError).toBe(true);
+        expect(errorCode(missing)).toBe('not_found');
+        await client.callTool({
+          name: 'create_entity',
+          arguments: {
+            name: 'Alpha',
+            entityType: 'organization',
+            description: 'Customer',
+            changeMessage,
+          },
+        });
+        const collections = { projects: { stage: 'Done' } };
+        const assigned = await client.callTool({
+          name: 'update_resource_collections',
+          arguments: { address: entityAddress, collections, changeMessage },
+        });
+        expect(assigned.structuredContent).toEqual({ address: entityAddress, collections });
+        const company = await client.callTool({
+          name: 'read_entity',
+          arguments: { address: entityAddress },
+        });
+        expect(company.structuredContent).toMatchObject({
+          collections,
+          collectionDefinitions: [created.structuredContent],
+        });
+        expectNoInternalResourceIds(company.structuredContent);
         await database`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
          values ('asset-id',${OWNER_USER_ID},'alpha','Alpha','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key',${NOW},${NOW})`;
         const assetAddress = 'context-use://asset/alpha';
@@ -2372,6 +2402,27 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         expect(filtered.structuredContent).toMatchObject({
           items: [{ resourceType: 'asset', address: assetAddress }],
           total: 1,
+        });
+        const mixed = await client.callTool({
+          name: 'query_collection',
+          arguments: { address, search: 'alpha' },
+        });
+        expect(mixed.structuredContent).toMatchObject({
+          items: [
+            { resourceType: 'asset', address: assetAddress, properties: {} },
+            {
+              resourceType: 'entity',
+              address: entityAddress,
+              title: 'Alpha',
+              properties: collections.projects,
+            },
+            {
+              resourceType: 'page',
+              address: 'context-use://page/alpha',
+              properties: { stage: 'Open' },
+            },
+          ],
+          total: 3,
         });
         const [stored] = await database`select id from collections where readable_id='projects'`;
         expect(JSON.stringify([created, list, second, first, next, blocked, read])).not.toContain(
