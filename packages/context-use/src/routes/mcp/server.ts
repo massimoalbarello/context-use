@@ -50,7 +50,7 @@ export function createContextUseMcpServer({
   registerAssetTools({ server, principal, assetsService, transferCapabilities });
   registerEntityTools({ server, principal, entitiesService, profilesService });
   registerHypermediaRetrievalTools({ server, principal, retrievalService });
-  registerCollectionTools({ server, principal, collectionsService });
+  registerCollectionTools({ server, principal, collectionsService, pagesService });
   registerKnowledgePageTools({ server, principal, pagesService });
   registerMcpApp?.({ server, instanceOrigin });
   registerRecordTools({ server, principal, recordsService });

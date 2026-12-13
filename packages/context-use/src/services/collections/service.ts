@@ -3,6 +3,7 @@ import type { ChangeContext } from '#backend/models/history/model.ts';
 import { readableIdFrom } from '#backend/models/readable-ids/model.ts';
 import type {
   CollectionsRepositoryContract,
+  MemberUpdate,
   UpdateCollection,
 } from '#backend/repositories/collections/repository.ts';
 
@@ -21,6 +22,9 @@ export class CollectionsService {
   update(input: Change & UpdateCollection & { readableId: string }) {
     return this.collections.update({ ...input, now: new Date().toISOString() });
   }
+  updateMember(input: MemberUpdate) {
+    return this.collections.updateMember({ ...input, now: new Date().toISOString() });
+  }
   find(input: Parameters<CollectionsRepositoryContract['find']>[0]) {
     return this.collections.find(input);
   }
@@ -33,5 +37,5 @@ export class CollectionsService {
 }
 export type CollectionsServiceContract = Pick<
   CollectionsService,
-  'create' | 'update' | 'find' | 'list' | 'query'
+  'create' | 'update' | 'find' | 'list' | 'query' | 'updateMember'
 >;

@@ -84,6 +84,7 @@ export const unusedPublicSiteService: PublicSiteServiceContract = {
 };
 
 export const unusedCollectionsService: CollectionsServiceContract = {
+  updateMember: unexpectedCall,
   create: unexpectedCall,
   update: unexpectedCall,
   query: unexpectedCall,

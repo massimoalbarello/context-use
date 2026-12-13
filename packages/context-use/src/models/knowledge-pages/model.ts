@@ -2,7 +2,7 @@ import type { AssetPresentation, AssetSummary } from '#backend/models/assets/mod
 import type { Entity } from '#backend/models/entities/model.ts';
 import type { PagePublicationStatus } from '#backend/models/publications/model.ts';
 import type { ResourceArchiveState } from '#backend/models/resource-archiving/model.ts';
-import type { PageCollections } from '../collections/membership.ts';
+import type { ResourceCollections } from '../collections/membership.ts';
 import type { Collection } from '../collections/model.ts';
 
 export const MAX_KNOWLEDGE_PAGE_CHARACTERS = 4_000;
@@ -58,7 +58,7 @@ export interface KnowledgePageAssetUsage {
 }
 
 export interface PageMemberships {
-  collections: PageCollections;
+  collections: ResourceCollections;
   collectionDefinitions: Collection[];
 }
 
@@ -79,7 +79,7 @@ export interface KnowledgePagePreview extends KnowledgePageSummary, PageMembersh
 }
 
 export interface StoredKnowledgePage extends KnowledgePageSummary {
-  collections: PageCollections;
+  collections: ResourceCollections;
   ownerId: string;
   currentRevisionId: string;
   storageKey: string;

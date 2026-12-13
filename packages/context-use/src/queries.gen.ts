@@ -178,8 +178,16 @@ export interface IListActiveRecordAssetUsagesResult {
     presentation: "embed" | "attachment";
 }
 
+/** Result of query `ResourceCollectionDefinitions`. */
+export interface IResourceCollectionDefinitionsResult {
+    readableId: string;
+    title: string;
+    properties: string;
+}
+
 /** Result of query `QueryCollectionMembers`. */
 export interface IQueryCollectionMembersResult {
+    resourceType: "page" | "asset" | "record";
     readableId: string | null;
     title: string | null;
     properties: string | null;
@@ -204,12 +212,18 @@ export interface IListCollectionsResult {
     readableId: string;
     title: string;
     properties: string;
-    pageCount: unknown;
+    memberCount: unknown;
 }
 
 /** Result of query `CountCollections`. */
 export interface ICountCollectionsResult {
     total: number | null;
+}
+
+/** Result of query `FindCollectionMember`. */
+export interface IFindCollectionMemberResult {
+    title: string;
+    collections: string | null;
 }
 
 /** Result of query `CreateCollection`. */
@@ -565,13 +579,6 @@ export interface ISearchHypermediaResult {
     sourceUrl: string | null;
     createdAt: string;
     updatedAt: string;
-}
-
-/** Result of query `PageCollectionDefinitions`. */
-export interface IPageCollectionDefinitionsResult {
-    readableId: string;
-    title: string;
-    properties: string;
 }
 
 /** Result of query `FindKnowledgePageOwnerRevisionAuthor`. */
@@ -1301,11 +1308,13 @@ export interface Queries {
     ListActivePageAssetUsages: IListActivePageAssetUsagesResult;
     ListActiveEntityImageAssetUsages: IListActiveEntityImageAssetUsagesResult;
     ListActiveRecordAssetUsages: IListActiveRecordAssetUsagesResult;
+    ResourceCollectionDefinitions: IResourceCollectionDefinitionsResult;
     QueryCollectionMembers: IQueryCollectionMembersResult;
     FindCollection: IFindCollectionResult;
     CollectionPropertyInUse: ICollectionPropertyInUseResult;
     ListCollections: IListCollectionsResult;
     CountCollections: ICountCollectionsResult;
+    FindCollectionMember: IFindCollectionMemberResult;
     CreateCollection: ICreateCollectionResult;
     CreateEntity: ICreateEntityResult;
     ListEntities: IListEntitiesResult;
@@ -1339,7 +1348,6 @@ export interface Queries {
     PingDatabase: IPingDatabaseResult;
     ListResourceHistory: IListResourceHistoryResult;
     SearchHypermedia: ISearchHypermediaResult;
-    PageCollectionDefinitions: IPageCollectionDefinitionsResult;
     FindKnowledgePageOwnerRevisionAuthor: IFindKnowledgePageOwnerRevisionAuthorResult;
     FindCurrentKnowledgePage: IFindCurrentKnowledgePageResult;
     ResolveRecordLink: IResolveRecordLinkResult;

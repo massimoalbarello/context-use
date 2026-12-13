@@ -70,6 +70,7 @@ export const MCP_TOOL_NAMES = [
   'list_collections',
   'read_collection',
   'query_collection',
+  'update_resource_collections',
   'read_hypermedia_curation_guide',
   'create_knowledge_page',
   'list_knowledge_pages',

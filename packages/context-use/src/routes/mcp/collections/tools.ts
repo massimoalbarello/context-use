@@ -1,9 +1,22 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { CollectionsPatch, ResourceCollections } from '#backend/models/collections/membership.ts';
 import { CollectionQuerySchema } from '#backend/models/collections/query.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
-import { collectionReadableId, pageAddress } from '#backend/models/readable-ids/addresses.ts';
+import {
+  ASSET_ADDRESS_PREFIX,
+  assetAddress,
+  assetReadableId,
+  collectionReadableId,
+  PAGE_ADDRESS_PREFIX,
+  pageAddress,
+  pageReadableId,
+  recordAddress,
+  recordReadableId,
+} from '#backend/models/readable-ids/addresses.ts';
 import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
+import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
+import { ChangeMessageSchema } from '../../change-message.ts';
 import { CreateCollectionSchema, UpdateCollectionSchema } from '../../collections.ts';
 import { CollectionAddressSchema } from '../coordinates.ts';
 import {
@@ -18,8 +31,11 @@ import {
   CollectionListSchema,
   CollectionResultsSchema,
   McpCollectionSchema,
+  MemberAddressSchema,
   mcpCollection,
 } from './model.ts';
+
+const memberAddresses = { page: pageAddress, record: recordAddress, asset: assetAddress };
 
 function invalidCursor() {
   return mcpToolError({
@@ -35,9 +51,11 @@ export function registerCollectionTools({
   server,
   principal,
   collectionsService,
+  pagesService,
 }: {
   server: McpServer;
   principal: McpClientAuthorizationPrincipal;
+  pagesService: Pick<KnowledgePagesServiceContract, 'update'>;
   collectionsService: CollectionsServiceContract;
 }) {
   const { ownerId, clientAuthorizationName: clientName } = principal;
@@ -46,7 +64,7 @@ export function registerCollectionTools({
     {
       title: 'Create collection',
       description:
-        'Create a private collection of pages. Provide optional properties in display order with unique lowercase hyphenated keys. Assign pages with update_knowledge_page.',
+        'Create a private collection of pages, assets and records. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
       inputSchema: CreateCollectionSchema,
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -90,7 +108,7 @@ export function registerCollectionTools({
         return mcpToolError({
           code: result.state,
           message:
-            'The change would invalidate existing page values. Review affected pages, including archived pages, before changing the schema.',
+            'The change would invalidate stored values. Clear affected properties first. Archived resources and deleted records retain their values.',
           details: { property: result.property, affected: result.affected },
         });
       }
@@ -102,7 +120,7 @@ export function registerCollectionTools({
     {
       title: 'List collections',
       description:
-        'Discover private collections, ordered property definitions and active page counts. Pass nextCursor unchanged to continue.',
+        'Discover private collections, ordered property definitions and active member counts. Pass nextCursor unchanged to continue.',
       inputSchema: McpListInputSchema,
       outputSchema: CollectionListSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
@@ -114,7 +132,10 @@ export function registerCollectionTools({
       }
       const page = await collectionsService.list({ ownerId, limit, offset: decoded.offset });
       return mcpToolSuccess({
-        items: page.items.map((item) => ({ ...mcpCollection(item), pageCount: item.pageCount })),
+        items: page.items.map((item) => ({
+          ...mcpCollection(item),
+          memberCount: item.memberCount,
+        })),
         total: page.total,
         nextCursor: encodeMcpCursor({ list: 'collections', offset: page.nextOffset }),
       });
@@ -125,7 +146,7 @@ export function registerCollectionTools({
     {
       title: 'Read collection',
       description:
-        'Read a collection and its ordered property definitions. Use query_collection to retrieve member pages.',
+        'Read a collection and its ordered property definitions. Use query_collection to retrieve members.',
       inputSchema: z.object({ address: CollectionAddressSchema }),
       outputSchema: McpCollectionSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
@@ -143,7 +164,7 @@ export function registerCollectionTools({
     {
       title: 'Query collection',
       description:
-        'Find active member pages by title search and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for text, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Repeat the same query with nextCursor to continue.',
+        'Find active pages, assets and records by title search and filters combined with AND. Use keys from read_collection. Dates use YYYY-MM-DD. Use contains for text, in for categories, comparison operators for dates, and equals, isEmpty or isNotEmpty for any property. Repeat the same query with nextCursor to continue.',
       inputSchema: McpListInputSchema.extend({
         address: CollectionAddressSchema,
         ...CollectionQuerySchema.shape,
@@ -155,7 +176,7 @@ export function registerCollectionTools({
       const scope = new Bun.CryptoHasher('sha256')
         .update(JSON.stringify([address, query]))
         .digest('hex');
-      const list = 'collection_pages';
+      const list = 'collection_members';
       const decoded = decodeMcpCursor({ cursor, list, scope });
       if (decoded.state === 'invalid') {
         return invalidCursor();
@@ -175,8 +196,9 @@ export function registerCollectionTools({
       }
       const { items, total, nextOffset } = result.page;
       return mcpToolSuccess({
-        items: items.map(({ readableId, title, properties }) => ({
-          address: pageAddress(readableId),
+        items: items.map(({ resourceType, readableId, title, properties }) => ({
+          resourceType,
+          address: memberAddresses[resourceType](readableId),
           readableId,
           title,
           properties,
@@ -184,6 +206,55 @@ export function registerCollectionTools({
         total,
         nextCursor: encodeMcpCursor({ list, scope, offset: nextOffset }),
       });
+    },
+  );
+
+  server.registerTool(
+    'update_resource_collections',
+    {
+      title: 'Update resource collections',
+      description:
+        'Patch private membership and properties on a page, asset or synced record without editing its content. Use collection keys with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+      inputSchema: z.object({
+        address: MemberAddressSchema,
+        collections: CollectionsPatch,
+        changeMessage: ChangeMessageSchema,
+      }),
+      outputSchema: z.object({ address: MemberAddressSchema, collections: ResourceCollections }),
+      annotations: MCP_WRITE_TOOL_ANNOTATIONS,
+    },
+    async ({ address, collections, changeMessage }) => {
+      const result = address.startsWith(PAGE_ADDRESS_PREFIX)
+        ? await pagesService.update({
+            ownerId,
+            readableId: pageReadableId(address),
+            collections,
+            message: changeMessage,
+            actor: {
+              kind: 'mcp_client',
+              name: clientName,
+              clientAuthorizationId: principal.clientAuthorizationId,
+            },
+          })
+        : await collectionsService.updateMember({
+            ownerId,
+            collections,
+            change: { clientName, message: changeMessage },
+            ...(address.startsWith(ASSET_ADDRESS_PREFIX)
+              ? { resourceType: 'asset', readableId: assetReadableId(address) }
+              : { resourceType: 'record', readableId: recordReadableId(address) }),
+          });
+      if (result.state === 'saved') {
+        return mcpToolSuccess({
+          address,
+          collections: 'page' in result ? result.page.collections : result.collections,
+        });
+      }
+      if (result.state === 'invalid_collection_property') {
+        const { state, message, ...details } = result;
+        return mcpToolError({ code: state, message, details });
+      }
+      return mcpToolError({ code: 'not_found', message: 'Resource not found.' });
     },
   );
 }

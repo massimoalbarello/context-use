@@ -4,7 +4,7 @@ import { type Page, pageFrom } from '#backend/lib/pagination.ts';
 import type {
   CollectionsPatch,
   MembershipError,
-  PageCollections,
+  ResourceCollections,
 } from '#backend/models/collections/membership.ts';
 import type { Collection } from '#backend/models/collections/model.ts';
 import type { Entity } from '#backend/models/entities/model.ts';
@@ -33,14 +33,10 @@ import type {
 } from '#backend/models/resource-archiving/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import { entityFrom } from '#backend/views/entities/entity-view.ts';
+import { collectionDefinitions, prepareMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { replaceSearchDocument } from '../search-index.ts';
-import {
-  collectionDefinitions,
-  type MembershipUpdate,
-  prepareMemberships,
-  saveMemberships,
-} from './collections.ts';
+import { type MembershipUpdate, saveMemberships } from './collections.ts';
 import { prunePageRevisions } from './revision-retention.ts';
 
 export interface KnowledgePagesRepositoryContract {
@@ -218,7 +214,7 @@ async function revisionAuthorColumns({
 function storedPageFrom(row: StoredPageRow): StoredKnowledgePage {
   return {
     ...row,
-    collections: row.collections ? (JSON.parse(row.collections) as PageCollections) : null,
+    collections: row.collections ? (JSON.parse(row.collections) as ResourceCollections) : null,
     revisionNumber: Number(row.revisionNumber),
     sizeBytes: Number(row.sizeBytes),
   };
@@ -305,7 +301,7 @@ async function preparePageUpdate({
   ) {
     return { state: 'revision_conflict' as const, currentRevisionNumber: current.revisionNumber };
   }
-  const memberships = await prepareMemberships({ db, page: current, patch: input.collections });
+  const memberships = await prepareMemberships({ db, resource: current, patch: input.collections });
   if (memberships.state !== 'valid') {
     return memberships;
   }

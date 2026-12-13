@@ -243,6 +243,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
         'list_collections',
         'read_collection',
         'query_collection',
+        'update_resource_collections',
         'read_hypermedia_curation_guide',
         'create_knowledge_page',
         'list_knowledge_pages',
@@ -2343,6 +2344,31 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         });
         const read = await client.callTool({ name: 'read_collection', arguments: { address } });
         expect(read.structuredContent).toEqual(created.structuredContent);
+        const patch = { collections: { projects: {} }, changeMessage };
+        const rejected = await client.callTool({
+          name: 'update_resource_collections',
+          arguments: { address: 'context-use://entity/alpha', ...patch },
+        });
+        expect(rejected.isError).toBe(true);
+        await database`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
+         values ('asset-id',${OWNER_USER_ID},'alpha','Alpha','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key',${NOW},${NOW})`;
+        const assetAddress = 'context-use://asset/alpha';
+        const asset = await client.callTool({
+          name: 'update_resource_collections',
+          arguments: { address: assetAddress, ...patch },
+        });
+        expect(asset.structuredContent).toEqual({
+          address: assetAddress,
+          collections: patch.collections,
+        });
+        const filtered = await client.callTool({
+          name: 'query_collection',
+          arguments: { address, resourceTypes: ['asset'] },
+        });
+        expect(filtered.structuredContent).toMatchObject({
+          items: [{ resourceType: 'asset', address: assetAddress }],
+          total: 1,
+        });
         const [stored] = await database`select id from collections where readable_id='projects'`;
         expect(JSON.stringify([created, list, second, first, next, blocked, read])).not.toContain(
           stored.id,
