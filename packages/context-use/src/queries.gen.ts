@@ -184,6 +184,7 @@ export interface IListActiveRecordAssetUsagesResult {
 export interface IResourceCollectionDefinitionsResult {
     readableId: string;
     title: string;
+    description: string | null;
     properties: string;
 }
 
@@ -201,6 +202,7 @@ export interface IQueryCollectionMembersResult {
 export interface IFindCollectionResult {
     readableId: string;
     title: string;
+    description: string | null;
     properties: string;
 }
 
@@ -214,6 +216,7 @@ export interface ICollectionPropertyInUseResult {
 export interface IListCollectionsResult {
     readableId: string | null;
     title: string | null;
+    description: string | null;
     properties: string | null;
     memberCount: unknown | null;
     total: unknown;

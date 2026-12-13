@@ -68,7 +68,9 @@ export function registerLearning(input: {
   let runningSession: string | undefined;
   let stopped = false;
   const allowed = new Set([
-    ...input.toolNames.filter((name) => !/_(archive_|create_asset_|update_asset)/.test(name)),
+    ...input.toolNames.filter(
+      (name) => !/_(archive_|create_asset_|update_asset|create_collection)/.test(name),
+    ),
     FINISH_LEARNING_TOOL,
     SAVE_ATTACHMENT_TOOL,
   ]);

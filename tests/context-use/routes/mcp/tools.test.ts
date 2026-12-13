@@ -258,6 +258,14 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
         readOnlyHint: false,
         destructiveHint: false,
       });
+      for (const create of ['create_knowledge_page', 'create_entity', 'create_asset_upload']) {
+        const description = tools.find(({ name }) => name === create)?.description;
+        expect(description).toContain('list_collections');
+        expect(description).toContain('update_resource_collections');
+      }
+      const createCollection = tools.find(({ name }) => name === 'create_collection');
+      expect(createCollection?.description).toContain('only when the user explicitly requests');
+      expect(createCollection?.inputSchema.required).toContain('description');
       expect(tools.find(({ name }) => name === 'create_entity')?.inputSchema).toMatchObject({
         properties: {
           isSelf: { type: 'boolean' },
@@ -692,7 +700,8 @@ test('the concise guide is deterministic and names only available retrieval tool
       const guideToolNames = [...guide.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].flatMap((match) =>
         match[1] ? [match[1]] : [],
       );
-      expect(guideToolNames.length).toBeGreaterThan(0);
+      expect(guideToolNames).toContain('list_collections');
+      expect(guideToolNames).toContain('update_resource_collections');
       expect(guideToolNames.every((toolName) => availableToolNames.has(toolName))).toBe(true);
     },
   });
@@ -2254,23 +2263,25 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
       run: async (client) => {
         const changeMessage = 'Track projects';
         const address = 'context-use://collection/projects';
+        const description = 'Current clients and their deliverables';
         const properties = [
           { key: 'stage', title: 'Stage', type: 'category', options: ['Open', 'Done'] },
           { key: 'notes', title: 'Notes', type: 'text' },
         ];
         const created = await client.callTool({
           name: 'create_collection',
-          arguments: { title: 'Projects', properties, changeMessage },
+          arguments: { title: 'Projects', description, properties, changeMessage },
         });
         expect(created.structuredContent).toEqual({
           title: 'Projects',
+          description,
           readableId: 'projects',
           properties,
           address,
         });
         await client.callTool({
           name: 'create_collection',
-          arguments: { title: 'Archive', changeMessage },
+          arguments: { title: 'Archive', description: 'Completed work', changeMessage },
         });
         const list = await client.callTool({ name: 'list_collections', arguments: { limit: 1 } });
         const listed = CollectionListSchema.parse(list.structuredContent);
@@ -2283,10 +2294,10 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         expect(second.structuredContent).toMatchObject({ items: [{ address }], nextCursor: null });
         const searched = await client.callTool({
           name: 'list_collections',
-          arguments: { search: 'roj' },
+          arguments: { search: 'CLIENTS' },
         });
         expect(searched.structuredContent).toMatchObject({
-          items: [{ address }],
+          items: [{ address, description }],
           total: 1,
           nextCursor: null,
         });
@@ -2324,7 +2335,7 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
           });
           expect(edit.structuredContent).toEqual({ revisionNumber: 1 });
           expect(edit._meta?.page).toMatchObject({
-            collectionDefinitions: [{ address, properties }],
+            collectionDefinitions: [{ address, description, properties }],
             collections,
           });
           expectNoInternalResourceIds(edit._meta);
@@ -2447,6 +2458,7 @@ test('collection tools keep UUIDs private and scope page cursors to the query', 
         });
         expect(reordered.structuredContent).toMatchObject({
           address,
+          description,
           properties: [...properties].reverse(),
         });
         const [stored] = await database`select id from collections where readable_id='projects'`;

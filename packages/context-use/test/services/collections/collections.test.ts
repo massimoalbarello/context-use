@@ -18,6 +18,7 @@ import { RecordsService } from '#backend/services/records/service.ts';
 const MEMBER_COUNT = 4;
 const ownerId = 'a';
 const change = { clientName: null, message: 'Organize projects' };
+const description = 'Active work and upcoming deadlines.';
 const actor = { kind: 'owner' } as const;
 const properties = CollectionProperties.parse([
   { key: 'due-date', title: 'Deadline', type: 'date' },
@@ -45,7 +46,7 @@ async function setup() {
       await db`insert into auth_user (id,name,email,emailVerified,createdAt,updatedAt)
  values (${owner},'Owner',${`${owner}@example.com`},1,'2026-01-01','2026-01-01')`;
     }
-    await collections.create({ ownerId, change, title: 'Projects', properties });
+    await collections.create({ ownerId, change, title: 'Projects', description, properties });
     const records = new RecordsService({
       records: new RecordsRepository(db),
       storage: new LocalStorage(join(dir, 'storage')),
@@ -60,13 +61,18 @@ async function setup() {
 test('collection keys are stable and scoped to an owner', async () => {
   await using fixture = await setup();
   const { collections } = fixture;
-  expect(await collections.create({ ownerId, change, title: 'Projects!' })).toEqual({
+  expect(await collections.create({ ownerId, change, title: 'Projects!', description })).toEqual({
     state: 'title_conflict',
   });
   expect(await collections.find({ ...key, ownerId: 'b' })).toBeNull();
-  expect((await collections.create({ ownerId: 'b', change, title: 'Projects' })).state).toBe(
-    'saved',
-  );
+  const other = await collections.create({
+    ownerId: 'b',
+    change,
+    title: 'Projects',
+    description: 'Private commissions',
+  });
+  expect(other.state).toBe('saved');
+  expect((await collections.list({ ...query, search: 'commissions' })).total).toBe(0);
   await collections.update({
     ...key,
     change,
@@ -76,6 +82,7 @@ test('collection keys are stable and scoped to an owner', async () => {
   expect(await collections.find(key)).toEqual({
     readableId: 'projects',
     title: 'Work',
+    description,
     properties: [...properties].reverse(),
   });
 });
@@ -159,7 +166,7 @@ test('page patches preserve unrelated fields, published revision and empty membe
   const { pages, collections, db } = fixture;
   const identity = { ownerId, readableId: 'plan' };
   const update = { ...identity, actor, message: 'Organize' };
-  await collections.create({ ownerId, title: 'Other', change });
+  await collections.create({ ownerId, title: 'Other', description: 'Miscellaneous notes', change });
   await pages.create({ ...update, markdown: '# Plan\n\nContent' });
   await db`update knowledge_page set public_id=${crypto.randomUUID()}, published_at='2026-12-01',published_revision_id=current_revision_id`;
   await pages.update({
@@ -208,7 +215,7 @@ test('page patches preserve unrelated fields, published revision and empty membe
 test('an invalid member or stale revision rejects a combined edit without touching the page', async () => {
   await using fixture = await setup();
   const { pages, collections } = fixture;
-  await collections.create({ ownerId: 'b', change, title: 'Secret' });
+  await collections.create({ ownerId: 'b', change, title: 'Secret', description: 'Private notes' });
   const identity = { ownerId, readableId: 'plan' };
   const update = {
     ...identity,
@@ -252,7 +259,7 @@ test('entity memberships are private, survive renames and archiving, and protect
     createdAt: now,
     change,
   });
-  await collections.create({ ownerId, change, title: 'Friends' });
+  await collections.create({ ownerId, change, title: 'Friends', description: 'Close friends' });
   const patch = { friends: {}, projects: { stage: 'Done' } };
   expect(await collections.updateMember({ ...input, ownerId: 'b', collections: patch })).toEqual({
     state: 'not_found',

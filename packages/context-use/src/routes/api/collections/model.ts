@@ -15,6 +15,7 @@ const field = { key: ReadableIdSchema, title: t.String() };
 const definition = {
   readableId: ReadableIdSchema,
   title: t.String(),
+  description: t.Nullable(t.String()),
   properties: t.Array(
     t.Union([
       t.Object({ ...field, type: t.Literal('text') }),

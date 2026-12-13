@@ -9,6 +9,7 @@ import type { KnowledgeProfilesServiceContract } from '#backend/services/knowled
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
 import { registerAssetTools } from './assets/tools.ts';
 import type { AssetTransferCapabilitiesContract } from './assets/transfer-capabilities.ts';
+import { COLLECTION_GUIDANCE } from './collections/guidance.ts';
 import { registerCollectionTools } from './collections/tools.ts';
 import { registerEntityTools } from './entities/tools.ts';
 import { registerHypermediaRetrievalTools } from './hypermedia-retrieval/tools.ts';
@@ -43,8 +44,7 @@ export function createContextUseMcpServer({
   const server = new McpServer(
     { name: 'context-use', version: '1.0.0' },
     {
-      instructions:
-        'Context Use has tools to search and read knowledge pages, organize personal information, and save or retrieve files for later.',
+      instructions: `Context Use has tools to search and read knowledge pages, organize personal information, and save or retrieve files for later. ${COLLECTION_GUIDANCE}`,
     },
   );
   registerAssetTools({ server, principal, assetsService, transferCapabilities });

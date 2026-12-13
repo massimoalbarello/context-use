@@ -355,7 +355,13 @@ test('moving a property saves only the order, keeps cells and sort aligned and r
     { key: 'stage', title: 'Stage', type: 'text' },
     { key: 'notes', title: 'Notes', type: 'text' },
   ];
-  const definition = { address, readableId: 'projects', title: 'Projects', properties: fields };
+  const definition = {
+    address,
+    readableId: 'projects',
+    title: 'Projects',
+    description: null,
+    properties: fields,
+  };
   const member = {
     address: page.address,
     readableId: page.readableId,
@@ -425,6 +431,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
     address,
     readableId: 'projects',
     title: 'Projects',
+    description: 'Client engagements',
     properties: [
       { key: 'stage', title: 'Stage', type: 'category', options: ['Ready'] },
       { key: 'due', title: 'Deadline', type: 'date' },
@@ -540,6 +547,7 @@ test('scrolling a collection appends mixed members and preserves the sort across
     },
   });
   await screen.findByRole('button', { name: 'Notes' });
+  expect(screen.getByText('Client engagements')).toBeTruthy();
   expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
     'Name',
     'Stage',

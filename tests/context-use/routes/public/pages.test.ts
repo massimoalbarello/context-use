@@ -819,6 +819,7 @@ test('updating private collection metadata leaves both public representations un
       ownerId: 'owner-a',
       change: CHANGE,
       title: 'Private work',
+      description: 'Confidential plans',
       properties: [{ key: 'notes', type: 'text', title: 'Notes' }],
     });
     expect(

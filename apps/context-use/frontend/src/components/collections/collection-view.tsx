@@ -80,6 +80,9 @@ export function CollectionView<T extends Member>({
   };
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
+      {collection.description && (
+        <p className="wrap-anywhere text-muted-foreground text-sm">{collection.description}</p>
+      )}
       {order.isError && (
         <div role="alert" className="flex items-center gap-2 text-sm">
           Could not save the column order. {order.error.message}

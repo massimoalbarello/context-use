@@ -13,6 +13,7 @@ import {
   entityReadableId,
 } from '#backend/models/readable-ids/addresses.ts';
 import { withChangeMessage } from '#backend/routes/change-message.ts';
+import { COLLECTION_GUIDANCE } from '#backend/routes/mcp/collections/guidance.ts';
 import { AssetAddressSchema, EntityAddressSchema } from '#backend/routes/mcp/coordinates.ts';
 import {
   McpEntitySchema,
@@ -148,8 +149,7 @@ export function registerEntityTools({
     'create_entity',
     {
       title: 'Create entity',
-      description:
-        'Create one entity identity, optionally assigning an existing image asset. Set isSelf true only to create the knowledge base owner entity during initial setup; that role can be created only once and is always typed as Person. If the derived address already exists, returns an explicit conflict that may be retried with allowDuplicate.',
+      description: `Create one entity identity, optionally assigning an existing image asset. Set isSelf true only to create the knowledge base owner entity during initial setup; that role can be created only once and is always typed as Person. If the derived address already exists, returns an explicit conflict that may be retried with allowDuplicate. ${COLLECTION_GUIDANCE}`,
       inputSchema: withChangeMessage(CreateEntityInputSchema),
       outputSchema: CreateEntityOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,

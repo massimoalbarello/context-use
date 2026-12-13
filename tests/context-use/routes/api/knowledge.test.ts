@@ -8,6 +8,7 @@ import { runMigrations } from '#backend/db/migrate.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
+import { MAX_DESCRIPTION } from '#backend/models/collections/model.ts';
 import { ENTITY_TYPES, type Entity } from '#backend/models/entities/model.ts';
 import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/model.ts';
 import { temporalBoundsFrom } from '#backend/models/knowledge-pages/temporal-coverage.ts';
@@ -1345,12 +1346,18 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
   }
 });
 
-test('collection search matches titles before counting and paginating the results', async () => {
+test('collection search matches either title or description once before counting and paginating', async () => {
   await using fixture = await knowledgeApp();
-  for (const title of ['Archive', 'New project', 'Project plans', 'Staff']) {
+  for (const [title, description] of [
+    ['Archive', 'Finished projects'],
+    ['New project', 'Project proposals'],
+    ['Project plans', 'Schedules and milestones'],
+    ['Staff', 'Employees'],
+  ] as const) {
     await fixture.collectionsService.create({
       ownerId: OWNER_USER_ID,
       title,
+      description,
       change: { clientName: null, message: 'Organize projects' },
     });
   }
@@ -1361,13 +1368,18 @@ test('collection search matches titles before counting and paginating the result
     return response.json();
   };
   expect(await search(0)).toMatchObject({
-    items: [{ title: 'New project' }],
-    total: 2,
+    items: [{ title: 'Archive', description: 'Finished projects' }],
+    total: 3,
     nextOffset: 1,
   });
   expect(await search(1)).toMatchObject({
+    items: [{ title: 'New project' }],
+    total: 3,
+    nextOffset: 2,
+  });
+  expect(await search(2)).toMatchObject({
     items: [{ title: 'Project plans' }],
-    total: 2,
+    total: 3,
     nextOffset: null,
   });
 });
@@ -1381,6 +1393,7 @@ test('reordering columns preserves the latest field definitions and rejects stal
   await fixture.collectionsService.create({
     ownerId: OWNER_USER_ID,
     title: 'Projects',
+    description: 'Active projects',
     properties: [due, stage],
     change: { clientName: null, message: 'Track projects' },
   });
@@ -1399,7 +1412,55 @@ test('reordering columns preserves the latest field definitions and rejects stal
     expect((await update(body)).status).toBe(StatusMap.Conflict);
   }
   const read = await fixture.app.handle(jsonRequest({ method: 'GET', path }));
-  expect(await read.json()).toMatchObject({ properties: [updated, due] });
+  expect(await read.json()).toMatchObject({
+    description: 'Active projects',
+    properties: [updated, due],
+  });
+});
+
+test('new collections require a brief description and description edits change search results', async () => {
+  await using fixture = await knowledgeApp();
+  const create = (description?: string) =>
+    fixture.app.handle(
+      jsonRequest({
+        method: 'POST',
+        path: '/collections',
+        body: { title: 'Work', description },
+      }),
+    );
+  for (const invalid of [undefined, '   ', 'x'.repeat(MAX_DESCRIPTION + 1)]) {
+    expect((await create(invalid)).status).toBe(StatusMap['Bad Request']);
+  }
+  const created = await create('  Design briefs  ');
+  expect(await created.json()).toMatchObject({ description: 'Design briefs' });
+  const update = () =>
+    fixture.app.handle(
+      jsonRequest({
+        method: 'PUT',
+        path: '/collections/work',
+        body: { description: 'Client contracts' },
+      }),
+    );
+  expect(await (await update()).json()).toMatchObject({
+    title: 'Work',
+    description: 'Client contracts',
+  });
+  await update();
+  const search = async (term: string) => {
+    const response = await fixture.app.handle(
+      jsonRequest({ method: 'GET', path: `/collections?search=${term}` }),
+    );
+    return response.json();
+  };
+  expect(await search('briefs')).toMatchObject({ total: 0 });
+  expect(await search('contracts')).toMatchObject({ items: [{ title: 'Work' }], total: 1 });
+  const history = await fixture.app.handle(
+    jsonRequest({ method: 'GET', path: '/history?resourceType=collection' }),
+  );
+  expect((await history.json()).items).toMatchObject([
+    { action: 'updated', details: ['Description updated'] },
+    { action: 'created' },
+  ]);
 });
 
 test('HTTP collections expose ordered schemas and member values through query, preview and detail', async () => {
@@ -1410,13 +1471,19 @@ test('HTTP collections expose ordered schemas and member values through query, p
     { key: 'due', type: 'date', title: 'Deadline' },
     { key: 'notes', type: 'text', title: 'Notes' },
   ];
+  const description = 'Planned launches';
   const created = await request({
     method: 'POST',
     path: '/collections',
-    body: { title: 'Projects', properties },
+    body: { title: 'Projects', description, properties },
   });
   expect(created.status).toBe(StatusMap.Created);
-  expect(await created.json()).toEqual({ readableId: 'projects', title: 'Projects', properties });
+  expect(await created.json()).toEqual({
+    readableId: 'projects',
+    title: 'Projects',
+    description,
+    properties,
+  });
   const duplicate = await request({
     method: 'PUT',
     path: '/collections/projects',
@@ -1431,7 +1498,7 @@ test('HTTP collections expose ordered schemas and member values through query, p
     const response = await request({ method: 'GET', path });
     expect(await response.json()).toMatchObject({
       collections,
-      collectionDefinitions: [{ properties }],
+      collectionDefinitions: [{ description, properties }],
       revisionNumber: 1,
     });
   }
@@ -1508,10 +1575,14 @@ test('HTTP collections expose ordered schemas and member values through query, p
   expect(await people()).toEqual({ items: [ada], total: 1, nextOffset: null });
   const list = await request({ method: 'GET', path: '/collections?limit=1' });
   expect(await list.json()).toMatchObject({ items: [{ memberCount: 2 }], nextOffset: null });
-  await request({ method: 'POST', path: '/collections', body: { title: 'Archived projects' } });
+  await request({
+    method: 'POST',
+    path: '/collections',
+    body: { title: 'Archived projects', description: 'Past launches' },
+  });
   const filtered = await request({
     method: 'GET',
-    path: '/collections?search=proj&memberType=entity&limit=1',
+    path: '/collections?search=launches&memberType=entity&limit=1',
   });
   expect(await filtered.json()).toMatchObject({
     items: [{ readableId: 'projects', memberCount: 2 }],

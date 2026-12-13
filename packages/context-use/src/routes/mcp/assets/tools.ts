@@ -15,6 +15,7 @@ import {
 } from '#backend/routes/mcp/assets/model.ts';
 import type { AssetTransferCapabilitiesContract } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
 import { MCP_ASSET_TRANSFER_CAPABILITY_HEADER } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
+import { COLLECTION_GUIDANCE } from '#backend/routes/mcp/collections/guidance.ts';
 import { AssetAddressSchema } from '#backend/routes/mcp/coordinates.ts';
 import {
   DEFAULT_MCP_LIST_LIMIT,
@@ -151,8 +152,7 @@ export function registerAssetTools({
     'create_asset_upload',
     {
       title: 'Create asset upload',
-      description:
-        'Create a short-lived, single-use request for uploading one asset. Supply immutable bytes and a meaningful name. Do not infer unsupported identity, location, intent, or chronology from media content.',
+      description: `Create a short-lived, single-use request for uploading one asset. Supply immutable bytes and a meaningful name. Do not infer unsupported identity, location, intent, or chronology from media content. ${COLLECTION_GUIDANCE}`,
       inputSchema: withChangeMessage(CreateAssetUploadInputSchema),
       outputSchema: CreateAssetUploadOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,

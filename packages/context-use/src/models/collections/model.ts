@@ -3,10 +3,12 @@ import { MAX_READABLE_ID_LENGTH, READABLE_ID_PATTERN } from '../readable-ids/mod
 
 export const MAX_OPTIONS = 100;
 export const MAX_TITLE = 240;
+export const MAX_DESCRIPTION = 240;
 const MAX_PROPERTIES = 100;
 const MAX_TEXT = 4000;
 export const CollectionKey = z.string().max(MAX_READABLE_ID_LENGTH).regex(READABLE_ID_PATTERN);
 export const CollectionTitle = z.string().trim().min(1).max(MAX_TITLE);
+export const CollectionDescription = z.string().trim().min(1).max(MAX_DESCRIPTION);
 const field = { key: CollectionKey, title: CollectionTitle };
 export const CollectionProperty = z.discriminatedUnion('type', [
   z.strictObject({ ...field, type: z.literal('text') }),
@@ -31,6 +33,7 @@ export const CollectionProperties = z
 export const CollectionSchema = z.object({
   readableId: CollectionKey,
   title: CollectionTitle,
+  description: CollectionDescription.nullable(),
   properties: CollectionProperties,
 });
 export type Collection = z.infer<typeof CollectionSchema>;

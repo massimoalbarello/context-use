@@ -86,7 +86,7 @@ export function registerCollectionTools({
     {
       title: 'Create collection',
       description:
-        'Create a private collection of entities, pages, assets or records. A collection can group people or companies, or mix resource types. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
+        'Create a private collection only when the user explicitly requests a new collection. Check list_collections first to avoid duplicates. Never create one automatically when saving a resource. Describe which entities, pages, assets or records belong. Provide optional properties in display order with unique lowercase hyphenated keys. Assign members with update_resource_collections.',
       inputSchema: CreateCollectionSchema,
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -111,7 +111,7 @@ export function registerCollectionTools({
     {
       title: 'Update collection',
       description:
-        'Rename a collection, reorder its existing properties with propertyOrder, or replace its entire property list with properties. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
+        'Change a collection title or description, reorder existing properties with propertyOrder, or replace the entire property list with properties. Read the current definition first. Keep existing keys when changing labels. Changes that invalidate stored values are rejected.',
       inputSchema: UpdateCollectionSchema.extend({ address: CollectionAddressSchema }),
       outputSchema: McpCollectionSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -149,7 +149,7 @@ export function registerCollectionTools({
     {
       title: 'List collections',
       description:
-        'Discover private collections by title, with ordered property definitions and active member counts. Repeat the same search with nextCursor to continue.',
+        'Find existing private collections by title or description before saving resources. Search by a short topic or omit search to browse. Use the description, ordered properties and active member count to assess fit. Repeat the same search with nextCursor to continue.',
       inputSchema: McpListInputSchema.extend({
         search: z.string().trim().max(MAX_TITLE).optional(),
       }),
@@ -254,7 +254,7 @@ export function registerCollectionTools({
     {
       title: 'Update resource collections',
       description:
-        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use collection keys with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+        'Patch private membership and properties on an entity, page, asset or synced record without editing its content. Use the collection readableId from list_collections as the key with {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
       inputSchema: z.object({
         address: MemberAddressSchema,
         collections: CollectionsPatch,

@@ -33,7 +33,7 @@ function Collections() {
             inputId="collection-keyword"
             value={q ?? ''}
             label="Search collections"
-            placeholder={narrow ? 'Search' : 'Search collections'}
+            placeholder={narrow ? 'Search' : 'Search titles and descriptions'}
             maxLength={MAX_COLLECTION_TITLE_LENGTH}
             onApply={(search) =>
               void navigate({ search: { q: search || undefined }, replace: true })
@@ -86,8 +86,13 @@ function Collections() {
                   <strong className="truncate font-semibold text-sm" title={collection.title}>
                     {collection.title}
                   </strong>
+                  {collection.description && (
+                    <span className="truncate text-xs" title={collection.description}>
+                      {collection.description}
+                    </span>
+                  )}
                   {collection.properties.length > 0 && (
-                    <small className="truncate text-muted-foreground text-xs leading-relaxed">
+                    <small className="truncate text-muted-foreground text-xs">
                       {collection.properties.map((field) => field.title).join(' · ')}
                     </small>
                   )}

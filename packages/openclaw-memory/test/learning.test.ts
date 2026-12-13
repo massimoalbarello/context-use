@@ -111,7 +111,13 @@ async function fixture() {
     directory,
     config,
     connectionId: CONNECTION_ID,
-    toolNames: ['context_use_create_knowledge_page', 'context_use_archive_entity'],
+    toolNames: [
+      'context_use_create_knowledge_page',
+      'context_use_archive_entity',
+      'context_use_list_collections',
+      'context_use_update_resource_collections',
+      'context_use_create_collection',
+    ],
   });
   const db = new LearningStore({ directory, config, connectionId: CONNECTION_ID });
   cleanups.push(() => {
@@ -185,6 +191,7 @@ test('turn and reset hooks capture synchronously without invoking a model, then 
   expect(f.dispatched[0]?.message).toContain('museum');
   expect(f.dispatched[0]?.toolsAlsoAllow).toContain(FINISH_LEARNING_TOOL);
   expect(f.dispatched[0]?.toolsAlsoAllow).not.toContain('context_use_archive_entity');
+  expect(f.dispatched[0]?.toolsAlsoAllow).not.toContain('context_use_create_collection');
   await f.acknowledge();
   await f.cycle();
   expect(f.db.status().pending).toBe(0);
@@ -233,12 +240,22 @@ test('workers cannot recurse, cross agents, perform external actions, or run aft
   f.hook('before_reset', { messages });
   await f.cycle();
   const worker = { agentId: 'main', sessionKey: f.db.current()!.sessionKey };
-  for (const toolName of ['exec', 'message', 'sessions_spawn', 'context_use_archive_entity']) {
+  for (const toolName of [
+    'exec',
+    'message',
+    'sessions_spawn',
+    'context_use_archive_entity',
+    'context_use_create_collection',
+  ]) {
     expect(f.hook('before_tool_call', { toolName }, worker)).toMatchObject({ block: true });
   }
-  expect(
-    f.hook('before_tool_call', { toolName: 'context_use_create_knowledge_page' }, worker),
-  ).toBeUndefined();
+  for (const toolName of [
+    'context_use_create_knowledge_page',
+    'context_use_list_collections',
+    'context_use_update_resource_collections',
+  ]) {
+    expect(f.hook('before_tool_call', { toolName }, worker)).toBeUndefined();
+  }
   f.state.learningId = '00000000-0000-4000-8000-000000000002';
   await writeState({ directory: f.directory, state: f.state });
   expect(
