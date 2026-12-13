@@ -1,16 +1,11 @@
 #!/usr/bin/env bun
 import { createContextUse, maxRequestBodySize } from '@context-use/context-use';
-import { runContextUseCron } from '@context-use/context-use/cron';
 import { Elysia } from 'elysia';
 
-if (await runContextUseCron()) {
-  process.exit(0);
-}
 const context = await createContextUse({
   dataDirectory: './data',
   publicUrl: new URL('http://localhost'),
   authPages: { login: '/login', consent: '/approve' },
-  syncProviderLocation: ({ providerId }) => `/connections/${providerId}`,
 });
 const host = new Elysia()
   .get('/', () => 'External host')

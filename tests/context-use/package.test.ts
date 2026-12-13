@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmod, cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startBinary } from '@repo/build-tools/binary-check';
@@ -55,7 +55,7 @@ test('a new beta number alone leaves the packed contents identical to the previo
 });
 
 test(
-  'the packed library supports a DOM-only frontend and a persistent standalone Bun host',
+  'the packed library supports a DOM-only frontend and a persistent Bun host without Open Sync',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cu-pkg-'));
     const source = join(directory, 'source');
@@ -88,6 +88,11 @@ test(
         }),
       );
       await Bun.$`bun install --registry https://registry.npmjs.org`.cwd(source).quiet();
+      const lock = Bun.JSONC.parse(await Bun.file(join(source, 'bun.lock')).text()) as {
+        packages: Record<string, unknown>;
+      };
+      expect(lock.packages).not.toHaveProperty('@context-use/open-sync');
+      expect(lock.packages).not.toHaveProperty('@oomol-lab/open-connector');
       await Bun.$`bun run --bun tsc --noEmit --strict --skipLibCheck --module preserve --target esnext --allowImportingTsExtensions main.ts build.ts`
         .cwd(source)
         .quiet();
@@ -100,6 +105,15 @@ test(
       const markdown = '# An external host\n\nA page saved by the owner.';
       {
         await using host = await startBinary({ executable: entry, cwd: runtime });
+        expect(await readdir(join(runtime, 'data'))).not.toContain('open-sync');
+        for (const path of ['/api/syncs/managed', '/api/open-sync/oauth/callback']) {
+          expect((await host.request({ path })).status).toBe(StatusMap['Not Found']);
+        }
+        const spec = await (await host.request({ path: '/openapi/json' })).json();
+        expect(spec.paths['/api/records'].post).toBeDefined();
+        expect(
+          Object.keys(spec.paths).filter((path) => /^\/api\/(open-sync|syncs)\//.test(path)),
+        ).toEqual([]);
         expect(await (await host.request({ path: '/' })).text()).toBe('External host');
         expect(await (await host.request({ path: '/robots.txt' })).text()).toBe(
           'User-agent: *\nAllow: /\n',
@@ -132,6 +146,29 @@ test(
         });
         expect(registration.status).toBe(StatusMap.OK);
         cookie = cookies(registration);
+        const key = await host.request({
+          path: '/api/api-keys',
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Host', changeMessage: 'Allow record imports' }),
+        });
+        expect(key.status).toBe(StatusMap.Created);
+        const record = await host.request({
+          path: '/api/records',
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${(await key.json()).apiKey}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            changeMessage: 'Import a record',
+            source: { provider: 'external', kind: 'note', id: '1' },
+            title: 'External note',
+            body: 'Imported by the host.',
+          }),
+        });
+        expect(record.status).toBe(StatusMap.OK);
+        expect((await record.json()).state).toBe('created');
         const created = await host.request({
           path: '/api/pages',
           method: 'POST',
@@ -183,12 +220,25 @@ test(
       const executable = join(runtime, 'host');
       await cp(join(source, 'host'), executable);
       await rm(source, { recursive: true });
+      // An existing sync store must not enable sync or be opened by the host.
+      const syncDirectory = join(runtime, 'data/open-sync');
+      await mkdir(syncDirectory);
+      const syncDatabase = Bun.file(join(syncDirectory, 'sync.db'));
+      await Bun.write(syncDatabase, 'opaque sync state');
       await using binary = await startBinary({
         executable,
         cwd: runtime,
         env: { XDG_CACHE_HOME: join(runtime, 'empty-cache') },
       });
       expect((await binary.request({ path })).status).toBe(StatusMap.Unauthorized);
+      expect(await readdir(syncDirectory)).toEqual(['sync.db']);
+      expect(await syncDatabase.text()).toBe('opaque sync state');
+      expect((await binary.request({ path: '/api/syncs/managed' })).status).toBe(
+        StatusMap['Not Found'],
+      );
+      const records = await binary.request({ path: '/api/records', headers: { cookie } });
+      expect(records.status).toBe(StatusMap.OK);
+      expect((await records.json()).items[0].title).toBe('External note');
       const published = await binary.request({ path: publicPath });
       expect(published.headers.get('content-type')).toContain('text/markdown');
       expect((await published.text()).trim()).toBe(markdown);

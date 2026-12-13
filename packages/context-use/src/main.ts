@@ -7,7 +7,7 @@ export type { PublicHtmlRenderer } from './routes/public/renderer.ts';
 export { publicNotFound } from './routes/public/response.ts';
 
 import { join } from 'node:path';
-import { createOpenSync } from '@context-use/open-sync';
+import type { AnyElysia } from 'elysia';
 import { createHeadlessApp } from '#backend/app.ts';
 import {
   createSqliteDatabase,
@@ -29,7 +29,6 @@ import { createRequestLogger } from '#backend/lib/request-logger.ts';
 import { createLocalStorage } from '#backend/lib/storage/client.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { MAX_ASSET_BYTES } from '#backend/models/assets/model.ts';
-import { LOCAL_RECORD_DESTINATION } from '#backend/models/syncs/managed.ts';
 import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
@@ -48,7 +47,6 @@ import { PublicationsRepository } from '#backend/repositories/publications/repos
 import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { AssetTransferCapabilities } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
 import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
-import type { SyncProviderLocation } from '#backend/routes/sync-callbacks.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetFacesService } from '#backend/services/assets/faces.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
@@ -66,11 +64,6 @@ import { PublicResourcesService } from '#backend/services/public-resources/servi
 import { PublicSiteService } from '#backend/services/public-site/service.ts';
 import { PublicationApprovalService } from '#backend/services/publications/approval-service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
-import { SyncCatalog } from '#backend/services/syncs/catalog.ts';
-import { localRecordDestination } from '#backend/services/syncs/destinations/local/definition.ts';
-import { syncEventLogger } from '#backend/services/syncs/logging.ts';
-import { ManagedSyncsService } from '#backend/services/syncs/managed.ts';
-import { syncProviders } from '#backend/services/syncs/sources/index.ts';
 
 const BYTES_PER_KIBIBYTE = 1024;
 const REQUEST_BODY_OVERHEAD_KIBIBYTES = 64;
@@ -83,7 +76,18 @@ export interface ContextUseOptions {
   publicUrl: URL;
   /** Host pages for interactive login and MCP authorization. */
   authPages: Parameters<typeof createAuth>[0]['authPages'];
-  syncProviderLocation: SyncProviderLocation;
+  /** Supply openSync() from @context-use/context-use/open-sync to enable managed syncs. */
+  sync?: (input: {
+    dataDirectory: string;
+    publicUrl: URL;
+    auth: Auth;
+    upsertRecord: RecordsService['upsert'];
+    importAsset: AssetsService['import'];
+  }) => Promise<{
+    routes(): AnyElysia;
+    start(): Promise<void>;
+    close(): Promise<void>;
+  }>;
   publicSite?: PublicSiteOptions;
   authSecret?: string;
   nibrunHostname?: string;
@@ -100,11 +104,11 @@ export interface ContextUse {
 }
 
 /** Opens a single owner's store and starts its workers. Mount app or serve app.fetch.
- * Stop accepting requests before awaiting close(). Compiled hosts dispatch scheduled
- * invocations through @context-use/context-use/cron before opening the store.
+ * Stop accepting requests before awaiting close(). Compiled hosts using Open Sync must dispatch
+ * @context-use/context-use/cron before opening the store.
  */
 export async function createContextUse(options: ContextUseOptions): Promise<ContextUse> {
-  const { dataDirectory, publicUrl, nibrunHostname, authPages, syncProviderLocation } = options;
+  const { dataDirectory, publicUrl, nibrunHostname, authPages } = options;
   const { value: secret } = await loadAuthSecret({
     dataFolder: dataDirectory,
     environmentSecret: options.authSecret,
@@ -220,34 +224,6 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       }),
     );
 
-    const catalog = new SyncCatalog(syncProviders);
-    const sync = await createOpenSync({
-      onEvent: syncEventLogger(createLogger({ scope: 'sync' })),
-      dataDirectory: join(dataDirectory, 'open-sync'),
-      publicUrl: new URL('/api/open-sync', publicUrl).href,
-      authorize: async (request) => {
-        const session = await auth.getSession({ headers: request.headers });
-        return session?.user.id === OWNER_USER_ID
-          ? { actorId: session.user.id, ownerId: session.user.id }
-          : null;
-      },
-      canConfigureProviders: (scope) =>
-        Promise.resolve(scope.actorId === OWNER_USER_ID && scope.actorId === scope.ownerId),
-      definitions: catalog.definitions,
-      destinationTypes: {
-        [LOCAL_RECORD_DESTINATION]: localRecordDestination({
-          upsertRecord: (input) => recordsService.upsert(input),
-          importAsset: (input) => assetsService.import(input),
-          ownerId: OWNER_USER_ID,
-          definitions: catalog.definitions,
-        }),
-      },
-    });
-    resources.defer(() => sync.close());
-    const managedSyncsService = new ManagedSyncsService({
-      sync,
-      catalog,
-    });
     const app = createHeadlessApp({
       publicResourcesService,
       publicSite: {
@@ -255,11 +231,8 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
         publicOrigin: publicUrl.origin,
         publicOwnerId: OWNER_USER_ID,
       },
-      syncProviderLocation,
       requestLogger,
       historyService: new HistoryService(new HistoryRepository(retrievalDatabase)),
-      managedSyncsService,
-      syncFetch: sync.fetch,
       auth,
       assetsService,
       assetTransferCapabilities,
@@ -277,7 +250,18 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       recordsService,
       apiKeysService,
     });
-    await sync.start();
+    if (options.sync) {
+      const sync = await options.sync({
+        dataDirectory,
+        publicUrl,
+        auth,
+        upsertRecord: (input) => recordsService.upsert(input),
+        importAsset: (input) => assetsService.import(input),
+      });
+      resources.defer(() => sync.close());
+      app.use(sync.routes());
+      await sync.start();
+    }
     facesService.startProcessing();
     let closing: Promise<void> | undefined;
     return {

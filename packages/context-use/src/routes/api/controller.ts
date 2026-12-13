@@ -40,11 +40,9 @@ import type {
   RecordResourcesServiceContract,
   RecordsIngestionContract,
 } from '#backend/services/records/service.ts';
-import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
 import { createAssetFacesController } from './assets/[assetReadableId]/faces/controller.ts';
 import { createEntityImagesController } from './entities/[entityReadableId]/images/controller.ts';
 import { createFaceRecognitionController } from './face-recognition/controller.ts';
-import { createManagedSyncsController } from './syncs/managed/controller.ts';
 
 // The `/api` prefix is applied here, so child controllers keep bare path strings.
 export function createApiController({
@@ -64,10 +62,8 @@ export function createApiController({
   publicSiteService,
   recordsService,
   apiKeysService,
-  managedSyncsService,
 }: {
   auth: Auth;
-  managedSyncsService: ManagedSyncsServiceContract;
   assetsService: AssetsServiceContract;
   entitiesService: EntitiesServiceContract;
   historyService: HistoryServiceContract;
@@ -110,7 +106,6 @@ export function createApiController({
     .use(createRecordsController({ auth, recordsService }))
     .use(createRecordWriteController({ recordsService, apiKeysService }))
     .use(createRecordReadableIdController({ auth, recordsService }))
-    .use(createManagedSyncsController({ auth, syncs: managedSyncsService }))
     .use(createApiKeysController({ auth, apiKeysService }))
     .use(createKnowledgeProfileController({ auth, profilesService }))
     .use(createHistoryController({ auth, historyService }))

@@ -4,7 +4,7 @@ import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { elysiaErrorHandler } from '#backend/lib/errors.ts';
 import { createManagedSyncsController } from '#backend/routes/api/syncs/managed/controller.ts';
-import { createSyncCallbacks } from '#backend/routes/sync-callbacks.ts';
+import { createSyncRoutes } from '#backend/routes/syncs.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
 import { syncProviderLocation } from '../../../../apps/context-use/server/locations.ts';
 import { unusedMcpProtection } from '../../../../packages/context-use/test/support/mcp.ts';
@@ -116,21 +116,14 @@ test('management rejects unauthenticated and cross-origin mutations; OAuth compl
     },
   };
   const authentication = auth();
-  const app = new Elysia()
-    .onError(elysiaErrorHandler)
-    .use(
-      new Elysia({ prefix: '/api' }).use(
-        createManagedSyncsController({ auth: authentication, syncs: services }),
-      ),
-    )
-    .use(
-      createSyncCallbacks({
-        syncProviderLocation,
-        auth: authentication,
-        syncs: services,
-        fetch: () => Promise.resolve(Response.json({ connected: true })),
-      }),
-    );
+  const app = new Elysia().onError(elysiaErrorHandler).use(
+    createSyncRoutes({
+      syncProviderLocation,
+      auth: authentication,
+      syncs: services,
+      fetch: () => Promise.resolve(Response.json({ connected: true })),
+    }),
+  );
   expect((await app.handle(new Request('http://host/api/syncs/managed'))).status).toBe(
     StatusMap.Unauthorized,
   );
@@ -242,7 +235,7 @@ test.each(['connected', 'failed'] as const)(
       },
     };
     const app = new Elysia().use(
-      createSyncCallbacks({
+      createSyncRoutes({
         syncProviderLocation,
         auth: auth(),
         syncs: services,
