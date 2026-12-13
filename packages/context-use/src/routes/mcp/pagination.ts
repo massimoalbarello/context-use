@@ -25,7 +25,7 @@ const ListKind = z.enum([
   'entities',
   'knowledge_pages',
   'collections',
-  'collection_pages',
+  'collection_members',
 ]);
 type McpListKind = z.infer<typeof ListKind>;
 

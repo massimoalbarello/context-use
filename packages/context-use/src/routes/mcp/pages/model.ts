@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PageCollections } from '#backend/models/collections/membership.ts';
+import { ResourceCollections } from '#backend/models/collections/membership.ts';
 import type {
   KnowledgePage,
   KnowledgePageReference,
@@ -57,7 +57,7 @@ const McpKnowledgePageRevisionSchema = z.object({
 });
 
 export const McpKnowledgePageSchema = McpKnowledgePageSummarySchema.extend({
-  collections: PageCollections,
+  collections: ResourceCollections,
   collectionDefinitions: z.array(McpCollectionSchema),
   markdown: z.string(),
   mentions: z.array(McpEntitySchema),

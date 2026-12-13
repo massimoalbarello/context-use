@@ -1383,10 +1383,17 @@ test('HTTP collections expose ordered schemas and page values through query, pre
     body: { filters: [{ property: 'due', operator: 'before', value: '2027-03-01' }] },
   });
   expect(await result.json()).toEqual({
-    items: [{ title: 'Launch', readableId: 'launch', properties: collections.projects }],
+    items: [
+      {
+        resourceType: 'page',
+        title: 'Launch',
+        readableId: 'launch',
+        properties: collections.projects,
+      },
+    ],
     total: 1,
     nextOffset: null,
   });
   const list = await request({ method: 'GET', path: '/collections?limit=1' });
-  expect(await list.json()).toMatchObject({ items: [{ pageCount: 1 }], nextOffset: null });
+  expect(await list.json()).toMatchObject({ items: [{ memberCount: 1 }], nextOffset: null });
 });

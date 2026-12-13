@@ -1,10 +1,15 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
 import { pageFrom } from '#backend/lib/pagination.ts';
+import type {
+  CollectionsPatch,
+  ResourceCollections,
+} from '#backend/models/collections/membership.ts';
 import type { Collection, Property } from '#backend/models/collections/model.ts';
 import { queryError } from '#backend/models/collections/query.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
+import { prepareMemberships } from '../collection-memberships.ts';
 import { recordChange } from '../record-change.ts';
 import { type QueryInput, queryMembers } from './query.ts';
 
@@ -51,12 +56,12 @@ async function incompatibleValues({
   if (!Object.keys(restrictions).length) {
     return;
   }
-  // Archived pages must still be valid when restored.
+  // Include archived resources and record tombstones so restoring them remains safe.
   const [row] = await db.CollectionPropertyInUse`
     /* @notNull property affected */
     /* @type property string */
     select v.key as property, count(*) as affected
-    from knowledge_page p, json_each(p.collections, ${`$.${input.readableId}`}) v
+    from collection_resource p, json_each(p.collections, ${`$.${input.readableId}`}) v
     join json_each(${JSON.stringify(restrictions)}) blocked on blocked.key = v.key
     where p.owner_id = ${input.ownerId} and (blocked.type='null' or v.value in (select value from json_each(blocked.value)))
     group by v.key order by v.key limit 1
@@ -70,6 +75,11 @@ async function incompatibleValues({
   }
 }
 
+export type MemberUpdate = Key & {
+  resourceType: 'record' | 'asset';
+  collections: CollectionsPatch;
+  change: ChangeContext;
+};
 export class CollectionsRepository {
   private readonly sql: TypedSQL<Queries>;
   constructor(sql: SQL) {
@@ -80,16 +90,16 @@ export class CollectionsRepository {
   }
   async list({ ownerId, limit, offset }: { ownerId: string; limit: number; offset: number }) {
     const rows = await this.sql.ListCollections`
-      /* @notNull readableId title properties pageCount */
+      /* @notNull readableId title properties memberCount */
       with selected as (
         select readable_id, title, properties from collections where owner_id = ${ownerId}
         order by title collate nocase, readable_id limit ${limit} offset ${offset}
       ), counts as (
-        select c.key, count(*) as members from knowledge_page p, json_each(p.collections) c
-        where p.owner_id = ${ownerId} and p.archived_at is null and p.collections is not null
+        select c.key, count(*) as members from collection_resource p, json_each(p.collections) c
+        where p.owner_id = ${ownerId} and p.unavailable_at is null and p.collections is not null
         group by c.key
       )
-      select readable_id as readableId, title, properties, coalesce(members,0) as pageCount
+      select readable_id as readableId, title, properties, coalesce(members,0) as memberCount
       from selected left join counts on counts.key = selected.readable_id
       order by title collate nocase, readable_id
     `;
@@ -98,7 +108,7 @@ export class CollectionsRepository {
     return pageFrom({
       items: rows.map((row) => ({
         ...row,
-        pageCount: Number(row.pageCount),
+        memberCount: Number(row.memberCount),
         properties: JSON.parse(row.properties) as Property[],
       })),
       total: Number(count!.total),
@@ -116,6 +126,49 @@ export class CollectionsRepository {
         return { state: 'invalid_query' as const, message };
       }
       return { state: 'ok' as const, page: await queryMembers({ db, input }) };
+    });
+  }
+  updateMember(input: MemberUpdate & { now: string }) {
+    const { ownerId, readableId, resourceType, change, now } = input;
+    return this.sql.begin('immediate', async (db) => {
+      const [row] = await db.FindCollectionMember`
+        /* @notNull title */
+        select title,collections from collection_resource
+        where owner_id = ${ownerId} and readable_id = ${readableId}
+          and resource_type = ${resourceType} and unavailable_at is null
+      `;
+      if (!row) {
+        return { state: 'not_found' as const };
+      }
+      const current = row.collections ? (JSON.parse(row.collections) as ResourceCollections) : null;
+      const result = await prepareMemberships({
+        db,
+        resource: { ownerId, collections: current },
+        patch: input.collections,
+      });
+      if (result.state !== 'valid') {
+        return result;
+      }
+      if (result.changed) {
+        const values = result.collections && JSON.stringify(result.collections);
+        if (resourceType === 'asset') {
+          await db`update asset set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+        } else {
+          await db`update record set collections = ${values} where owner_id = ${ownerId} and readable_id = ${readableId}`;
+        }
+        await recordChange({
+          db,
+          ownerId,
+          readableId,
+          change,
+          resourceType,
+          name: row.title,
+          action: 'updated',
+          details: ['Collections updated'],
+          createdAt: now,
+        });
+      }
+      return { state: 'saved' as const, collections: result.collections };
     });
   }
   create({
@@ -201,5 +254,5 @@ export class CollectionsRepository {
 }
 export type CollectionsRepositoryContract = Pick<
   CollectionsRepository,
-  'find' | 'list' | 'query' | 'create' | 'update'
+  'find' | 'list' | 'query' | 'create' | 'update' | 'updateMember'
 >;

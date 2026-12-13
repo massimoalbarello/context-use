@@ -93,7 +93,7 @@ export function createCollectionsController({
         }
         if (result.state === 'property_in_use') {
           return status(StatusMap.Conflict, {
-            error: `Property ${result.property} is in use on ${result.affected} page(s).`,
+            error: `Property ${result.property} is in use on ${result.affected} resource(s).`,
           });
         }
         return result.collection;
@@ -128,7 +128,7 @@ export function createCollectionsController({
         return result.page;
       },
       {
-        detail: { tags: ['Collections'], summary: 'Query active member pages' },
+        detail: { tags: ['Collections'], summary: 'Query active collection members' },
         params: CollectionParams,
         body: CollectionQueryBody,
         response: {

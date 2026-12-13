@@ -9,8 +9,10 @@ import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { CollectionProperties } from '#backend/models/collections/model.ts';
 import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
+import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { CollectionsService } from '#backend/services/collections/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
+import { RecordsService } from '#backend/services/records/service.ts';
 
 const MEMBER_COUNT = 4;
 const ownerId = 'a';
@@ -43,7 +45,11 @@ async function setup() {
  values (${owner},'Owner',${`${owner}@example.com`},1,'2026-01-01','2026-01-01')`;
     }
     await collections.create({ ownerId, change, title: 'Projects', properties });
-    return { db, pages, collections, [Symbol.asyncDispose]: dispose };
+    const records = new RecordsService({
+      records: new RecordsRepository(db),
+      storage: new LocalStorage(join(dir, 'storage')),
+    });
+    return { db, pages, collections, records, [Symbol.asyncDispose]: dispose };
   } catch (error) {
     await dispose();
     throw error;
@@ -92,7 +98,7 @@ test('query validates filters, scopes membership and sorts missing values last b
     });
     await db`update knowledge_page set collections=${JSON.stringify({ projects: { stage, 'due-date': date } })} where readable_id=${title.toLowerCase()}`;
   }
-  expect((await collections.list(query)).items[0]?.pageCount).toBe(MEMBER_COUNT);
+  expect((await collections.list(query)).items[0]?.memberCount).toBe(MEMBER_COUNT);
   const sort = { property: 'due-date', direction: 'desc' } as const;
   expect(
     await collections.query({
@@ -212,4 +218,76 @@ test('an invalid member or stale revision rejects a combined edit without touchi
       .state,
   ).toBe('revision_conflict');
   expect(await pages.detail(identity)).toEqual(before);
+});
+
+test('a single sorted result spans resource types and syncs preserve metadata through deletion and restoration', async () => {
+  await using fixture = await setup();
+  const { db, pages, records, collections } = fixture;
+  const source = { provider: 'notes', kind: 'note', id: '42' };
+  const record = { source, title: 'Note', body: 'Original' };
+  const sync = { syncId: 'notes', revision: 1 };
+  const { readableId } = await records.upsert({ ownerId, record, change, sync });
+  await pages.create({ ownerId, actor, markdown: '# Plan\n\nContent', message: 'Create' });
+  await db`insert into asset(id,owner_id,readable_id,name,media_type,size_bytes,content_hash,storage_key,created_at,updated_at)
+   values ('asset-id',${ownerId},'plan','Plan','text/plain',1,${new Bun.CryptoHasher('sha256').update('a').digest('hex')},'asset-key','2026-01-01','2026-01-01')`;
+  const plan = { ownerId, readableId: 'plan' };
+  await pages.update({
+    ...plan,
+    actor,
+    message: 'Track',
+    collections: { projects: { 'due-date': '2027-02-02' } },
+  });
+  await collections.updateMember({
+    ...plan,
+    resourceType: 'asset',
+    change,
+    collections: { projects: { 'due-date': '2027-02-03' } },
+  });
+  const input = { ownerId, readableId, resourceType: 'record', change } as const;
+  expect(
+    (await collections.updateMember({ ...input, collections: { projects: { stage: 'Invalid' } } }))
+      .state,
+  ).toBe('invalid_collection_property');
+  const patch = { projects: { stage: 'Done', 'due-date': '2027-02-01' } };
+  await collections.updateMember({ ...input, collections: patch });
+  await records.upsert({
+    ownerId,
+    record: { ...record, body: 'Revised' },
+    change,
+    sync: { ...sync, revision: 2 },
+  });
+  const sorted = { ...query, sort: { property: 'due-date', direction: 'asc' as const } };
+  for (const [offset, resourceType] of ['record', 'page', 'asset'].entries()) {
+    expect(await collections.query({ ...sorted, offset })).toMatchObject({
+      page: { items: [{ resourceType }], total: 3 },
+    });
+  }
+  expect(await collections.query({ ...query, resourceTypes: ['record'] })).toMatchObject({
+    page: { items: [{ properties: patch.projects }], total: 1 },
+  });
+  await new RecordsRepository(db).write({
+    ownerId,
+    readableId,
+    receivedAt: '2027-01-01T00:00:00.000Z',
+    change,
+    deletion: { source, sourceUpdatedAt: '2027-01-01T00:00:00.000Z' },
+    sync: { ...sync, revision: 3 },
+  });
+  expect(await collections.query(query)).toMatchObject({ page: { total: 2 } });
+  expect(
+    (await collections.updateMember({ ...input, collections: { projects: null } })).state,
+  ).toBe('not_found');
+  expect(
+    (
+      await collections.update({
+        ...key,
+        change,
+        properties: properties.filter((p) => p.key !== 'stage'),
+      })
+    ).state,
+  ).toBe('property_in_use');
+  await records.upsert({ ownerId, record, change, sync: { ...sync, revision: 4 } });
+  expect(await collections.query(sorted)).toMatchObject({
+    page: { items: [{ properties: patch.projects }], total: 3 },
+  });
 });

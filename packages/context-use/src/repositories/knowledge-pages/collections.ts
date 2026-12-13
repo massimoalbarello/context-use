@@ -1,10 +1,8 @@
 import type { TypedSQL } from '@ilbertt/bun-sqlgen';
-import {
-  type CollectionsPatch,
-  type PageCollections,
-  patchMemberships,
+import type {
+  CollectionsPatch,
+  ResourceCollections,
 } from '#backend/models/collections/membership.ts';
-import type { Collection, Property } from '#backend/models/collections/model.ts';
 import type {
   KnowledgePageRevisionActor,
   StoredKnowledgePage,
@@ -23,54 +21,6 @@ export type MembershipUpdate = {
   expectedRevisionNumber?: number;
 };
 
-export async function collectionDefinitions({
-  db,
-  ownerId,
-  keys,
-}: {
-  db: Database;
-  ownerId: string;
-  keys: string[];
-}): Promise<Collection[]> {
-  if (!keys.length) {
-    return [];
-  }
-  const rows = await db.PageCollectionDefinitions`
-    /* @notNull readableId */
-    select readable_id as readableId, title, properties
-    from collections where owner_id = ${ownerId} and readable_id in (select value from json_each(${JSON.stringify(keys)}))
-    order by title collate nocase, readable_id
- `;
-  return rows.map((row) => ({ ...row, properties: JSON.parse(row.properties) as Property[] }));
-}
-
-export async function prepareMemberships({
-  db,
-  page,
-  patch,
-}: {
-  db: Database;
-  page: StoredKnowledgePage;
-  patch?: CollectionsPatch;
-}) {
-  if (!patch) {
-    return { state: 'valid' as const, collections: page.collections, changed: false };
-  }
-  const definitions = await collectionDefinitions({
-    db,
-    ownerId: page.ownerId,
-    keys: Object.keys(patch),
-  });
-  const result = patchMemberships({ current: page.collections, patch, definitions });
-  if (result.state !== 'valid') {
-    return result;
-  }
-  return {
-    ...result,
-    changed: JSON.stringify(result.collections) !== JSON.stringify(page.collections),
-  };
-}
-
 export async function saveMemberships({
   db,
   page,
@@ -79,7 +29,7 @@ export async function saveMemberships({
 }: {
   db: Database;
   page: StoredKnowledgePage;
-  memberships: { changed: boolean; collections: PageCollections };
+  memberships: { changed: boolean; collections: ResourceCollections };
   input: Omit<MembershipUpdate, 'collections'>;
 }) {
   if (!memberships.changed) {

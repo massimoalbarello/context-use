@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { type Collection, CollectionKey, PropertyValue, valueError } from './model.ts';
 
-export const PageCollections = z
+export const ResourceCollections = z
   .record(CollectionKey, z.record(CollectionKey, PropertyValue))
   .nullable();
-export type PageCollections = z.infer<typeof PageCollections>;
+export type ResourceCollections = z.infer<typeof ResourceCollections>;
 export const CollectionsPatch = z.record(
   CollectionKey,
   z.record(CollectionKey, PropertyValue.nullable()).nullable(),
@@ -57,10 +57,10 @@ export function patchMemberships({
   patch,
   definitions,
 }: {
-  current: PageCollections;
+  current: ResourceCollections;
   patch: CollectionsPatch;
   definitions: Collection[];
-}): MembershipError | { state: 'valid'; collections: PageCollections } {
+}): MembershipError | { state: 'valid'; collections: ResourceCollections } {
   const next = new Map(Object.entries(current ?? {}));
   const schemas = new Map(definitions.map((c) => [c.readableId, c]));
   for (const [collection, values] of Object.entries(patch)) {

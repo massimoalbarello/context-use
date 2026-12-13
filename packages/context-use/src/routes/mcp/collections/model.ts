@@ -4,19 +4,32 @@ import {
   CollectionSchema,
   PropertyValue,
 } from '#backend/models/collections/model.ts';
+import { MEMBER_TYPES } from '#backend/models/collections/query.ts';
 import { collectionAddress } from '#backend/models/readable-ids/addresses.ts';
-import { CollectionAddressSchema, McpReadableIdSchema, PageAddressSchema } from '../coordinates.ts';
+import {
+  AssetAddressSchema,
+  CollectionAddressSchema,
+  McpReadableIdSchema,
+  PageAddressSchema,
+  RecordAddressSchema,
+} from '../coordinates.ts';
 
 export const McpCollectionSchema = CollectionSchema.extend({ address: CollectionAddressSchema });
 const pagination = { total: z.number().int().nonnegative(), nextCursor: z.string().nullable() };
 export const CollectionListSchema = z.object({
-  items: z.array(McpCollectionSchema.extend({ pageCount: z.number().int().nonnegative() })),
+  items: z.array(McpCollectionSchema.extend({ memberCount: z.number().int().nonnegative() })),
   ...pagination,
 });
+export const MemberAddressSchema = z.union([
+  PageAddressSchema,
+  RecordAddressSchema,
+  AssetAddressSchema,
+]);
 export const CollectionResultsSchema = z.object({
   items: z.array(
     z.object({
-      address: PageAddressSchema,
+      address: MemberAddressSchema,
+      resourceType: z.enum(MEMBER_TYPES),
       readableId: McpReadableIdSchema,
       title: z.string(),
       properties: z.record(McpReadableIdSchema, PropertyValue),

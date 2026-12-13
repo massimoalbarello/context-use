@@ -1,6 +1,6 @@
 import type { TypedSQL } from '@ilbertt/bun-sqlgen';
 import { pageFrom } from '#backend/lib/pagination.ts';
-import type { CollectionQuery } from '#backend/models/collections/query.ts';
+import { type CollectionQuery, MEMBER_TYPES } from '#backend/models/collections/query.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
 export type QueryInput = CollectionQuery & {
@@ -17,13 +17,15 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
   const descending = sort?.direction === 'desc';
   const rows = await db.QueryCollectionMembers`
     /* @notNull total */
+    /* @type resourceType 'page' | 'asset' | 'record' */
     /* @type properties string | null */
     with members as (
-      select p.readable_id as readableId, r.title, json_extract(p.collections, ${`$.${readableId}`}) as properties
-      from knowledge_page p join knowledge_page_revision r
-        on r.id = p.current_revision_id and r.page_id = p.id and r.owner_id = p.owner_id
-      where p.owner_id = ${ownerId} and p.archived_at is null and p.collections is not null
-        and instr(lower(r.title), lower(${search})) > 0
+      select readable_id as readableId, resource_type as resourceType, title,
+        json_extract(collections, ${`$.${readableId}`}) as properties
+      from collection_resource
+      where owner_id = ${ownerId} and unavailable_at is null and collections is not null
+        and resource_type in (select value from json_each(${JSON.stringify(input.resourceTypes ?? MEMBER_TYPES)}))
+        and instr(lower(title), lower(${search})) > 0
     ), filters as (
       select '$.' || (value ->> 'property') as path, value ->> 'operator' as op, value ->> 'value' as arg
       from json_each(${filters})
@@ -45,19 +47,20 @@ export async function queryMembers({ db, input }: { db: TypedSQL<Queries>; input
     ), result as (
       select * from matches
       order by sort_value is null, case when ${descending} then sort_value end collate nocase desc,
-        sort_value collate nocase, title collate nocase, readableId
+        sort_value collate nocase, title collate nocase, resourceType, readableId
       limit ${limit} offset ${offset}
     )
-    select readableId, title, properties, total from (select count(*) as total from matches)
+    select resourceType,readableId, title, properties, total from (select count(*) as total from matches)
     left join result on true
     order by sort_value is null, case when ${descending} then sort_value end collate nocase desc,
-      sort_value collate nocase, title collate nocase, readableId
+      sort_value collate nocase, title collate nocase, resourceType, readableId
   `;
   return pageFrom({
     items: rows.flatMap((row) =>
       row.readableId
         ? [
             {
+              resourceType: row.resourceType,
               readableId: row.readableId,
               title: row.title!,
               properties: JSON.parse(row.properties!) as Record<string, string>,
