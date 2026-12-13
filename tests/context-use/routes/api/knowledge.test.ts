@@ -1348,6 +1348,33 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
   }
 });
 
+test('collection search matches titles before counting and paginating the results', async () => {
+  await using fixture = await knowledgeApp();
+  for (const title of ['Archive', 'New project', 'Project plans', 'Staff']) {
+    await fixture.collectionsService.create({
+      ownerId: OWNER_USER_ID,
+      title,
+      change: { clientName: null, message: 'Organize projects' },
+    });
+  }
+  const search = async (offset: number) => {
+    const response = await fixture.app.handle(
+      jsonRequest({ method: 'GET', path: `/collections?search=PROj&limit=1&offset=${offset}` }),
+    );
+    return response.json();
+  };
+  expect(await search(0)).toMatchObject({
+    items: [{ title: 'New project' }],
+    total: 2,
+    nextOffset: 1,
+  });
+  expect(await search(1)).toMatchObject({
+    items: [{ title: 'Project plans' }],
+    total: 2,
+    nextOffset: null,
+  });
+});
+
 test('HTTP collections expose ordered schemas and member values through query, preview and detail', async () => {
   await using fixture = await knowledgeApp();
   const { app } = fixture;
@@ -1454,4 +1481,16 @@ test('HTTP collections expose ordered schemas and member values through query, p
   expect(await people()).toEqual({ items: [ada], total: 1, nextOffset: null });
   const list = await request({ method: 'GET', path: '/collections?limit=1' });
   expect(await list.json()).toMatchObject({ items: [{ memberCount: 2 }], nextOffset: null });
+  await request({ method: 'POST', path: '/collections', body: { title: 'Archived projects' } });
+  const filtered = await request({
+    method: 'GET',
+    path: '/collections?search=proj&memberType=entity&limit=1',
+  });
+  expect(await filtered.json()).toMatchObject({
+    items: [{ readableId: 'projects', memberCount: 2 }],
+    total: 1,
+    nextOffset: null,
+  });
+  const noAssets = await request({ method: 'GET', path: '/collections?memberType=asset' });
+  expect(await noAssets.json()).toEqual({ items: [], total: 0, nextOffset: null });
 });

@@ -8,12 +8,14 @@ export function KeywordFilter({
   inputId,
   value,
   placeholder,
+  label = placeholder,
   maxLength,
   onApply,
 }: {
   inputId: string;
   value: string;
   placeholder: string;
+  label?: string;
   maxLength: number;
   onApply: (value: string) => void;
 }) {
@@ -64,7 +66,7 @@ export function KeywordFilter({
       }}
     >
       <label className="sr-only" htmlFor={inputId}>
-        {placeholder}
+        {label}
       </label>
       <Search
         className="pointer-events-none absolute top-1/2 left-2.5 @min-[10rem]:block hidden size-4 -translate-y-1/2 text-muted-foreground"

@@ -1,9 +1,15 @@
 import { t } from 'elysia';
 import { z } from 'zod';
 import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
+import { MAX_TITLE } from '#backend/models/collections/model.ts';
 import { CollectionQuerySchema, MEMBER_TYPES } from '#backend/models/collections/query.ts';
 import { AssetSummarySchema } from '../assets/summary-model.ts';
-import { MAX_LIST_LIMIT, PaginationMetadataSchema, ReadableIdSchema } from '../model.ts';
+import {
+  MAX_LIST_LIMIT,
+  PaginationMetadataSchema,
+  PaginationQuerySchema,
+  ReadableIdSchema,
+} from '../model.ts';
 
 const field = { key: ReadableIdSchema, title: t.String() };
 const definition = {
@@ -19,6 +25,11 @@ const definition = {
 };
 export const CollectionResponse = t.Object(definition);
 export const CollectionParams = t.Object({ collectionReadableId: ReadableIdSchema });
+export const CollectionListQuery = t.Object({
+  ...PaginationQuerySchema.properties,
+  search: t.Optional(t.String({ maxLength: MAX_TITLE })),
+  memberType: t.Optional(t.UnionEnum(MEMBER_TYPES, { default: undefined })),
+});
 export const CollectionList = t.Object({
   items: t.Array(t.Object({ ...definition, memberCount: t.Integer() })),
   ...PaginationMetadataSchema.properties,

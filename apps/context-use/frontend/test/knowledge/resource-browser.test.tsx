@@ -177,6 +177,11 @@ async function renderResourceBrowser({
   const requests: URL[] = [];
   let failedResource = false;
   let pendingMilestones: Promise<void> | undefined;
+  function collectionsResponse(url: URL) {
+    const search = url.searchParams.get('search') ?? '';
+    const items = [{ ...collection, memberCount: 5 }].filter((item) => item.title.includes(search));
+    return { items, total: items.length, nextOffset: null };
+  }
   function resourceResponse(url: URL) {
     if (url.pathname.startsWith('/api/publications/')) {
       return Promise.resolve(publicationResponse(url));
@@ -207,11 +212,7 @@ async function renderResourceBrowser({
     }
     const responses: Record<string, unknown> = {
       '/api/hypermedia/search': { results: [], totalMatches: 0 },
-      '/api/collections': {
-        items: [{ ...collection, memberCount: 5 }],
-        total: 1,
-        nextOffset: null,
-      },
+      '/api/collections': collectionsResponse(url),
       '/api/collections/projects': collection,
       '/api/collections/projects/query': {
         items: [
@@ -1095,6 +1096,62 @@ test('changing status preserves visibility and page search criteria while cleari
     expect(app.router.state.location.search.interval).toBe('with');
     expect(app.router.state.location.search.resourceId).toBeUndefined();
     expect(screen.getByRole('tab', { name: 'Public', selected: true })).toBeTruthy();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('collections share the resource list toolbar and restore search and type after browsing a sorted table', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections' });
+  const user = userEvent.setup();
+  try {
+    const search = await screen.findByRole('searchbox', { name: 'Search collections' });
+    expect(screen.getByRole('heading', { name: 'Collections' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /New collection/i })).toBeNull();
+    const list = within(screen.getByRole('region', { name: 'Collections' }));
+    await list.findByRole('link', { name: 'Projects Status · Due 5 resources' });
+    await user.type(search, 'Missing{Enter}');
+    await screen.findByText('No collections match your search.');
+    await user.clear(search);
+    await user.type(search, '  Proj  {Enter}');
+    await waitFor(() =>
+      expect(
+        app.requests.some(
+          (url) => url.pathname === '/api/collections' && url.searchParams.get('search') === 'Proj',
+        ),
+      ).toBe(true),
+    );
+    await user.click(screen.getByRole('button', { name: 'Filter collections' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Contains' }));
+    await user.click(await screen.findByRole('option', { name: 'Entities' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        app.requests.some(
+          (url) =>
+            url.pathname === '/api/collections' &&
+            url.searchParams.get('search') === 'Proj' &&
+            url.searchParams.get('memberType') === 'entity',
+        ),
+      ).toBe(true),
+    );
+    await user.click(await list.findByRole('link', { name: /Projects/ }));
+    await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(app.router.state.location.search).toMatchObject({
+      q: 'Proj',
+      memberType: 'entity',
+      sort: { property: 'deadline', direction: 'asc' },
+    });
+    await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
+    expect(await screen.findByDisplayValue('Proj')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Filter collections' }));
+    expect((await screen.findByRole('combobox', { name: 'Contains' })).textContent).toContain(
+      'Entities',
+    );
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(app.router.state.location.search.memberType).toBeUndefined();
+    expect(screen.getByDisplayValue('Proj')).toBeTruthy();
   } finally {
     app.dispose();
   }

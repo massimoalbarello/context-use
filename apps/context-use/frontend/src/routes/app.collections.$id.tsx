@@ -50,7 +50,9 @@ function MemberLink({ member }: { member: Member }) {
 
 function CollectionDetail() {
   const { id } = Route.useParams();
-  const query = CollectionQuerySchema.parse(Route.useSearch());
+  const search = Route.useSearch();
+  const listSearch = { q: search.q, memberType: search.memberType };
+  const query = CollectionQuerySchema.parse(search);
   const navigate = Route.useNavigate();
   const { collapsed } = useKnowledgeWorkspace();
   const collection = useQuery(collectionQueryOptions(id));
@@ -60,7 +62,12 @@ function CollectionDetail() {
       from="/app/collections/$id"
       toolbar={
         <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-          <Link className={buttonVariants({ variant: 'ghost', size: 'sm' })} to="/app/collections">
+          <Link
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            aria-label="Back to Collections"
+            to="/app/collections"
+            search={listSearch}
+          >
             <ArrowLeft aria-hidden="true" /> Collections
           </Link>
           <h1 className="truncate font-semibold text-lg tracking-tight">
@@ -84,7 +91,9 @@ function CollectionDetail() {
             collection={collection.data}
             results={results}
             query={query}
-            onChange={(next) => void navigate({ search: next, replace: true })}
+            onChange={(next) =>
+              void navigate({ search: { ...next, ...listSearch }, replace: true })
+            }
             renderEntityAvatar={({ title, image }) => (
               <EntityAvatar entity={{ name: title, image }} size="sm" />
             )}

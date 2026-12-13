@@ -212,15 +212,11 @@ export interface ICollectionPropertyInUseResult {
 
 /** Result of query `ListCollections`. */
 export interface IListCollectionsResult {
-    readableId: string;
-    title: string;
-    properties: string;
-    memberCount: unknown;
-}
-
-/** Result of query `CountCollections`. */
-export interface ICountCollectionsResult {
-    total: number | null;
+    readableId: string | null;
+    title: string | null;
+    properties: string | null;
+    memberCount: unknown | null;
+    total: unknown;
 }
 
 /** Result of query `FindCollectionMember`. */
@@ -1318,7 +1314,6 @@ export interface Queries {
     FindCollection: IFindCollectionResult;
     CollectionPropertyInUse: ICollectionPropertyInUseResult;
     ListCollections: IListCollectionsResult;
-    CountCollections: ICountCollectionsResult;
     FindCollectionMember: IFindCollectionMemberResult;
     CreateCollection: ICreateCollectionResult;
     CreateEntity: ICreateEntityResult;
