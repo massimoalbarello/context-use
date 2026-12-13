@@ -2,9 +2,49 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withTypes } from '@ilbertt/bun-sqlgen';
+import { ZodError } from 'zod';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
+import type { Queries } from '#backend/queries.gen.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
+import { HistoryRepository } from '#backend/repositories/history/repository.ts';
+import { recordChange } from '#backend/repositories/record-change.ts';
+import { withAuthTestDatabase } from '../../lib/auth/auth-test-database.ts';
+
+test('history validates resource types and actions in code while SQLite accepts new values', async () => {
+  await withAuthTestDatabase({
+    run: async (database) => {
+      const now = new Date().toISOString();
+      await database`insert into auth_user (id, name, email, emailVerified, createdAt, updatedAt)
+        values ('owner', 'Rowan', 'owner@example.invalid', 1, ${now}, ${now})`;
+      const event = {
+        db: withTypes<Queries>(database),
+        ownerId: 'owner',
+        readableId: 'launch',
+        name: 'Launch',
+        change: { clientName: null, message: 'Organized launch' },
+        createdAt: now,
+        details: [],
+      };
+      await expect(
+        // @ts-expect-error Exercise runtime validation with an unknown resource type.
+        recordChange({ ...event, resourceType: 'unknown', action: 'created' }),
+      ).rejects.toBeInstanceOf(ZodError);
+      await expect(
+        // @ts-expect-error Exercise runtime validation with an unknown action.
+        recordChange({ ...event, resourceType: 'collection', action: 'unknown' }),
+      ).rejects.toBeInstanceOf(ZodError);
+      expect(await database`select * from resource_change`).toHaveLength(0);
+      await database`insert into resource_change
+        (owner_id, resource_type, readable_id, name, action, message, details, created_at)
+        values ('owner', 'future-type', 'launch', 'Launch', 'future-action', 'Changed', '[]', ${now})`;
+      await expect(
+        new HistoryRepository(database).list({ ownerId: 'owner', limit: 1 }),
+      ).rejects.toBeInstanceOf(ZodError);
+    },
+  });
+});
 
 test('resource changes persist their message and client name atomically, excluding no-ops', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'context-use-change-message-'));
