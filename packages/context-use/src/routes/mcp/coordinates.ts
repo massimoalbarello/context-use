@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ASSET_ADDRESS_PREFIX,
+  COLLECTION_ADDRESS_PREFIX,
   ENTITY_ADDRESS_PREFIX,
   PAGE_ADDRESS_PREFIX,
   RECORD_ADDRESS_PREFIX,
@@ -23,6 +24,9 @@ function addressSchema(prefix: string) {
     .regex(new RegExp(`^${prefix}${READABLE_ID_PATTERN_BODY}$`));
 }
 
+export const CollectionAddressSchema = addressSchema(COLLECTION_ADDRESS_PREFIX).describe(
+  'Canonical collection address, for example context-use://collection/projects',
+);
 export const AssetAddressSchema = addressSchema(ASSET_ADDRESS_PREFIX).describe(
   'Canonical asset address, for example context-use://asset/quarterly-chart',
 );

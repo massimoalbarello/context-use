@@ -2,8 +2,7 @@
 
 Curate a self-writing (auto)biography: an evolving understanding of the user and what matters to them.
 Anything meaningful to the user can belong in this knowledge base.
-Curation is communication with the user's future self: preserve what matters and enough context
-for the user or an agent to find, understand, and use it later.
+Preserve enough context for the user or an agent to find, understand, and use it later.
 
 ## Curation principles
 
@@ -89,6 +88,8 @@ Blank lines separate rows. Sizes: `size=small`, `size=medium`, `size=large` (ful
 Alignment: `align=left`, `align=center`, `align=right`. Combine hints as `{size=medium align=center}`.
 
 ## Revision safeguards
+
+Check `read_collection` before assigning private properties with `update_knowledge_page`.
 
 Public and private pages are equally suitable for reading. Prefer writing to private pages,
 reusing an existing page when it fits. Only modify a public page with the user's explicit

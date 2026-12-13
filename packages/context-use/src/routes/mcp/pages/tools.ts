@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/model.ts';
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
@@ -77,8 +78,11 @@ const GuidedPageAddressInputSchema = PageAddressInputSchema.extend({
 });
 
 const UpdateKnowledgePageInputSchema = GuidedPageAddressInputSchema.extend({
-  expectedRevisionNumber: z.number().int().positive(),
-  markdown: MarkdownSchema,
+  expectedRevisionNumber: z.number().int().positive().optional(),
+  markdown: MarkdownSchema.optional(),
+  collections: CollectionsPatch.optional().describe(
+    'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a property to null to clear it. Omitted keys are preserved.',
+  ),
   temporalCoverage: TemporalCoverageValueSchema.nullable()
     .optional()
     .describe(TEMPORAL_COVERAGE_UPDATE_DESCRIPTION),
@@ -265,13 +269,14 @@ export function registerKnowledgePageTools({
     'update_knowledge_page',
     {
       title: 'Update knowledge page',
-      description: `Create a new revision of one knowledge page. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. expectedRevisionNumber is required to prevent overwriting concurrent changes. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
+      description: `Create a new revision of one knowledge page or update its private collection properties. Omit Markdown and expectedRevisionNumber for property-only edits. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. For Markdown edits expectedRevisionNumber is required to prevent overwriting concurrent changes. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
       inputSchema: withChangeMessage(UpdateKnowledgePageInputSchema),
       outputSchema: GuidedUpdateKnowledgePageOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
     },
     async ({
       address,
+      collections,
       expectedRevisionNumber,
       guide_version,
       markdown,
@@ -287,6 +292,7 @@ export function registerKnowledgePageTools({
         ownerId: principal.ownerId,
         actor,
         readableId: pageReadableId(address),
+        collections,
         expectedRevisionNumber,
         markdown,
         temporalCoverage,
@@ -296,6 +302,13 @@ export function registerKnowledgePageTools({
           ...mcpToolSuccess({ revisionNumber: result.page.revisionNumber }),
           _meta: { page: mcpKnowledgePage(result.page) },
         };
+      }
+      if (result.state === 'invalid_collection_property') {
+        const { state, message, ...details } = result;
+        return mcpToolError({ code: state, message, details });
+      }
+      if (result.state === 'invalid_update') {
+        return mcpToolError({ code: result.state, message: result.message });
       }
       if (result.state === 'revision_conflict') {
         return mcpToolError({

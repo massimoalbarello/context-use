@@ -8,7 +8,10 @@ import type { AssetsServiceContract } from '#backend/services/assets/service.ts'
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import { registerMcpApp } from '../../../../apps/context-use/server/mcp-app/register.ts';
-import { unusedAssetFacesService } from '../../../../packages/context-use/test/support/app.ts';
+import {
+  unusedAssetFacesService,
+  unusedCollectionsService,
+} from '../../../../packages/context-use/test/support/app.ts';
 import {
   unusedAssetTransferCapabilities,
   unusedHypermediaRetrievalService,
@@ -84,6 +87,7 @@ function createTransports() {
   const serverTransport = createMcpTransport({
     createServer: ({ principal: authenticatedPrincipal }) =>
       createContextUseMcpServer({
+        collectionsService: unusedCollectionsService,
         registerMcpApp,
         instanceOrigin: 'https://context-use.example',
         recordsService: unusedMcpRecordsService,

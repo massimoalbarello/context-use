@@ -193,6 +193,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
           assetsService,
           entitiesService,
           retrievalService,
+          collectionsService,
           pagesService,
           profilesService,
           recordsService,
