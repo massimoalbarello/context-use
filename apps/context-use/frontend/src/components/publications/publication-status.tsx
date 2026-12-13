@@ -1,7 +1,6 @@
 import { Button } from '@repo/ui/button';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Badge } from '../ui/badge';
-import { PublicBadge } from './publication-appearance';
+import { PrivateBadge, PublicBadge } from './publication-appearance';
 
 export function PublicationStatus({
   query,
@@ -27,5 +26,5 @@ export function PublicationStatus({
   if (query.data.publishedAt !== null) {
     return showPublic ? <PublicBadge /> : null;
   }
-  return <Badge variant="secondary">Private</Badge>;
+  return <PrivateBadge />;
 }

@@ -30,6 +30,7 @@ export {
 } from '#backend/models/assets/presentation.ts';
 export {
   type Collection,
+  CollectionKey,
   MAX_TITLE as MAX_COLLECTION_TITLE_LENGTH,
   type Property as CollectionProperty,
 } from '#backend/models/collections/model.ts';
