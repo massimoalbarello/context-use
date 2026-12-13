@@ -52,7 +52,7 @@ function MemberLink({ member }: { member: Member }) {
 function CollectionDetail() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
-  const listSearch = { q: search.q, memberType: search.memberType };
+  const listSearch = { q: search.q };
   const query = CollectionQuerySchema.parse(search);
   const navigate = Route.useNavigate();
   const { collapsed } = useKnowledgeWorkspace();

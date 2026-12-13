@@ -21,7 +21,7 @@ export function CollectionToolbar({
 }: {
   title: string;
   search: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { collapsed } = useKnowledgeWorkspace();
   return (
@@ -35,9 +35,11 @@ export function CollectionToolbar({
         {title}
       </h1>
       <div className="mx-auto flex min-w-0 max-w-md flex-1 lg:w-full">{search}</div>
-      <div className="flex shrink-0 items-center justify-end gap-2 max-[360px]:gap-1">
-        {children}
-      </div>
+      {children && (
+        <div className="flex shrink-0 items-center justify-end gap-2 max-[360px]:gap-1">
+          {children}
+        </div>
+      )}
     </KnowledgeWorkspaceHeader>
   );
 }

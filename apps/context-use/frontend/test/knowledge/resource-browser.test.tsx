@@ -1107,15 +1107,22 @@ test('changing status preserves visibility and page search criteria while cleari
   }
 });
 
-test('collections share the resource list toolbar and restore search and type after browsing a sorted table', async () => {
-  const app = await renderResourceBrowser({ path: '/app/collections' });
+test('collections ignore old type filters and restore title search after browsing a sorted table', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections?memberType=entity' });
   const user = userEvent.setup();
   try {
     const search = await screen.findByRole('searchbox', { name: 'Search collections' });
     expect(screen.getByRole('heading', { name: 'Collections' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /New collection/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Filter collections' })).toBeNull();
     const list = within(screen.getByRole('region', { name: 'Collections' }));
-    await list.findByRole('link', { name: 'Projects Status · Due 5 resources' });
+    await list.findByRole('link', { name: 'Projects Status · Due' });
+    expect(list.queryByText('5 resources')).toBeNull();
+    expect(
+      app.requests.some(
+        (url) => url.pathname === '/api/collections' && url.searchParams.has('memberType'),
+      ),
+    ).toBe(false);
     await user.type(search, 'Missing{Enter}');
     await screen.findByText('No collections match your search.');
     await user.clear(search);
@@ -1127,37 +1134,18 @@ test('collections share the resource list toolbar and restore search and type af
         ),
       ).toBe(true),
     );
-    await user.click(screen.getByRole('button', { name: 'Filter collections' }));
-    await user.click(await screen.findByRole('combobox', { name: 'Contains' }));
-    await user.click(await screen.findByRole('option', { name: 'Entities' }));
-    await user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        app.requests.some(
-          (url) =>
-            url.pathname === '/api/collections' &&
-            url.searchParams.get('search') === 'Proj' &&
-            url.searchParams.get('memberType') === 'entity',
-        ),
-      ).toBe(true),
-    );
     await user.click(await list.findByRole('link', { name: /Projects/ }));
+    await screen.findByRole('row', { name: /Owner/ });
+    expect(screen.queryByText('5 resources')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Sort by Due' }));
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(app.router.state.location.search).toMatchObject({
       q: 'Proj',
-      memberType: 'entity',
       sort: { property: 'deadline', direction: 'asc' },
     });
     await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
     expect(await screen.findByDisplayValue('Proj')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Filter collections' }));
-    expect((await screen.findByRole('combobox', { name: 'Contains' })).textContent).toContain(
-      'Entities',
-    );
-    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
-    expect(app.router.state.location.search.memberType).toBeUndefined();
-    expect(screen.getByDisplayValue('Proj')).toBeTruthy();
+    expect(app.router.state.location.search).not.toHaveProperty('memberType');
   } finally {
     app.dispose();
   }
@@ -1167,9 +1155,7 @@ test('moving a column refreshes the collection summary without reloading the mem
   const app = await renderResourceBrowser({ path: '/app/collections' });
   const user = userEvent.setup();
   try {
-    await user.click(
-      await screen.findByRole('link', { name: 'Projects Status · Due 5 resources' }),
-    );
+    await user.click(await screen.findByRole('link', { name: 'Projects Status · Due' }));
     await screen.findByRole('row', { name: /Owner/ });
     await user.click(screen.getByRole('button', { name: 'Reorder Status' }));
     await user.click(await screen.findByRole('button', { name: 'Move right' }));
@@ -1179,9 +1165,7 @@ test('moving a column refreshes the collection summary without reloading the mem
       ]),
     );
     await user.click(screen.getByRole('link', { name: 'Back to Collections' }));
-    await user.click(
-      await screen.findByRole('link', { name: 'Projects Due · Status 5 resources' }),
-    );
+    await user.click(await screen.findByRole('link', { name: 'Projects Due · Status' }));
     await screen.findByRole('row', { name: /Owner/ });
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       'Name',

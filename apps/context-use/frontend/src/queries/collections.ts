@@ -1,8 +1,4 @@
-import type {
-  CollectionProperty,
-  CollectionQuery,
-  MemberType,
-} from '@context-use/context-use/client';
+import type { CollectionProperty, CollectionQuery } from '@context-use/context-use/client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { apiErrorMessage } from '../lib/api-error';
@@ -11,13 +7,13 @@ export const collectionsQueryKey = ['collections'] as const;
 export const collectionMembersQueryKey = [...collectionsQueryKey, 'members'] as const;
 export const collectionListsQueryKey = [...collectionsQueryKey, 'list'] as const;
 
-export function collectionsQueryOptions(filters: { search?: string; memberType?: MemberType }) {
+export function collectionsQueryOptions(search?: string) {
   return infiniteQueryOptions({
-    queryKey: [...collectionListsQueryKey, filters],
+    queryKey: [...collectionListsQueryKey, search],
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await api.api.collections.get({
-        query: { ...filters, offset: pageParam },
+        query: { search, offset: pageParam },
         fetch: { signal },
       });
       if (error) {
