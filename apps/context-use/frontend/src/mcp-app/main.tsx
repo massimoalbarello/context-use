@@ -1,7 +1,7 @@
-import { App, applyDocumentTheme } from '@modelcontextprotocol/ext-apps';
+import { App, type AppEventMap, applyDocumentTheme } from '@modelcontextprotocol/ext-apps';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
-import { initialNotice, launchResource, McpAppClient } from './client';
+import { launchResource, McpAppClient } from './client';
 import { resourceQueryKey } from './queries';
 import { ResourceViewer } from './resource-viewer';
 import { WidgetLoading } from './widget-loading';
@@ -14,16 +14,16 @@ const queryClient = new QueryClient({
 });
 const root = createRoot(document.getElementById('root')!);
 let connected = false;
-let received: Parameters<NonNullable<App['ontoolresult']>>[0] | undefined;
+let input: AppEventMap['toolinput'] | undefined;
+let received: AppEventMap['toolresult'] | undefined;
 function renderResult() {
   if (!connected || !received) {
     return;
   }
-  const { address, page } = launchResource(received);
+  const { address, page, notice } = launchResource({ result: received, input });
   if (page) {
     queryClient.setQueryData(resourceQueryKey(page.value.address), page);
   }
-  const notice = initialNotice(received);
   root.render(
     <QueryClientProvider client={queryClient}>
       <ResourceViewer
@@ -43,10 +43,13 @@ function theme(value?: string) {
 }
 theme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 app.onhostcontextchanged = (context) => theme(context.theme);
-app.ontoolresult = (result) => {
+app.addEventListener('toolinput', (params) => {
+  input = params;
+});
+app.addEventListener('toolresult', (result) => {
   received = result;
   renderResult();
-};
+});
 root.render(
   <main className="mx-auto max-w-3xl p-4 sm:p-6">
     <WidgetLoading label="Loading Context Use" />
