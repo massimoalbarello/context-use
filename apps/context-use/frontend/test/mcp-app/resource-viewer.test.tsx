@@ -68,12 +68,31 @@ const failure = ({ code, message }: { code: string; message: string }) => ({
 });
 
 test('opens an explicitly presented address or saved page and ignores discovery data', () => {
-  expect(launchResource(success(page)).address).toBeUndefined();
-  expect(launchResource({ _meta: { address: page.address } }).address).toBe(page.address);
-  expect(launchResource({ _meta: { page } })).toMatchObject({
+  expect(launchResource({ result: success(page) }).address).toBeUndefined();
+  expect(
+    launchResource({ result: { content: [], _meta: { address: page.address } } }).address,
+  ).toBe(page.address);
+  expect(launchResource({ result: { content: [], _meta: { page } } })).toMatchObject({
     address: page.address,
     page: { kind: 'page', value: page },
   });
+});
+
+test('uses the completed show input when the host omits result metadata', () => {
+  const address = `${page.address}#summary`;
+  const input = { arguments: { address } };
+  const result = { content: [{ type: 'text' as const, text: 'Showing resource.' }] };
+  expect(launchResource({ result, input }).address).toBe(address);
+  expect(
+    launchResource({ result: { ...result, _meta: { address: page.address } }, input }).address,
+  ).toBe(page.address);
+  expect(launchResource({ result: { ...result, isError: true }, input }).address).toBeUndefined();
+  const invalid = launchResource({
+    result,
+    input: { arguments: { address: 'https://example.com' } },
+  });
+  expect(invalid.address).toBeUndefined();
+  expect(invalid.notice).toContain('Could not open this resource');
 });
 
 test('renders a private CSV using the download capability returned by read_asset', async () => {

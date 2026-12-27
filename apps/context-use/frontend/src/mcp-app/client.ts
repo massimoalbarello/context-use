@@ -15,7 +15,7 @@ import {
   McpRecordSchema,
   PreviewAddressSchema,
 } from '@context-use/context-use/mcp';
-import type { App } from '@modelcontextprotocol/ext-apps';
+import type { App, AppEventMap } from '@modelcontextprotocol/ext-apps';
 import { z } from 'zod';
 import { internalLink } from '../lib/internal-link';
 import type { CreatePageVariables } from '../queries/pages';
@@ -60,15 +60,26 @@ function assetResult({ asset, content }: { asset: Asset; content?: ToolContent }
   return { kind: 'asset', value: asset, imageSrc } as const;
 }
 
-export function launchResource(result: {
-  _meta?: Record<string, unknown>;
-  structuredContent?: unknown;
+export function launchResource({
+  result,
+  input,
+}: {
+  result: AppEventMap['toolresult'];
+  input?: AppEventMap['toolinput'];
 }) {
+  const notice = initialNotice(result);
+  if (notice) {
+    return { notice };
+  }
   const meta = result._meta;
   const page = resourceReaders.page.schema.safeParse(meta?.page).data;
+  const address =
+    page?.value.address ??
+    PreviewAddressSchema.safeParse(meta?.address ?? input?.arguments?.address).data;
   return {
-    address: page?.value.address ?? PreviewAddressSchema.safeParse(meta?.address).data,
+    address,
     page,
+    notice: address ? '' : 'Could not open this resource. Ask to show it again.',
   };
 }
 

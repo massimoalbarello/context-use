@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
+import { RESOURCE_URI_META_KEY } from '@modelcontextprotocol/ext-apps/server';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { SQL } from 'bun';
 import { createSqliteDatabase } from '#backend/db/client.ts';
@@ -426,8 +427,14 @@ test('only show_resource exposes the self-contained MCP app without owner data i
       const { resources } = await client.listResources();
       const uri = resources[0]!.uri;
       expect(uri).toMatch(/^ui:\/\/context-use\/workspace-[a-f0-9]{64}\.html$/);
-      expect(tools.filter((tool) => tool._meta?.ui).map((tool) => tool.name)).toEqual([
-        'show_resource',
+      const appTools = tools.filter(
+        (tool) => tool._meta?.ui || tool._meta?.[RESOURCE_URI_META_KEY],
+      );
+      expect(appTools).toMatchObject([
+        {
+          name: 'show_resource',
+          _meta: { ui: { resourceUri: uri }, [RESOURCE_URI_META_KEY]: uri },
+        },
       ]);
       for (const address of [
         'context-use://collection/projects',
@@ -440,9 +447,6 @@ test('only show_resource exposes the self-contained MCP app without owner data i
         expect(result.isError).not.toBe(true);
         expect(result._meta).toEqual({ address });
         expect(result.structuredContent).toBeUndefined();
-      }
-      for (const tool of tools.filter((item) => item._meta?.ui)) {
-        expect(tool._meta?.ui).toMatchObject({ resourceUri: uri });
       }
       expect(resources).toMatchObject([
         {
