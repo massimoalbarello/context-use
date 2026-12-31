@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/model.ts';
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
+import { PageTextEdits } from '#backend/models/knowledge-pages/text-edits.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
   entityReadableId,
@@ -78,16 +79,27 @@ const GuidedPageAddressInputSchema = PageAddressInputSchema.extend({
   guide_version: HypermediaCurationGuideVersionInputSchema,
 });
 
-const UpdateKnowledgePageInputSchema = GuidedPageAddressInputSchema.extend({
-  expectedRevisionNumber: z.number().int().positive().optional(),
-  markdown: MarkdownSchema.optional(),
-  collections: CollectionsPatch.optional().describe(
-    'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a writable property to null to clear it. Omit read-only pageInterval keys and edit temporalCoverage to change the interval. Omitted keys are preserved.',
-  ),
-  temporalCoverage: TemporalCoverageValueSchema.nullable()
-    .optional()
-    .describe(TEMPORAL_COVERAGE_UPDATE_DESCRIPTION),
-});
+const UpdateKnowledgePageInputSchema = withChangeMessage(
+  GuidedPageAddressInputSchema.extend({
+    edits: PageTextEdits.optional().describe(
+      'Replace each exact oldText with newText. Each oldText must occur once in the current Markdown. Include surrounding text to disambiguate. Use an empty newText to delete. To insert, include a unique anchor in both strings. All edits apply together and must not overlap.',
+    ),
+    collections: CollectionsPatch.optional().describe(
+      'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a writable property to null to clear it. Omit read-only pageInterval keys and edit temporalCoverage to change the interval. Omitted keys are preserved.',
+    ),
+    temporalCoverage: TemporalCoverageValueSchema.nullable()
+      .optional()
+      .describe(TEMPORAL_COVERAGE_UPDATE_DESCRIPTION),
+  }),
+).strict();
+
+const SavePageDraftInputSchema = withChangeMessage(
+  GuidedPageAddressInputSchema.extend({
+    expectedRevisionNumber: z.number().int().positive(),
+    markdown: MarkdownSchema,
+    temporalCoverage: TemporalCoverageValueSchema.nullable().optional(),
+  }),
+);
 
 const ArchiveKnowledgePageOutputSchema = z.object({
   archived: z.literal(true),
@@ -126,10 +138,12 @@ export function registerKnowledgePageTools({
   server,
   principal,
   pagesService,
+  enableAppEditor,
 }: {
   server: McpServer;
   principal: McpClientAuthorizationPrincipal;
   pagesService: KnowledgePagesServiceContract;
+  enableAppEditor: boolean;
 }): void {
   const actor = {
     kind: 'mcp_client' as const,
@@ -265,72 +279,87 @@ export function registerKnowledgePageTools({
     },
   );
 
+  const updatePage = async ({
+    address,
+    guide_version,
+    changeMessage,
+    ...input
+  }: z.infer<typeof UpdateKnowledgePageInputSchema> | z.infer<typeof SavePageDraftInputSchema>) => {
+    const guideRequired = hypermediaCurationGuideRequired(guide_version);
+    if (guideRequired) {
+      return guideRequired;
+    }
+    const result = await pagesService.update({
+      message: changeMessage,
+      ownerId: principal.ownerId,
+      actor,
+      readableId: pageReadableId(address),
+      ...input,
+    });
+    if (result.state === 'saved') {
+      return {
+        ...mcpToolSuccess({ revisionNumber: result.page.revisionNumber }),
+        _meta: { page: mcpKnowledgePage(result.page) },
+      };
+    }
+    if (result.state === 'invalid_collection_property') {
+      const { state, message, ...details } = result;
+      return mcpToolError({ code: state, message, details });
+    }
+    if (result.state === 'revision_conflict') {
+      if (!('markdown' in input)) {
+        return mcpToolError({
+          code: 'edit_conflict',
+          message: 'The page changed during this edit. Reread the page and reconcile your changes.',
+        });
+      }
+      return mcpToolError({
+        code: 'revision_conflict',
+        message:
+          'The page changed since it was read. Reread the page, reconcile the new content, and retry with the current revision number; do not overwrite automatically.',
+        details: { address, currentRevisionNumber: result.currentRevisionNumber },
+      });
+    }
+    if (result.state === 'link_target_not_found') {
+      return mcpToolError({
+        code: 'link_target_not_found',
+        message: 'A linked target does not exist or is not available to this owner.',
+        details: { target: linkTargetAddress(result.target) },
+      });
+    }
+    if ('message' in result) {
+      return mcpToolError({ code: result.state, message: result.message });
+    }
+    return mcpToolError({ code: 'not_found', message: 'Knowledge page not found.' });
+  };
+
   server.registerTool(
     'update_knowledge_page',
     {
       title: 'Update knowledge page',
-      description: `Create a new revision of one knowledge page or update its private collection properties. Omit Markdown and expectedRevisionNumber for property-only edits. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. For Markdown edits expectedRevisionNumber is required to prevent overwriting concurrent changes. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
-      inputSchema: withChangeMessage(UpdateKnowledgePageInputSchema),
+      description: `Edit a knowledge page using exact passages from read_knowledge_page, or update its private collection properties. The resulting Markdown must fit within ${MAX_KNOWLEDGE_PAGE_CHARACTERS} Unicode characters. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
+      inputSchema: UpdateKnowledgePageInputSchema,
       outputSchema: GuidedUpdateKnowledgePageOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
     },
-    async ({
-      address,
-      collections,
-      expectedRevisionNumber,
-      guide_version,
-      markdown,
-      temporalCoverage,
-      changeMessage,
-    }) => {
-      const guideRequired = hypermediaCurationGuideRequired(guide_version);
-      if (guideRequired) {
-        return guideRequired;
-      }
-      const result = await pagesService.update({
-        message: changeMessage,
-        ownerId: principal.ownerId,
-        actor,
-        readableId: pageReadableId(address),
-        collections,
-        expectedRevisionNumber,
-        markdown,
-        temporalCoverage,
-      });
-      if (result.state === 'saved') {
-        return {
-          ...mcpToolSuccess({ revisionNumber: result.page.revisionNumber }),
-          _meta: { page: mcpKnowledgePage(result.page) },
-        };
-      }
-      if (result.state === 'invalid_collection_property') {
-        const { state, message, ...details } = result;
-        return mcpToolError({ code: state, message, details });
-      }
-      if (result.state === 'invalid_update') {
-        return mcpToolError({ code: result.state, message: result.message });
-      }
-      if (result.state === 'revision_conflict') {
-        return mcpToolError({
-          code: 'revision_conflict',
-          message:
-            'The page changed since it was read. Reread the page, reconcile the new content, and retry with the current revision number; do not overwrite automatically.',
-          details: { address, currentRevisionNumber: result.currentRevisionNumber },
-        });
-      }
-      if (result.state === 'link_target_not_found') {
-        return mcpToolError({
-          code: 'link_target_not_found',
-          message: 'A linked target does not exist or is not available to this owner.',
-          details: { target: linkTargetAddress(result.target) },
-        });
-      }
-      if (result.state === 'invalid_markdown' || result.state === 'invalid_temporal_coverage') {
-        return mcpToolError({ code: result.state, message: result.message });
-      }
-      return mcpToolError({ code: 'not_found', message: 'Knowledge page not found.' });
-    },
+    updatePage,
   );
+
+  if (enableAppEditor) {
+    server.registerTool(
+      'save_knowledge_page_draft',
+      {
+        title: 'Save a knowledge page draft',
+        description:
+          'Save the full Markdown draft from the Context Use editor if the page has not changed.',
+        inputSchema: SavePageDraftInputSchema,
+        outputSchema: GuidedUpdateKnowledgePageOutputSchema,
+        annotations: MCP_WRITE_TOOL_ANNOTATIONS,
+        _meta: { ui: { visibility: ['app'] } },
+      },
+      updatePage,
+    );
+  }
 
   server.registerTool(
     'archive_knowledge_page',

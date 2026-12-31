@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SQL } from 'bun';
+import { createPageDocument } from '#backend/models/knowledge-pages/document.ts';
 import {
   parseTemporalCoverage,
   temporalBoundsFrom,
@@ -138,6 +139,7 @@ test('page visibility is independent of the current revision and composes with i
       storageKey: 'private-key',
       contentHash: HASH,
       sizeBytes: 1,
+      yjsState: createPageDocument('# New private draft\n\nPrivate excerpt'),
       actor: { kind: 'owner' },
       message: 'Save unpublished changes',
       updatedAt: LATER,

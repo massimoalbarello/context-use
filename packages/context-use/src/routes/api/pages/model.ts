@@ -12,6 +12,7 @@ import {
   MAX_KNOWLEDGE_PAGE_EXCERPT_LENGTH,
 } from '#backend/models/knowledge-pages/model.ts';
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
+import { PageTextEdits } from '#backend/models/knowledge-pages/text-edits.ts';
 import {
   AssetSummarySchema,
   assetSummaryResponse,
@@ -105,6 +106,7 @@ export const UpdateKnowledgePageBodySchema = z.object({
   changeMessage: ChangeMessageSchema,
   expectedRevisionNumber: z.number().int().positive().optional(),
   markdown: z.string().min(1).optional(),
+  edits: PageTextEdits.optional(),
   temporalCoverage: z.string().max(MAX_TEMPORAL_COVERAGE_LENGTH).nullable().optional(),
   collections: CollectionsPatch.optional(),
 });

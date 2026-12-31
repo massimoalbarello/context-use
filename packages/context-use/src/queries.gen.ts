@@ -674,26 +674,15 @@ export interface IFindKnowledgePageRevisionsByNumberResult {
     sizeBytes: number;
 }
 
-/** Result of query `FindKnowledgePage`. */
-export interface IFindKnowledgePageResult {
+/** Result of query `FindKnowledgePageForEdit`. */
+export interface IFindKnowledgePageForEditResult {
     id: string;
-    ownerId: string;
-    readableId: string;
-    currentRevisionId: string;
-    collections: string | null;
     revisionNumber: number;
-    title: string;
-    excerpt: string;
     temporalCoverage: string | null;
-    publicId: string | null;
-    publishedAt: string | null;
-    archivedAt: string | null;
-    publishedRevisionNumber: number | null;
     storageKey: string;
     contentHash: string;
     sizeBytes: number;
-    createdAt: string;
-    updatedAt: string;
+    yjsState: Uint8Array | null;
 }
 
 /** Result of query `FindKnowledgePageUnarchiveTarget`. */
@@ -1365,7 +1354,7 @@ export interface Queries {
     ListKnowledgePages: IListKnowledgePagesResult;
     CountKnowledgePages: ICountKnowledgePagesResult;
     FindKnowledgePageRevisionsByNumber: IFindKnowledgePageRevisionsByNumberResult;
-    FindKnowledgePage: IFindKnowledgePageResult;
+    FindKnowledgePageForEdit: IFindKnowledgePageForEditResult;
     FindKnowledgePageUnarchiveTarget: IFindKnowledgePageUnarchiveTargetResult;
     FindKnowledgePageUnarchiveBlockers: IFindKnowledgePageUnarchiveBlockersResult;
     FindKnowledgePageArchiveTarget: IFindKnowledgePageArchiveTargetResult;

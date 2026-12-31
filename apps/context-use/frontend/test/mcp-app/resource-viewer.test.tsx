@@ -241,7 +241,7 @@ test('validates and saves through the host when native form submission is unavai
       switch (name) {
         case 'read_hypermedia_curation_guide':
           return Promise.resolve(success({ guide_version: 'current-guide' }));
-        case 'update_knowledge_page':
+        case 'save_knowledge_page_draft':
           expect(args).toMatchObject({
             address: page.address,
             expectedRevisionNumber: 1,
@@ -302,7 +302,7 @@ test('keeps the draft after a concurrent revision conflict and never retries the
       if (name === 'read_hypermedia_curation_guide') {
         return Promise.resolve(success({ guide_version: 'current-guide' }));
       }
-      expect(name).toBe('update_knowledge_page');
+      expect(name).toBe('save_knowledge_page_draft');
       expect(args).toMatchObject({ address: page.address, expectedRevisionNumber: 1 });
       writes++;
       return Promise.resolve(
