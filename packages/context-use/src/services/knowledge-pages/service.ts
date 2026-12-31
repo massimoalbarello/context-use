@@ -334,9 +334,24 @@ export class KnowledgePagesService {
       if (conflict) {
         return conflict;
       }
+      const markdown = await this.readMarkdown(existing);
+      const yjsState =
+        existing.yjsState ??
+        (await this.pages.initializePageDocument({
+          ownerId: input.ownerId,
+          pageId: existing.id,
+          currentRevisionId: existing.currentRevisionId,
+          yjsState: createPageDocument(markdown),
+        }));
+      if (!yjsState) {
+        return {
+          state: 'invalid_update',
+          message: 'The page changed during this edit. Reread the page and reconcile your changes.',
+        };
+      }
       const document = editPageDocument({
-        markdown: await this.readMarkdown(existing),
-        yjsState: existing.yjsState,
+        markdown,
+        yjsState,
         content: input.content,
         pendingState,
       });
@@ -351,9 +366,7 @@ export class KnowledgePagesService {
       ) {
         return result;
       }
-      // Two first edits of a Markdown-only page have no common Yjs history.
-      // Resolve the passages again against the winner's newly initialized document.
-      pendingState = existing.yjsState === null ? undefined : document.yjsState;
+      pendingState = document.yjsState;
       previousCoverage = existing.temporalCoverage;
     }
   }

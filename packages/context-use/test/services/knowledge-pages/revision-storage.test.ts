@@ -207,3 +207,57 @@ test('a concurrent time coverage change blocks a conflicting date and its text e
       }
     },
   }));
+
+test('first edits of a legacy page share one document and cannot retarget moved text', () =>
+  withRecordTestDatabase({
+    run: async ({ database, dataFolder }) => {
+      const { identity, input } = await setupNotes(database);
+      const pages = new KnowledgePagesRepository(database);
+      const storage = createLocalStorage({ dataFolder });
+      const service = new KnowledgePagesService({ pages, storage });
+      await service.create({ ...input, markdown: '# Notes\n\nMonday and Friday' });
+      const original = (await pages.findForEdit(identity))!;
+      const competingInitialization = {
+        ownerId: identity.ownerId,
+        pageId: original.id,
+        currentRevisionId: original.currentRevisionId,
+        yjsState: original.yjsState!,
+      };
+      await database`update knowledge_page set yjs_state = null
+        where owner_id = ${identity.ownerId} and readable_id = ${identity.readableId}`;
+      const write = storage.write.bind(storage);
+      const writes = spyOn(storage, 'write');
+      try {
+        writes.mockImplementationOnce(async (...args) => {
+          const initialized = (await pages.findForEdit(identity))!;
+          expect(initialized.yjsState).toBeInstanceOf(Uint8Array);
+          expect(initialized.revisionNumber).toBe(original.revisionNumber);
+          expect(await pages.initializePageDocument(competingInitialization)).toEqual(
+            initialized.yjsState,
+          );
+          const concurrent = await service.update({
+            ...input,
+            edits: [
+              { oldText: 'Monday', newText: 'Wednesday' },
+              { oldText: 'Friday', newText: 'Monday' },
+            ],
+          });
+          expect(concurrent.state).toBe('saved');
+          return write(...args);
+        });
+        expect(
+          await service.update({
+            ...input,
+            edits: [{ oldText: 'Monday', newText: 'Tuesday' }],
+          }),
+        ).toMatchObject({ state: 'invalid_update', message: expect.stringContaining('Reread') });
+        expect(await service.detail(identity)).toMatchObject({
+          markdown: '# Notes\n\nWednesday and Monday',
+          revisionNumber: 2,
+        });
+        expect(await pages.initializePageDocument(competingInitialization)).toBeNull();
+      } finally {
+        writes.mockRestore();
+      }
+    },
+  }));

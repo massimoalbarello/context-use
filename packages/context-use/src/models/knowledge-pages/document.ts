@@ -86,20 +86,16 @@ export function editPageDocument({
   pendingState,
 }: {
   markdown: string;
-  yjsState: Uint8Array | null;
+  yjsState: Uint8Array;
   content: string | PageTextEdits;
   pendingState?: Uint8Array;
 }) {
   const doc = new Doc();
   try {
     const text = doc.getText('markdown');
-    if (yjsState === null) {
-      text.insert(0, markdown);
-    } else {
-      applyUpdate(doc, yjsState);
-      if (text.toString() !== markdown) {
-        throw new Error('Knowledge page Yjs state does not match the stored revision');
-      }
+    applyUpdate(doc, yjsState);
+    if (text.toString() !== markdown) {
+      throw new Error('Knowledge page Yjs state does not match the stored revision');
     }
     if (typeof content === 'string') {
       doc.transact(() => replaceMarkdown({ text, markdown: content }));
