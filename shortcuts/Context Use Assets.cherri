@@ -7,26 +7,31 @@
 #define inputs image, file, pdf, media
 
 #include 'actions/text'
+#include 'actions/web'
 #include 'actions/photos'
 #include 'actions/documents'
 #include 'actions/crypto'
 #include 'actions/images'
-#include 'actions/web'
 
-#question instance "Where do you use Context Use?\n\nEnter your HTTPS address, such as https://context.example.com. Files can include location metadata." ""
-#question credential "Connect your account\n\nPaste a key from Settings → API keys. Its name appears as the provider on description records. Keep your configured shortcut private." ""
+#question configuration "Connect to Context Use\n\nIn Syncs → Context Use Assets, copy the setup value for this shortcut and paste it here. It contains your private API key." ""
 
-const address = text(instance)
-const secret = text(credential)
-const origin = replaceText('/+$', "", trimWhitespace(address), true, true)
-const key = trimWhitespace(secret)
-const validOrigin = matchText('^https://[a-zA-Z0-9.-]+(:[0-9]+)?$', origin)
+const setup = text(configuration)
+if !setup {
+    alert("Copy your setup value from Syncs → Context Use Assets and paste it into the first Text action.")
+    stop()
+}
+const settings = getDictionary(setup)
+const address = getValue(settings, "origin")
+const secret = getValue(settings, "apiKey")
+const origin = trimWhitespace("{address}")
+const key = trimWhitespace("{secret}")
+const validOrigin = matchText('^(https://[a-zA-Z0-9.-]+|http://(localhost|127[.]0[.]0[.]1))(:[0-9]+)?$', origin)
 if !validOrigin {
-    alert("Enter an HTTPS instance URL without a path in the first Text action.")
+    alert("Copy the setup value from your HTTPS Context Use dashboard.")
     stop()
 }
 if !key {
-    alert("Paste your Context Use API key in the second Text action.")
+    alert("Your setup value is missing its API key. Copy it again from Context Use.")
     stop()
 }
 

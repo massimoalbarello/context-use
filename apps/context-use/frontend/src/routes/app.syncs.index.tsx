@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, CircleAlert, RefreshCw } from 'lucide-react';
+import { AssetsShortcut } from '../components/syncs/assets-shortcut';
 import { providerAuthorization } from '../components/syncs/authorization';
 import { LastSuccessfulSync } from '../components/syncs/last-successful-sync';
 import { SyncQueryState } from '../components/syncs/query-state';
@@ -15,11 +16,12 @@ function SyncsIndex() {
       <header className="grid gap-2">
         <h1 className="font-semibold text-3xl tracking-tight">Syncs</h1>
         <p className="text-muted-foreground">
-          Connect your accounts and bring your activity into Context Use.
+          Connect your accounts and devices to bring activity into Context Use.
         </p>
       </header>
       <SyncQueryState query={query} />
       <div className="grid gap-4 sm:grid-cols-2">
+        <AssetsShortcut />
         {query.data?.map((provider) => (
           <SyncPreview key={provider.id} provider={provider} />
         ))}

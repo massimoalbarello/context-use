@@ -5,6 +5,7 @@ export function useCreateApiKey() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createApiKey,
+    gcTime: 0,
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: apiKeysQueryKey }),
   });
 }

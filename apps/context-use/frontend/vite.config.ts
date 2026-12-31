@@ -63,6 +63,15 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         {
+          src: normalizePath(
+            fileURLToPath(
+              new URL('../../../shortcuts/Context Use Assets.shortcut', import.meta.url),
+            ),
+          ),
+          dest: 'shortcuts',
+          rename: { stripBase: true, name: 'assets.shortcut' },
+        },
+        {
           src: normalizePath(join(pdfjsDirectory, 'legacy/build/pdf.worker.min.mjs')),
           dest: 'pdfjs',
           rename: { stripBase: true },

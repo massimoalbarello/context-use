@@ -32,10 +32,12 @@
     },
     "build:client": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/shortcuts/*.shortcut"],
       "outputs": ["dist/instance/public/**"]
     },
     "build:demo:client": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/shortcuts/*.shortcut"],
       "outputs": ["dist/demo/public/**"]
     },
     "build:faces:host": {
