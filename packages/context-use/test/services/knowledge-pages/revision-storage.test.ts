@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
+import type { SQL } from 'bun';
 import {
   applyUpdate,
   createAbsolutePositionFromRelativePosition,
@@ -10,37 +11,38 @@ import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { withRecordTestDatabase } from '../../repositories/records/database.ts';
 
+async function setupNotes(database: SQL) {
+  const ownerId = 'owner';
+  await database`
+    insert into auth_user (id, name, email, emailVerified, createdAt, updatedAt)
+    values (${ownerId}, 'Owner', 'owner@example.invalid', 1, '2026-01-01', '2026-01-01')
+  `;
+  const identity = { ownerId, readableId: 'notes' };
+  const input = { ...identity, actor: { kind: 'owner' } as const, message: 'Save notes' };
+  return { identity, input };
+}
+
 test('a short write cannot create a page and a same-size substitution cannot replace one', () =>
   withRecordTestDatabase({
     run: async ({ database, dataFolder }) => {
-      const ownerId = 'owner';
-      await database`
-        insert into auth_user (id, name, email, emailVerified, createdAt, updatedAt)
-        values (${ownerId}, 'Owner', 'owner@example.invalid', 1, '2026-01-01', '2026-01-01')
-      `;
+      const { identity, input } = await setupNotes(database);
       const storage = createLocalStorage({ dataFolder });
       const pages = new KnowledgePagesRepository(database);
       const service = new KnowledgePagesService({ pages, storage });
-      const identity = { ownerId, readableId: 'notes' };
-      const input = {
-        ownerId,
-        actor: { kind: 'owner' } as const,
-        message: 'Save notes',
-        markdown: '# Notes\n\nCafé plans.',
-      };
+      const draft = { ...input, markdown: '# Notes\n\nCafé plans.' };
       const write = storage.write.bind(storage);
       const files = () => Array.from(new Bun.Glob('**/*.md').scanSync({ cwd: dataFolder }));
       const writes = spyOn(storage, 'write');
       try {
         writes.mockImplementationOnce((...[key, file]) => write(key, file.slice(0, -1)));
-        await expect(service.create(input)).rejects.toThrow('not fully written');
+        await expect(service.create(draft)).rejects.toThrow('not fully written');
         expect(await pages.find(identity)).toBeNull();
         expect(files()).toEqual([]);
 
-        const saved = await service.create(input);
+        const saved = await service.create(draft);
         expect(saved).toMatchObject({
           state: 'saved',
-          page: { revisionNumber: 1, markdown: input.markdown },
+          page: { revisionNumber: 1, markdown: draft.markdown },
         });
         const original = await service.detail(identity);
         const originalFiles = files();
@@ -50,7 +52,6 @@ test('a short write cannot create a page and a same-size substitution cannot rep
         await expect(
           service.update({
             ...input,
-            ...identity,
             expectedRevisionNumber: 1,
             markdown: '# Notes\n\nChanged plans.',
           }),
@@ -63,67 +64,95 @@ test('a short write cannot create a page and a same-size substitution cannot rep
     },
   }));
 
-test('stored Yjs updates keep one document across restarts, line edits and full saves', () =>
+test('the page keeps one Yjs document across restarts, line edits and full saves', () =>
   withRecordTestDatabase({
     run: async ({ database, dataFolder }) => {
-      const ownerId = 'owner';
-      await database`
-        insert into auth_user (id, name, email, emailVerified, createdAt, updatedAt)
-        values (${ownerId}, 'Owner', 'owner@example.invalid', 1, '2026-01-01', '2026-01-01')
-      `;
+      const { identity, input } = await setupNotes(database);
       const open = () =>
         new KnowledgePagesService({
           pages: new KnowledgePagesRepository(database),
           storage: createLocalStorage({ dataFolder }),
         });
-      const identity = { ownerId, readableId: 'notes' };
-      const input = { ...identity, actor: { kind: 'owner' } as const, message: 'Save notes' };
       const original = '\uFEFF# Notes\n\nFirst\nKeep this.';
       const revised = original.replace('First', 'Second');
       const final = revised.replace('Second', 'Second ☕');
       const largeReplacementLength = 1_000;
       const rewritten = final.replace('Second ☕', '📌'.repeat(largeReplacementLength));
+      const pageState = async () => {
+        const [row] = await database<{ state: Uint8Array }[]>`
+          select yjs_state as state from knowledge_page
+          where owner_id = ${identity.ownerId} and readable_id = ${identity.readableId}
+        `;
+        return row!.state;
+      };
       await open().create({ ...input, markdown: original });
-      await open().update({
-        ...input,
-        expectedRevisionNumber: 1,
-        lineEdits: [{ startLine: 3, deleteCount: 1, lines: ['Second'] }],
-      });
-      await open().update({ ...input, expectedRevisionNumber: 2, markdown: final });
-      await open().update({ ...input, expectedRevisionNumber: 3, markdown: rewritten });
-
-      const states = await database<{ state: Uint8Array }[]>`
-        select yjs_state as state from knowledge_page_revision
-        where owner_id = ${ownerId} order by revision_number
-      `;
-      const snapshots = [original, revised, final, rewritten];
-      expect(states).toHaveLength(snapshots.length);
+      const initialState = await pageState();
+      const edits = [
+        {
+          change: { lineEdits: [{ startLine: 3, deleteCount: 1, lines: ['Second'] }] },
+          expected: revised,
+        },
+        { change: { markdown: final }, expected: final },
+        { change: { markdown: rewritten }, expected: rewritten },
+      ];
       const peer = new Doc();
       try {
         const text = peer.getText('markdown');
-        applyUpdate(peer, states[0]!.state);
+        applyUpdate(peer, initialState);
         expect(text.toString()).toBe(original);
         const anchor = createRelativePositionFromTypeIndex(text, original.indexOf('Keep'));
-        for (let index = 1; index < states.length; index++) {
-          const snapshot = snapshots[index]!;
-          applyUpdate(peer, states[index]!.state);
-          expect(text.toString()).toBe(snapshot);
+        for (const [index, { change, expected }] of edits.entries()) {
+          await open().update({ ...input, expectedRevisionNumber: index + 1, ...change });
+          applyUpdate(peer, await pageState());
+          expect(text.toString()).toBe(expected);
           expect(createAbsolutePositionFromRelativePosition(anchor, peer)?.index).toBe(
-            snapshot.indexOf('Keep'),
+            expected.indexOf('Keep'),
           );
         }
       } finally {
         peer.destroy();
       }
 
-      await database`update knowledge_page_revision set yjs_state = ${states[0]!.state}
-        where owner_id = ${ownerId} and revision_number = ${snapshots.length}`;
+      const revisionNumber = edits.length + 1;
+      await database`update knowledge_page set yjs_state = ${initialState}
+        where owner_id = ${identity.ownerId} and readable_id = ${identity.readableId}`;
       await expect(
-        open().update({ ...input, expectedRevisionNumber: snapshots.length, markdown: original }),
+        open().update({ ...input, expectedRevisionNumber: revisionNumber, markdown: original }),
       ).rejects.toThrow('does not match the stored revision');
-      expect(await open().detail(identity)).toMatchObject({
-        revisionNumber: snapshots.length,
-        markdown: rewritten,
+      expect(await open().detail(identity)).toMatchObject({ revisionNumber, markdown: rewritten });
+    },
+  }));
+
+test('concurrent edits commit the winning Markdown and Yjs state together', () =>
+  withRecordTestDatabase({
+    run: async ({ database, dataFolder }) => {
+      const { identity, input } = await setupNotes(database);
+      const pages = new KnowledgePagesRepository(database);
+      const service = new KnowledgePagesService({
+        pages,
+        storage: createLocalStorage({ dataFolder }),
       });
+      await service.create({ ...input, markdown: '# Notes\n\nOriginal' });
+      const results = await Promise.all(
+        ['One', 'Two'].map((line) =>
+          service.update({
+            ...input,
+            expectedRevisionNumber: 1,
+            lineEdits: [{ startLine: 3, deleteCount: 1, lines: [line] }],
+          }),
+        ),
+      );
+      expect(results).toContainEqual({ state: 'revision_conflict', currentRevisionNumber: 2 });
+      const saved = results.find((result) => result.state === 'saved');
+      expect(saved).toBeDefined();
+      const current = await pages.findForEdit(identity);
+      expect(current?.revisionNumber).toBe(2);
+      const peer = new Doc();
+      try {
+        applyUpdate(peer, current!.yjsState!);
+        expect(peer.getText('markdown').toString()).toBe(saved!.page.markdown);
+      } finally {
+        peer.destroy();
+      }
     },
   }));

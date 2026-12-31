@@ -39,7 +39,7 @@ import { replaceSearchDocument } from '../search-index.ts';
 import { type MembershipUpdate, saveMemberships } from './collections.ts';
 import { prunePageRevisions } from './revision-retention.ts';
 
-interface PageRevisionWrite {
+interface PageContentWrite {
   revisionId: string;
   ownerId: string;
   readableId: string;
@@ -79,7 +79,7 @@ export interface KnowledgePagesRepositoryContract {
     revisionNumbers: number[];
   }): Promise<StoredKnowledgePageRevision[]>;
   create(
-    input: PageRevisionWrite & { pageId: string; createdAt: string },
+    input: PageContentWrite & { pageId: string; createdAt: string },
   ): Promise<
     | { state: 'created'; page: StoredKnowledgePage }
     | { state: 'readable_id_conflict' }
@@ -94,7 +94,7 @@ export interface KnowledgePagesRepositoryContract {
     | { state: 'saved' }
   >;
   update(
-    input: PageRevisionWrite & {
+    input: PageContentWrite & {
       collections?: CollectionsPatch;
       expectedRevisionNumber: number;
       updatedAt: string;
@@ -433,7 +433,7 @@ async function insertRevision({
   resolved,
 }: {
   db: TypedSQL<Queries>;
-  input: PageRevisionWrite;
+  input: PageContentWrite;
   pageId: string;
   revisionNumber: number;
   createdAt: string;
@@ -449,12 +449,12 @@ async function insertRevision({
     insert into "knowledge_page_revision"
       ("id", "page_id", "owner_id", "revision_number", "title", "excerpt",
        "temporal_coverage", "temporal_start_ms", "temporal_end_exclusive_ms", "storage_key", "size_bytes",
-       "content_hash", "yjs_state", "author_kind",
+       "content_hash", "author_kind",
        "author_mcp_client_authorization_id", "author_name", "created_at")
     values
       (${input.revisionId}, ${pageId}, ${input.ownerId}, ${revisionNumber}, ${input.title},
        ${input.excerpt}, ${temporal?.expression ?? null}, ${temporal?.bounds.start ?? null}, ${temporal?.bounds.end ?? null},
-       ${input.storageKey}, ${input.sizeBytes}, ${input.contentHash}, ${input.yjsState},
+       ${input.storageKey}, ${input.sizeBytes}, ${input.contentHash},
        ${author.kind}, ${author.clientAuthorizationId}, ${author.name}, ${createdAt})
   `;
   await insertLinks({ db, ownerId: input.ownerId, revisionId: input.revisionId, ...resolved });
@@ -485,10 +485,10 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       const createdPages = await db.CreateKnowledgePage`
         /* @notNull id */
         insert into "knowledge_page"
-          ("id", "owner_id", "readable_id", "current_revision_id", "created_at", "updated_at")
+          ("id", "owner_id", "readable_id", "current_revision_id", "yjs_state", "created_at", "updated_at")
         values
           (${input.pageId}, ${input.ownerId}, ${input.readableId}, ${input.revisionId},
-           ${input.createdAt}, ${input.createdAt})
+           ${input.yjsState}, ${input.createdAt}, ${input.createdAt})
         on conflict ("owner_id", "readable_id") do nothing
         returning "id"
       `;
@@ -611,7 +611,9 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       });
       await db`
         update "knowledge_page"
-        set "current_revision_id" = ${input.revisionId}, "collections" = ${memberships.collections && JSON.stringify(memberships.collections)}, "updated_at" = ${input.updatedAt}
+        set "current_revision_id" = ${input.revisionId}, "yjs_state" = ${input.yjsState},
+            "collections" = ${memberships.collections && JSON.stringify(memberships.collections)},
+            "updated_at" = ${input.updatedAt}
         where "id" = ${current.id} and "owner_id" = ${input.ownerId}
       `;
       await replaceSearchDocument({
@@ -881,7 +883,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       select page."id", revision."revision_number" as "revisionNumber",
         revision."temporal_coverage" as "temporalCoverage", revision."storage_key" as "storageKey",
         revision."content_hash" as "contentHash", revision."size_bytes" as "sizeBytes",
-        revision."yjs_state" as "yjsState"
+        page."yjs_state" as "yjsState"
       from "knowledge_page" page
       join "knowledge_page_revision" revision
         on revision."id" = page."current_revision_id"

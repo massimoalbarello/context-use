@@ -1591,8 +1591,8 @@ test('page writes reject oversized Markdown and preserve legacy pages until a co
         })
       ).state,
     ).toBe('created');
-    await database`update knowledge_page_revision set yjs_state = null
-      where owner_id = ${OWNER_USER_ID} and storage_key = 'legacy.md'`;
+    await database`update knowledge_page set yjs_state = null
+      where owner_id = ${OWNER_USER_ID} and readable_id = 'legacy-account'`;
     const before = await pagesService.detail({
       ownerId: OWNER_USER_ID,
       readableId: 'legacy-account',
