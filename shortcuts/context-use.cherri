@@ -1,0 +1,144 @@
+// Build on macOS with Cherri 3.0.1 using ./build.sh
+#define name context-use
+#define version 26
+#define color darkgray
+#define glyph sliders
+#define from sharesheet
+#define inputs image, file, pdf, media
+
+#include 'actions/text'
+#include 'actions/calendar'
+#include 'actions/web'
+#include 'actions/photos'
+#include 'actions/documents'
+#include 'actions/crypto'
+#include 'actions/images'
+
+#question configuration "Connect to Context Use\n\nIn Syncs → Context Use Assets, copy the setup value for this shortcut and paste it here. It contains your private API key." ""
+
+const setup = text(configuration)
+if !setup {
+    alert("Copy your setup value from Syncs → Context Use Assets and paste it into the first Text action.")
+    stop()
+}
+const settings = getDictionary(setup)
+const address = getValue(settings, "origin")
+const secret = getValue(settings, "apiKey")
+const origin = trimWhitespace("{address}")
+const key = trimWhitespace("{secret}")
+const validOrigin = matchText('^(https://[a-zA-Z0-9.-]+|http://(localhost|127[.]0[.]0[.]1))(:[0-9]+)?$', origin)
+if !validOrigin {
+    alert("Copy the setup value from your HTTPS Context Use dashboard.")
+    stop()
+}
+const keyLength = count(key, "Characters")
+if keyLength == 0 {
+    alert("Your setup value is missing its API key. Copy it again from Context Use.")
+    stop()
+}
+
+@items = ShortcutInput
+if !@items {
+    menu "Save to Context Use" {
+        item "Choose photos":
+            @items = selectPhotos(true)
+        item "Browse files":
+            @items = selectFile(true)
+        item "Save Home Screen icon":
+            const icon = embedFile("../apps/context-use/frontend/src/assets/apple-touch-icon.png")
+            const image = base64Decode(icon)
+            const logo = setName(image, "context-use.png")
+            saveFilePrompt(logo)
+            alert("In Add to Home Screen, tap the icon, then Choose File and select context-use.png.")
+            stop()
+    }
+}
+
+const total = count(@items)
+@uploaded = 0
+for asset, index in @items {
+    const filename = getName(asset)
+    const inputTitle = prompt("Title · {index} of {total}\nWhat should we call this asset?", nil, "{filename}", false)
+    const title = trimWhitespace(inputTitle)
+    const titleLength = count(title, "Characters")
+    const name = if titleLength > 0 {
+        text("{title}")
+    } else {
+        const digest = hash(asset, "SHA256")
+        text("Asset {digest}")
+    }
+
+    // Reset on every iteration so a batch never carries a description to the next file.
+    @description = ""
+    menu "{name}" {
+        item "Save asset":
+            nothing()
+        item "Add description…":
+            const note = prompt("What would you like to remember about “{name}”?")
+            @description = trimWhitespace(note)
+    }
+
+    const extension = getFileDetail(asset, "File Extension")
+    const photo = matchText('^(heic|heif|jpe?g|png|tiff?|dng|webp|avif|gif)$', extension, false)
+    const originalDate = if photo {
+        getImageDetail(asset, "Date Taken")
+    } else {
+        getFileDetail(asset, "Creation Date")
+    }
+    const created = if originalDate {
+        getVariable(originalDate)
+    } else {
+        prompt("When was “{name}” originally created?", "Date and Time")
+    }
+    // Format Date expects a date token inside a text field. A bare attachment yields no output.
+    const timestamp = formatDate("{created}", "Custom", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    if !timestamp {
+        alert("Could not read the creation date for “{name}”. The file was not uploaded.")
+        stop()
+    }
+    const response = formRequest("{origin}/api/assets", "POST", {
+        "file": asset,
+        "name": "{name}",
+        "sourceCreatedAt": "{timestamp}",
+        "changeMessage": "Uploaded from Apple Shortcuts"
+    }, {"Authorization": "Bearer {key}"})
+
+    const result = getDictionary(response)
+    const saved = getValue(result, "readableId")
+    if saved {
+        @uploaded += 1
+        // An empty Text action still counts as a value in Shortcuts.
+        const descriptionLength = count(@description, "Characters")
+        if descriptionLength > 0 {
+            // Put the link first so even an unfinished Markdown block can't hide it.
+            const record = jsonRequest("{origin}/api/records", "POST", {
+                "source": {"kind": "asset-description", "id": "{saved}"},
+                "title": "{name}",
+                "body": "[Open asset](context-use://asset/{saved})\n\n{@description}",
+                "sourceCreatedAt": "{timestamp}",
+                "changeMessage": "Added an asset description from Apple Shortcuts"
+            }, {"Authorization": "Bearer {key}"})
+            const linked = getValue(getDictionary(record), "readableId")
+            if !linked {
+                show("“{name}” was uploaded, but the description was not confirmed. Keep a copy of your text.\n\n{@description}")
+            }
+        }
+    } else {
+        const conflict = getValue(result, "nameConflict")
+        if conflict {
+            alert("Skipped “{name}”. This title is in use. Share it again with a different title.")
+        } else {
+            const reason = getValue(result, "error")
+            if reason {
+                alert("Could not save “{name}”.\n\n{reason}")
+            } else {
+                alert("Could not confirm the upload of “{name}”. Check your connection and your Assets list before retrying.")
+            }
+            stop()
+        }
+    }
+    nothing()
+}
+if @uploaded > 0 {
+    showNotification("Saved {@uploaded} of {total} to Assets", "Context Use", false)
+}

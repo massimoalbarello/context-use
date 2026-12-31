@@ -31,11 +31,13 @@ function validateName({ value }: { value: string }): string | undefined {
 }
 
 export function CreateApiKeyForm({
+  defaultName = '',
   pending,
   error,
   onSubmit,
   onCancel,
 }: {
+  defaultName?: string;
   pending: boolean;
   error: Error | null;
   onSubmit: (name: string) => void;
@@ -43,7 +45,7 @@ export function CreateApiKeyForm({
 }) {
   const nameInputId = useId();
   const form = useForm({
-    defaultValues: { name: '' },
+    defaultValues: { name: defaultName },
     validationLogic: submitThenChangeValidation,
     onSubmit: ({ value }) => onSubmit(value.name.trim()),
   });
