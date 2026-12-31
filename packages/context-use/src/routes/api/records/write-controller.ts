@@ -4,6 +4,7 @@ import { InvalidRecordAssetError } from '#backend/models/records/assets.ts';
 import {
   RecordInputSchema,
   RecordPublicationConflictError,
+  RecordSourceSchema,
   type RecordWriteResult,
 } from '#backend/models/records/model.ts';
 import { authenticateApiKey } from '#backend/routes/api/api-keys/authenticate.ts';
@@ -12,6 +13,16 @@ import { changeMessagePlugin } from '#backend/routes/api/change-message.ts';
 import { withChangeMessage } from '#backend/routes/change-message.ts';
 import type { ApiKeyAuthenticationContract } from '#backend/services/api-keys/service.ts';
 import type { RecordsIngestionContract } from '#backend/services/records/service.ts';
+
+const WriteRecordBodySchema = withChangeMessage(
+  RecordInputSchema.extend({
+    source: RecordSourceSchema.extend({
+      provider: RecordSourceSchema.shape.provider
+        .optional()
+        .describe('Defaults to the authenticated API key name when omitted.'),
+    }),
+  }),
+);
 
 export function createRecordWriteController({
   recordsService,
@@ -32,12 +43,15 @@ export function createRecordWriteController({
     .post(
       '/records',
       async ({ body, principal, status }) => {
-        const { changeMessage, ...record } = body;
+        const { changeMessage, source, ...record } = body;
         let result: RecordWriteResult;
         try {
           result = await recordsService.upsert({
             ownerId: principal.ownerId,
-            record,
+            record: {
+              ...record,
+              source: { ...source, provider: source.provider ?? principal.name },
+            },
             change: {
               clientName: principal.name,
               message: changeMessage,
@@ -62,7 +76,7 @@ export function createRecordWriteController({
       },
       {
         changeMessage: true,
-        body: withChangeMessage(RecordInputSchema),
+        body: WriteRecordBodySchema,
         response: {
           [StatusMap.OK]: t.Object({
             state: t.Union([

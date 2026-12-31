@@ -1,8 +1,8 @@
 // Build on macOS with Cherri 3.0.1: cherri "Context Use Assets.cherri" --share=anyone
 #define name Context Use Assets
 #define version 26
-#define color orange
-#define glyph threeDSquareStack
+#define color darkgray
+#define glyph sliders
 #define from sharesheet
 #define inputs image, file, pdf, media
 
@@ -14,7 +14,7 @@
 #include 'actions/web'
 
 #question instance "Where do you use Context Use?\n\nEnter your HTTPS address, such as https://context.example.com. Files can include location metadata." ""
-#question credential "Connect your account\n\nPaste a key from Settings → API keys. Anyone who can edit this shortcut can see the key. Keep your copy private." ""
+#question credential "Connect your account\n\nPaste a key from Settings → API keys. Its name appears as the provider on description records. Keep your configured shortcut private." ""
 
 const address = text(instance)
 const secret = text(credential)
@@ -37,6 +37,13 @@ if !@items {
             @items = selectPhotos(true)
         item "Browse files":
             @items = selectFile(true)
+        item "Save Home Screen icon":
+            const icon = embedFile("../apps/context-use/frontend/src/assets/apple-touch-icon.png")
+            const image = base64Decode(icon)
+            const logo = setName(image, "Context Use.png")
+            saveFilePrompt(logo)
+            alert("In Add to Home Screen, tap the icon, then Choose File and select Context Use.png.")
+            stop()
     }
 }
 
@@ -95,7 +102,7 @@ for asset, index in @items {
         if @description {
             // Put the link first so even an unfinished Markdown block can't hide it.
             const record = jsonRequest("{origin}/api/records", "POST", {
-                "source": {"provider": "apple-shortcuts", "kind": "asset", "id": "{saved}"},
+                "source": {"kind": "asset", "id": "{saved}"},
                 "title": "{name}",
                 "body": "[Open asset](context-use://asset/{saved})\n\n{@description}",
                 "sourceCreatedAt": "{timestamp}",
