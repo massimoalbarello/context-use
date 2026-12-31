@@ -248,6 +248,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
         'list_knowledge_pages',
         'read_knowledge_page',
         'update_knowledge_page',
+        'save_knowledge_page_draft',
         'archive_knowledge_page',
         'show_resource',
         'read_record',
@@ -350,9 +351,9 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
           createPageInput.required.includes('temporalCoverage'),
       ).toBe(false);
       const updatePageTool = tools.find(({ name }) => name === 'update_knowledge_page');
-      expect(updatePageTool?.description).toStartWith(
-        'Create a new revision of one knowledge page or update its private collection properties.',
-      );
+      expect(updatePageTool?.inputSchema.properties).not.toHaveProperty('expectedRevisionNumber');
+      expect(updatePageTool?.inputSchema.properties).not.toHaveProperty('markdown');
+      expect(updatePageTool?.inputSchema.properties).toHaveProperty('edits');
       expect(updatePageTool?.description).toContain(
         'Updating a public page requires explicit user confirmation',
       );
@@ -406,6 +407,7 @@ test('MCP publishes typed tools with accurate safety annotations and no private 
       const gatedTools = new Set([
         'create_knowledge_page',
         'update_knowledge_page',
+        'save_knowledge_page_draft',
         'archive_knowledge_page',
       ]);
       for (const tool of tools) {
@@ -432,6 +434,7 @@ test('only show_resource exposes the self-contained MCP app without owner data i
         (tool) => tool._meta?.ui || tool._meta?.[RESOURCE_URI_META_KEY],
       );
       expect(appTools).toMatchObject([
+        { name: 'save_knowledge_page_draft', _meta: { ui: { visibility: ['app'] } } },
         {
           name: 'show_resource',
           _meta: { ui: { resourceUri: uri }, [RESOURCE_URI_META_KEY]: uri },
@@ -873,8 +876,7 @@ test('page mutations require a current guide version without transport state or 
       arguments: {
         changeMessage: 'Updated test context',
         address: 'context-use://page/growth-playbook',
-        expectedRevisionNumber: 2,
-        markdown: page.markdown,
+        edits: [{ oldText: 'feedback', newText: 'review' }],
       },
     },
     {
@@ -978,9 +980,8 @@ test('successful create and update tools return only newly needed coordinates an
         arguments: {
           changeMessage: 'Updated test context',
           address: 'context-use://page/growth-playbook',
-          expectedRevisionNumber: 1,
+          edits: [{ oldText: 'feedback', newText: 'review' }],
           guide_version,
-          markdown: page.markdown,
         },
       });
       expect(updatedPage.structuredContent).toEqual({ revisionNumber: 2 });
@@ -1322,7 +1323,7 @@ test('MCP mutation outcomes retain duplicate retries and stale revision conflict
       expect(allowDuplicateValues).toEqual([undefined, true]);
 
       const stale = await client.callTool({
-        name: 'update_knowledge_page',
+        name: 'save_knowledge_page_draft',
         arguments: {
           changeMessage: 'Updated test context',
           address: 'context-use://page/growth-playbook',
@@ -1480,8 +1481,8 @@ async function seedMcpAuthorization(database: SQL): Promise<void> {
   `;
 }
 
-test('MCP edits numbered lines as one guarded revision and keeps the original Markdown', async () => {
-  const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-page-line-edits-'));
+test('MCP applies exact edits without revision input and rejects stale or ambiguous targets atomically', async () => {
+  const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-page-text-edits-'));
   const database = await createSqliteDatabase({ dataFolder });
   try {
     await runMigrations({ db: database });
@@ -1504,43 +1505,33 @@ test('MCP edits numbered lines as one guarded revision and keeps the original Ma
       pagesService,
       run: async (client) => {
         const address = 'context-use://page/plans';
-        const numbered = await client.callTool({
-          name: 'read_knowledge_page',
-          arguments: { address, lineNumbers: true },
-        });
-        expect(numbered.structuredContent).toMatchObject({
-          markdown: '1|# Plans\n2|\n3|Monday\n4|Obsolete\n5|Friday\n',
-          revisionNumber: 1,
-        });
         const guide_version = await readHypermediaCurationGuideVersion(client);
         const update = (input: Record<string, unknown>) =>
           client.callTool({
             name: 'update_knowledge_page',
             arguments: { address, guide_version, changeMessage: 'Revise the schedule', ...input },
           });
-        const lineEdits = [
-          { startLine: 3, deleteCount: 1, lines: ['Tuesday', 'Wednesday'] },
-          { startLine: 4, deleteCount: 1, lines: [] },
-          { startLine: 5, deleteCount: 0, lines: ['Thursday'] },
+        const edits = [
+          { oldText: 'Monday', newText: 'Tuesday\nWednesday' },
+          { oldText: 'Obsolete\n', newText: '' },
+          { oldText: 'Friday', newText: 'Thursday\nFriday' },
         ];
-        const batch = { lineEdits, expectedRevisionNumber: 1 };
-        expect(errorCode(await update({ lineEdits }))).toBe('invalid_update');
-        expect(errorCode(await update({ ...batch, markdown }))).toBe('invalid_update');
-        for (const invalid of [
-          [],
-          [{ startLine: 0, deleteCount: 1, lines: [] }],
-          [{ startLine: 1, deleteCount: 1, lines: ['a\nb'] }],
-        ]) {
-          expect((await update({ ...batch, lineEdits: invalid })).isError).toBe(true);
+        for (const invalid of [[], [{ oldText: '', newText: 'new' }], [{ oldText: 'Monday' }]]) {
+          expect((await update({ edits: invalid })).isError).toBe(true);
         }
-        const removeTitle = { startLine: 1, deleteCount: 1, lines: [] };
-        expect(errorCode(await update({ ...batch, lineEdits: [...lineEdits, removeTitle] }))).toBe(
-          'invalid_markdown',
-        );
-        const updated = await update(batch);
+        expect((await update({ edits, markdown })).isError).toBe(true);
+        expect((await update({ edits, expectedRevisionNumber: 1 })).isError).toBe(true);
+        const ambiguous = await update({ edits: [edits[1], { oldText: 'day', newText: 'time' }] });
+        expect(ambiguous.structuredContent).toMatchObject({
+          error: { code: 'invalid_update', message: expect.stringContaining('surrounding text') },
+        });
+        expect(
+          errorCode(await update({ edits: [...edits, { oldText: '# Plans', newText: '' }] })),
+        ).toBe('invalid_markdown');
+        const updated = await update({ edits });
         expect(updated.structuredContent).toEqual({ revisionNumber: 2 });
-        expect((await update(batch)).structuredContent).toMatchObject({
-          error: { code: 'revision_conflict', currentRevisionNumber: 2 },
+        expect((await update({ edits })).structuredContent).toMatchObject({
+          error: { code: 'invalid_update', message: expect.stringContaining('Reread') },
         });
         const raw = await client.callTool({ name: 'read_knowledge_page', arguments: { address } });
         expect(raw.structuredContent).toMatchObject({
@@ -1612,8 +1603,9 @@ test('page writes reject oversized Markdown and preserve legacy pages until a co
             arguments: {
               guide_version,
               changeMessage: 'Attempt an oversized revision',
-              markdown: legacyMarkdown,
-              ...(name === 'update_knowledge_page' ? { address, expectedRevisionNumber: 1 } : {}),
+              ...(name === 'update_knowledge_page'
+                ? { address, edits: [{ oldText: 'Legacy', newText: 'Legacy notes' }] }
+                : { markdown: legacyMarkdown }),
             },
           });
           expect(result.isError).toBe(true);
@@ -1650,10 +1642,14 @@ test('page writes reject oversized Markdown and preserve legacy pages until a co
           arguments: {
             guide_version,
             address,
-            expectedRevisionNumber: 1,
             changeMessage: 'Replace the legacy account with a connected overview',
-            markdown:
-              '# Legacy account\n\nSee the [focused subject](context-use://page/focused-subject).',
+            edits: [
+              {
+                oldText: legacyMarkdown,
+                newText:
+                  '# Legacy account\n\nSee the [focused subject](context-use://page/focused-subject).',
+              },
+            ],
           },
         });
         expect(updated.isError).not.toBe(true);
@@ -1732,9 +1728,13 @@ test('knowledge page revisions durably snapshot the acting MCP client authorizat
           arguments: {
             changeMessage: 'Updated test context',
             address,
-            expectedRevisionNumber: 1,
             guide_version,
-            markdown: '# MCP notes\n\nUpdated by the renamed research agent.',
+            edits: [
+              {
+                oldText: 'Created by the research agent.',
+                newText: 'Updated by the renamed research agent.',
+              },
+            ],
           },
         });
         expect(updated.isError).not.toBe(true);

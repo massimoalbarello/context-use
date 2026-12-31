@@ -384,7 +384,7 @@ test('file deletion failure survives restart and an identical save retries clean
       ...context.identity,
       actor: { kind: 'owner' } as const,
       message: 'Save notes',
-      lineEdits: [{ startLine: 3, deleteCount: 1, lines: ['Latest content.'] }],
+      edits: [{ oldText: 'Version 15.', newText: 'Latest content.' }],
       expectedRevisionNumber: current.revisionNumber,
     };
     expect(await service.update(input)).toMatchObject({
@@ -399,7 +399,11 @@ test('file deletion failure survives restart and an identical save retries clean
       storage: context.storage,
     });
     expect(
-      await restarted.update({ ...input, expectedRevisionNumber: NEXT_REVISION }),
+      await restarted.update({
+        ...input,
+        edits: [{ oldText: 'Latest content.', newText: 'Latest content.' }],
+        expectedRevisionNumber: NEXT_REVISION,
+      }),
     ).toMatchObject({ state: 'saved', page: { revisionNumber: NEXT_REVISION } });
     expect(await context.pending({ pageId: current.id })).toEqual([]);
     expect(await context.storage.exists(old.storageKey)).toBe(false);

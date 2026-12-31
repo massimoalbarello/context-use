@@ -279,7 +279,7 @@ export function startModel() {
     const priorPage = results.flatMap((message) => {
       try {
         const page = z
-          .object({ markdown: z.string(), revisionNumber: z.number() })
+          .object({ markdown: z.string() })
           .safeParse(JSON.parse(String(message.content)));
         return page.success ? [page.data] : [];
       } catch {
@@ -289,12 +289,11 @@ export function startModel() {
     const original =
       priorPage?.markdown ??
       '# Exhibition visit\n\n[Rowan](context-use://entity/rowan) plans to visit [Mira](context-use://entity/mira)’s exhibition on 20 June 2030 and buy admission at the door. Source: the supplied conversation; this is a plan, not a completed visit.';
-    const markdown =
-      original +
-      assets
-        .filter((asset) => !original.includes(asset.address))
-        .map((asset) => `\n\n[${asset.name}](${asset.address})`)
-        .join('');
+    const links = assets
+      .filter((asset) => !original.includes(asset.address))
+      .map((asset) => `\n\n[${asset.name}](${asset.address})`)
+      .join('');
+    const anchor = original.split('\n').at(-1)!;
     const steps = [
       { name: 'read_hypermedia_curation_guide', arguments: {} },
       { name: 'search_hypermedia', arguments: { query: 'exhibition' } },
@@ -322,8 +321,7 @@ export function startModel() {
                       changeMessage: 'Incorporated facts learned from the conversation',
                       guide_version: guide,
                       address: 'context-use://page/exhibition-visit',
-                      expectedRevisionNumber: priorPage?.revisionNumber,
-                      markdown,
+                      edits: [{ oldText: anchor, newText: anchor + links }],
                     },
                   },
                 ]
@@ -335,7 +333,7 @@ export function startModel() {
               arguments: {
                 changeMessage: 'Incorporated facts learned from the conversation',
                 guide_version: guide,
-                markdown,
+                markdown: original + links,
               },
             },
           ]),

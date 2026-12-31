@@ -64,7 +64,7 @@ test('a short write cannot create a page and a same-size substitution cannot rep
     },
   }));
 
-test('the page keeps one Yjs document across restarts, line edits and full saves', () =>
+test('the page keeps one Yjs document across restarts, text edits and full saves', () =>
   withRecordTestDatabase({
     run: async ({ database, dataFolder }) => {
       const { identity, input } = await setupNotes(database);
@@ -89,7 +89,7 @@ test('the page keeps one Yjs document across restarts, line edits and full saves
       const initialState = await pageState();
       const edits = [
         {
-          change: { lineEdits: [{ startLine: 3, deleteCount: 1, lines: ['Second'] }] },
+          change: { edits: [{ oldText: 'First', newText: 'Second' }] },
           expected: revised,
         },
         { change: { markdown: final }, expected: final },
@@ -123,7 +123,7 @@ test('the page keeps one Yjs document across restarts, line edits and full saves
     },
   }));
 
-test('concurrent edits commit the winning Markdown and Yjs state together', () =>
+test('independent edits merge while competing replacements cannot overwrite each other', () =>
   withRecordTestDatabase({
     run: async ({ database, dataFolder }) => {
       const { identity, input } = await setupNotes(database);
@@ -132,27 +132,78 @@ test('concurrent edits commit the winning Markdown and Yjs state together', () =
         pages,
         storage: createLocalStorage({ dataFolder }),
       });
-      await service.create({ ...input, markdown: '# Notes\n\nOriginal' });
+      const markdown = '# Notes\n\nMonday is open. Friday is booked.';
+      await service.create({ ...input, markdown });
+      const edit = (change: { oldText: string; newText: string }) =>
+        service.update({ ...input, edits: [change] });
+      const independent = await Promise.all([
+        edit({ oldText: 'Monday', newText: 'Wednesday' }),
+        edit({ oldText: 'booked', newText: 'open' }),
+      ]);
+      expect(independent.map((result) => result.state)).toEqual(['saved', 'saved']);
+      expect(await service.detail(identity)).toMatchObject({
+        markdown: '# Notes\n\nWednesday is open. Friday is open.',
+        revisionNumber: 3,
+      });
       const results = await Promise.all(
-        ['One', 'Two'].map((line) =>
-          service.update({
-            ...input,
-            expectedRevisionNumber: 1,
-            lineEdits: [{ startLine: 3, deleteCount: 1, lines: [line] }],
-          }),
-        ),
+        ['Thursday', 'Saturday'].map((newText) => edit({ oldText: 'Friday', newText })),
       );
-      expect(results).toContainEqual({ state: 'revision_conflict', currentRevisionNumber: 2 });
+      expect(results.find((result) => result.state === 'invalid_update')).toMatchObject({
+        message: expect.stringContaining('Reread'),
+      });
       const saved = results.find((result) => result.state === 'saved');
       expect(saved).toBeDefined();
       const current = await pages.findForEdit(identity);
-      expect(current?.revisionNumber).toBe(2);
+      expect(current).toMatchObject({ revisionNumber: 4 });
       const peer = new Doc();
       try {
         applyUpdate(peer, current!.yjsState!);
         expect(peer.getText('markdown').toString()).toBe(saved!.page.markdown);
       } finally {
         peer.destroy();
+      }
+    },
+  }));
+
+test('a concurrent time coverage change blocks a conflicting date and its text edits together', () =>
+  withRecordTestDatabase({
+    run: async ({ database, dataFolder }) => {
+      const { identity, input } = await setupNotes(database);
+      const storage = createLocalStorage({ dataFolder });
+      const service = new KnowledgePagesService({
+        pages: new KnowledgePagesRepository(database),
+        storage,
+      });
+      await service.create({ ...input, markdown: '# Notes\n\nMonday in Paris.' });
+      const write = storage.write.bind(storage);
+      const writes = spyOn(storage, 'write');
+      try {
+        writes.mockImplementationOnce(async (...args) => {
+          const concurrent = await service.update({
+            ...input,
+            edits: [{ oldText: 'Paris', newText: 'Rome' }],
+            temporalCoverage: '2026',
+          });
+          expect(concurrent.state).toBe('saved');
+          return write(...args);
+        });
+        expect(
+          await service.update({
+            ...input,
+            edits: [{ oldText: 'Monday', newText: 'Friday' }],
+            temporalCoverage: '2027',
+          }),
+        ).toMatchObject({
+          state: 'invalid_update',
+          message: expect.stringContaining('Time coverage'),
+        });
+        expect(await service.detail(identity)).toMatchObject({
+          markdown: '# Notes\n\nMonday in Rome.',
+          temporalCoverage: '2026',
+          revisionNumber: 2,
+        });
+      } finally {
+        writes.mockRestore();
       }
     },
   }));

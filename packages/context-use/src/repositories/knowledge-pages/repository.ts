@@ -56,7 +56,7 @@ interface PageContentWrite {
   message: string;
 }
 
-type PageEditSource = StoredKnowledgePageRevision & {
+export type PageEditSource = StoredKnowledgePageRevision & {
   id: string;
   yjsState: Uint8Array | null;
 };

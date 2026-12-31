@@ -238,7 +238,7 @@ export class McpAppClient {
     changeMessage,
   }: CreatePageVariables & { page: Page }) {
     const result = await this.call({
-      name: 'update_knowledge_page',
+      name: 'save_knowledge_page_draft',
       args: {
         address: page.address,
         expectedRevisionNumber: page.revisionNumber,

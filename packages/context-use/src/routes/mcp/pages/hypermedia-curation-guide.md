@@ -91,14 +91,14 @@ Use `layout=half` for two columns or `layout=third` for three; rows stack on nar
 Blank lines separate rows. Sizes: `size=small`, `size=medium`, `size=large` (full-width default).
 Alignment: `align=left`, `align=center`, `align=right`. Combine hints as `{size=medium align=center}`.
 
-## Revision safeguards
+## Editing safeguards
 
 Public and private pages are equally suitable for reading. Prefer writing to private pages,
 reusing an existing page when it fits. Only modify a public page with the user's explicit
 confirmation of the proposed edit; existing explicit confirmation counts.
 
-Before editing, call `read_knowledge_page` with `lineNumbers` enabled. Prefer `lineEdits` for focused changes.
-Preserve unrelated and owner-authored content. On revision conflict, reread and reconcile.
+Before editing, call `read_knowledge_page`. Match a unique passage in `oldText` and supply `newText`.
+Preserve unrelated and owner-authored content. If the passage changed, reread and reconcile.
 When restructuring, connect replacement accounts and review inbound references before revising
 sources or archiving. Archive only material that should leave the active graph, after a
 user-informed decision. Explain reference blockers; never edit or archive a cascade to force success.

@@ -1075,10 +1075,13 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
         method: 'PUT',
         path: '/pages/operating-rhythm',
         body: {
-          expectedRevisionNumber: 1,
           temporalCoverage: null,
-          lineEdits: [
-            { startLine: 3, deleteCount: 1, lines: ['Review the feedback system every Friday.'] },
+          edits: [
+            {
+              oldText:
+                '[Temporal subject](context-use://entity/temporal-subject) uses the [feedback loop](context-use://page/growth-playbook#feedback-loop)',
+              newText: 'Review the feedback system',
+            },
           ],
         },
       }),

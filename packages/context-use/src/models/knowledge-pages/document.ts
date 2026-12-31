@@ -1,7 +1,7 @@
 import { diffChars } from 'diff';
 import { simpleDiffString } from 'lib0/diff';
 import { applyUpdate, Doc, encodeStateAsUpdate, type Text } from 'yjs';
-import { applyPageLineEdits, type PageLineEdits } from './line-edits.ts';
+import { locatePageEdits, type PageTextEdits } from './text-edits.ts';
 
 const MAX_CHARACTER_EDITS = 512;
 
@@ -39,14 +39,56 @@ function replaceMarkdown({ text, markdown }: { text: Text; markdown: string }) {
   }
 }
 
+function applyTextEdits({
+  doc,
+  markdown,
+  edits,
+  pendingState,
+}: {
+  doc: Doc;
+  markdown: string;
+  edits: PageTextEdits;
+  pendingState?: Uint8Array;
+}) {
+  const text = doc.getText('markdown');
+  const matches = locatePageEdits({ markdown, edits });
+  if ('message' in matches) {
+    return matches;
+  }
+  if (pendingState) {
+    // Yjs converges even when writers replace the same passage. Only accept a merge
+    // that produces the exact requested edits and leaves all other text untouched.
+    applyUpdate(doc, pendingState);
+    let expected = markdown;
+    for (const { start, end, newText } of matches) {
+      expected = expected.slice(0, start) + newText + expected.slice(end);
+    }
+    if (text.toString() !== expected) {
+      return {
+        message: 'The target changed during this edit. Reread the page and reconcile the passage.',
+      };
+    }
+  } else {
+    doc.transact(() => {
+      for (const { start, oldText, newText } of matches) {
+        const change = simpleDiffString(oldText, newText);
+        text.delete(start + change.index, change.remove);
+        text.insert(start + change.index, change.insert);
+      }
+    });
+  }
+}
+
 export function editPageDocument({
   markdown,
   yjsState,
   content,
+  pendingState,
 }: {
   markdown: string;
   yjsState: Uint8Array | null;
-  content: string | PageLineEdits;
+  content: string | PageTextEdits;
+  pendingState?: Uint8Array;
 }) {
   const doc = new Doc();
   try {
@@ -59,13 +101,13 @@ export function editPageDocument({
         throw new Error('Knowledge page Yjs state does not match the stored revision');
       }
     }
-    const error = doc.transact(() =>
-      typeof content === 'string'
-        ? replaceMarkdown({ text, markdown: content })
-        : applyPageLineEdits({ text, edits: content }),
-    );
-    if (error) {
-      return error;
+    if (typeof content === 'string') {
+      doc.transact(() => replaceMarkdown({ text, markdown: content }));
+    } else {
+      const error = applyTextEdits({ doc, markdown, edits: content, pendingState });
+      if (error) {
+        return error;
+      }
     }
     return { markdown: text.toString(), yjsState: encodeStateAsUpdate(doc) };
   } finally {

@@ -51,7 +51,12 @@ export function createContextUseMcpServer({
   registerEntityTools({ server, principal, entitiesService, profilesService });
   registerHypermediaRetrievalTools({ server, principal, retrievalService });
   registerCollectionTools({ server, principal, collectionsService, pagesService });
-  registerKnowledgePageTools({ server, principal, pagesService });
+  registerKnowledgePageTools({
+    server,
+    principal,
+    pagesService,
+    enableAppEditor: Boolean(registerMcpApp),
+  });
   registerMcpApp?.({ server, instanceOrigin });
   registerRecordTools({ server, principal, recordsService });
   return server;
