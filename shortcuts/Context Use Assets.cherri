@@ -1,0 +1,97 @@
+// Build on macOS with Cherri 3.0.1: cherri "Context Use Assets.cherri" --share=anyone
+#define name Context Use Assets
+#define version 26
+#define color blue
+#define glyph photoStack
+#define from sharesheet
+#define inputs image, file, pdf, media
+
+#include 'actions/text'
+#include 'actions/photos'
+#include 'actions/documents'
+#include 'actions/crypto'
+#include 'actions/images'
+#include 'actions/web'
+
+#question instance "Enter your trusted Context Use instance URL, e.g. https://context.example.com. Shared files may include location and other metadata." ""
+#question credential "Paste a dedicated API key from Settings → API keys. Anyone who can edit this shortcut can see the key. Keep your configured copy private." ""
+
+const address = text(instance)
+const secret = text(credential)
+const origin = replaceText('/+$', "", trimWhitespace(address), true, true)
+const key = trimWhitespace(secret)
+const validOrigin = matchText('^https://[a-zA-Z0-9.-]+(:[0-9]+)?$', origin)
+if !validOrigin {
+    alert("Enter an HTTPS instance URL without a path in the first Text action.")
+    stop()
+}
+if !key {
+    alert("Paste your Context Use API key in the second Text action.")
+    stop()
+}
+
+@items = ShortcutInput
+if !@items {
+    menu "Add to Context Use" {
+        item "Photos":
+            @items = selectPhotos(true)
+        item "Files":
+            @items = selectFile(true)
+    }
+}
+
+@uploaded = 0
+for asset, index in @items {
+    const filename = getName(asset)
+    const inputTitle = prompt("Asset title for item {index} (up to 160 characters)", nil, "{filename}", false)
+    const title = trimWhitespace(inputTitle)
+    const name = if title {
+        text("{title}")
+    } else {
+        const digest = hash(asset, "SHA256")
+        text("Asset {digest}")
+    }
+
+    const extension = getFileDetail(asset, "File Extension")
+    const photo = matchText('^(heic|heif|jpe?g|png|tiff?|dng|webp|avif|gif)$', extension, false)
+    const originalDate = if photo {
+        getImageDetail(asset, "Date Taken")
+    } else {
+        getFileDetail(asset, "Creation Date")
+    }
+    const created = if originalDate {
+        getVariable(originalDate)
+    } else {
+        prompt("When was “{name}” originally created?", "Date and Time")
+    }
+    // Keep the native date value until formatting so seconds and the UTC offset survive.
+    const timestamp = rawAction("is.workflow.actions.format.date", {
+        "WFDate": created,
+        "WFDateFormatStyle": "Custom",
+        "WFDateFormat": "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
+    })
+    const response = formRequest("{origin}/api/assets", "POST", {
+        "file": asset,
+        "name": "{name}",
+        "sourceCreatedAt": "{timestamp}",
+        "changeMessage": "Uploaded from Apple Shortcuts"
+    }, {"Authorization": "Bearer {key}"})
+
+    const result = getDictionary(response)
+    const saved = getValue(result, "readableId")
+    if saved {
+        @uploaded += 1
+    } else {
+        const conflict = getValue(result, "nameConflict")
+        if conflict {
+            alert("Skipped “{name}”. This title is in use. Share it again with a different title.")
+        } else {
+            alert("Could not save “{name}”. Check the instance, key, title and file size (100 MB maximum).")
+            stop()
+        }
+    }
+    nothing()
+}
+if @uploaded > 0 {
+    showNotification("Uploaded to Assets · {@uploaded}", "Context Use", false)
+}
