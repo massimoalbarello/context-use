@@ -6,6 +6,7 @@ import {
   RecordPublicationConflictError,
   type RecordWriteResult,
 } from '#backend/models/records/model.ts';
+import { authenticateApiKey } from '#backend/routes/api/api-keys/authenticate.ts';
 import { API_KEY_SECURITY_SCHEME } from '#backend/routes/api/api-keys/model.ts';
 import { changeMessagePlugin } from '#backend/routes/api/change-message.ts';
 import { withChangeMessage } from '#backend/routes/change-message.ts';
@@ -22,10 +23,7 @@ export function createRecordWriteController({
   return new Elysia()
     .use(changeMessagePlugin)
     .resolve(async ({ request, status }) => {
-      const header = request.headers.get('authorization');
-      const principal = header?.startsWith('Bearer ')
-        ? await apiKeysService.authenticate({ apiKey: header.slice('Bearer '.length) })
-        : null;
+      const principal = await authenticateApiKey({ request, apiKeysService });
       if (!principal) {
         return status(StatusMap.Unauthorized, { error: 'Unauthorized' });
       }

@@ -90,11 +90,11 @@ export function CreateApiKeyForm({
 
 export function NewApiKeyCredential({
   created,
-  recordEndpoint,
+  origin,
   onDone,
 }: {
   created: CreatedApiKey;
-  recordEndpoint: string;
+  origin: string;
   onDone: () => void;
 }) {
   return (
@@ -106,7 +106,8 @@ export function NewApiKeyCredential({
             Copy these now. The API key won’t be shown again.
           </p>
         </div>
-        <CopyableValue label="Record endpoint" value={recordEndpoint} />
+        <CopyableValue label="Record endpoint" value={`${origin}/api/records`} />
+        <CopyableValue label="Asset endpoint" value={`${origin}/api/assets`} />
         <CopyableValue label="API key" value={created.apiKey} />
         <div>
           <Button type="button" size="lg" onClick={onDone}>
@@ -170,7 +171,7 @@ function RevokeApiKeyAction({
 export function ApiKeySettings({
   keys,
   created,
-  recordEndpoint,
+  origin,
   creating,
   createError,
   revokingReadableId,
@@ -181,7 +182,7 @@ export function ApiKeySettings({
 }: {
   keys: ApiKey[];
   created: CreatedApiKey | undefined;
-  recordEndpoint: string;
+  origin: string;
   creating: boolean;
   createError: Error | null;
   revokingReadableId: string | null;
@@ -221,11 +222,7 @@ export function ApiKeySettings({
           )}
         </div>
         {created ? (
-          <NewApiKeyCredential
-            created={created}
-            recordEndpoint={recordEndpoint}
-            onDone={closeCreation}
-          />
+          <NewApiKeyCredential created={created} origin={origin} onDone={closeCreation} />
         ) : adding ? (
           <CreateApiKeyForm
             pending={creating}

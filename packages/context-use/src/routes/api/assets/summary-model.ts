@@ -13,6 +13,7 @@ export const AssetSummarySchema = t.Object({
   mediaType: t.String(),
   extension: t.Nullable(t.String()),
   sizeBytes: t.Integer({ minimum: 1, maximum: MAX_ASSET_BYTES }),
+  sourceCreatedAt: t.Nullable(t.Date()),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 });
@@ -26,6 +27,7 @@ export function assetSummaryResponse(asset: AssetSummary) {
     mediaType: asset.mediaType,
     extension: asset.extension,
     sizeBytes: asset.sizeBytes,
+    sourceCreatedAt: asset.sourceCreatedAt ? new Date(asset.sourceCreatedAt) : null,
     createdAt: new Date(asset.createdAt),
     updatedAt: new Date(asset.updatedAt),
   };

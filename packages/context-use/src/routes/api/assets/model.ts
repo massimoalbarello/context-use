@@ -1,4 +1,5 @@
 import { t } from 'elysia';
+import { z } from 'zod';
 import type { Asset, AssetSummary, AssetUsage } from '#backend/models/assets/model.ts';
 import { MAX_ASSET_BYTES, MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
 import type { ResourceMemberships } from '#backend/models/collections/membership.ts';
@@ -104,6 +105,9 @@ export const AssetListQuerySchema = t.Object({
 export const CreateAssetBodySchema = t.Object({
   name: t.String({ minLength: 1, maxLength: MAX_ASSET_NAME_LENGTH }),
   file: t.File({ minSize: 1, maxSize: MAX_ASSET_BYTES }),
+  sourceCreatedAt: t.Optional(
+    t.String(z.toJSONSchema(z.iso.datetime({ offset: true }), { io: 'input' })),
+  ),
   allowDuplicate: t.Optional(t.Boolean()),
 });
 

@@ -16,7 +16,7 @@ import { Badge } from '../ui/badge';
 
 type AssetName = Pick<AssetSummary, 'readableId' | 'name'>;
 type AssetIdentity = Pick<AssetSummary, 'readableId' | 'name' | 'mediaType' | 'extension'> &
-  Partial<Pick<AssetSummary, 'archivedAt' | 'publishedAt' | 'sizeBytes'>>;
+  Partial<Pick<AssetSummary, 'archivedAt' | 'publishedAt' | 'sizeBytes' | 'sourceCreatedAt'>>;
 
 type AssetLinkProps =
   | { asset: AssetName; presentation: 'inline'; active?: never; children?: ReactNode }
@@ -50,6 +50,14 @@ export function AssetCardContent({
       <span className="grid min-w-0 flex-1 gap-0.5">
         <strong className="truncate font-semibold text-sm">{asset.name}</strong>
         <small className="truncate text-muted-foreground text-xs">
+          {asset.sourceCreatedAt && (
+            <>
+              <time dateTime={asset.sourceCreatedAt.toISOString()}>
+                {asset.sourceCreatedAt.toLocaleDateString()}
+              </time>{' '}
+              ·{' '}
+            </>
+          )}
           {assetTypeLabel(asset)}
           {asset.sizeBytes != null && ` · ${formatAssetSize(asset.sizeBytes)}`}
         </small>

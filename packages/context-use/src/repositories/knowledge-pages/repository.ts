@@ -1086,7 +1086,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
         image."id" as "imageId", image."readable_id" as "imageReadableId",
         image."name" as "imageName", image."media_type" as "imageMediaType",
         image."extension" as "imageExtension", image."size_bytes" as "imageSizeBytes",
-        image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
+        image."source_created_at" as "imageSourceCreatedAt", image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
       from "knowledge_page_entity_mention" mention
       join "entity" entity
         on entity."id" = mention."target_entity_id" and entity."owner_id" = mention."owner_id"
@@ -1302,7 +1302,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       select asset."id", asset."readable_id" as "readableId", asset."name",
         asset."public_id" as "publicId", asset."published_at" as "publishedAt", asset."archived_at" as "archivedAt",
         asset."media_type" as "mediaType", asset."extension",
-        asset."size_bytes" as "sizeBytes", asset."created_at" as "createdAt",
+        asset."size_bytes" as "sizeBytes", asset."source_created_at" as "sourceCreatedAt", asset."created_at" as "createdAt",
         asset."updated_at" as "updatedAt", usage."presentation"
       from "knowledge_page_asset_usage" usage
       join "asset" asset

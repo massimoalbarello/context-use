@@ -17,6 +17,7 @@ import {
   recordAddress,
 } from '#backend/models/readable-ids/addresses.ts';
 import { RecordInputSchema } from '#backend/models/records/model.ts';
+import { McpAssetSummarySchema } from '#backend/routes/mcp/assets/model.ts';
 import { McpCollectionSchema } from '#backend/routes/mcp/collections/model.ts';
 import {
   AssetAddressSchema,
@@ -158,6 +159,7 @@ const AssetResultSchema = z.object({
   name: z.string(),
   mediaType: z.string(),
   extension: z.string().nullable(),
+  sourceCreatedAt: McpAssetSummarySchema.shape.sourceCreatedAt,
   matchExcerpt: MatchExcerptSchema,
 });
 
@@ -241,6 +243,7 @@ export function mcpHypermediaRetrievalResult(result: HypermediaRetrievalResult) 
     name: result.asset.name,
     mediaType: result.asset.mediaType,
     extension: result.asset.extension,
+    sourceCreatedAt: result.asset.sourceCreatedAt,
     matchExcerpt: result.matchExcerpt,
   };
 }

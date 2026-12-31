@@ -436,6 +436,7 @@ test('MCP asset uploads defer persistence, preserve AssetsService behavior, and 
 
 test('raw upload endpoints enforce required headers and byte limits before one AssetsService call', async () => {
   const createdAsset: Asset = {
+    sourceCreatedAt: null,
     archivedAt: null,
     publicId: null,
     publishedAt: null,
@@ -594,6 +595,7 @@ test('raw upload endpoints enforce required headers and byte limits before one A
 
 test('asset updates return no echoed state and archive blockers expose only public usage coordinates', async () => {
   const asset: Asset = {
+    sourceCreatedAt: null,
     archivedAt: null,
     publicId: null,
     publishedAt: null,

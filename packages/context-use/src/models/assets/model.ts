@@ -19,6 +19,7 @@ export interface AssetSummary extends PublicationStatus, ResourceArchiveState {
   mediaType: string;
   extension: string | null;
   sizeBytes: number;
+  sourceCreatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -121,6 +121,16 @@ function AssetPreview({
             <dt className="text-muted-foreground">Size</dt>
             <dd>{formatAssetSize(asset.sizeBytes)}</dd>
           </div>
+          {asset.sourceCreatedAt && (
+            <div>
+              <dt className="text-muted-foreground">Captured</dt>
+              <dd>
+                <time dateTime={asset.sourceCreatedAt.toISOString()}>
+                  {asset.sourceCreatedAt.toLocaleString(undefined, { timeZoneName: 'short' })}
+                </time>
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-muted-foreground">Address</dt>
             <dd className="font-mono text-xs">{asset.readableId}</dd>

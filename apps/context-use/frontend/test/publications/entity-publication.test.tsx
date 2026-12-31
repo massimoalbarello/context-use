@@ -42,6 +42,7 @@ async function renderEntity({ isPublic = false, statusError = false } = {}) {
     mediaType: 'image/png',
     extension: 'png',
     sizeBytes: 100,
+    sourceCreatedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
   });

@@ -8,27 +8,29 @@ import { runMigrations } from '#backend/db/migrate.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
+import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { AssetsRepository } from '#backend/repositories/assets/repository.ts';
 import { EntitiesRepository } from '#backend/repositories/entities/repository.ts';
 import { HealthRepository } from '#backend/repositories/health/repository.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { KnowledgeProfilesRepository } from '#backend/repositories/knowledge-profiles/repository.ts';
 import { OwnerRegistrationRepository } from '#backend/repositories/owner-registration/repository.ts';
+import { RecordsRepository } from '#backend/repositories/records/repository.ts';
+import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { EntitiesService } from '#backend/services/entities/service.ts';
 import { HealthService } from '#backend/services/health/service.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
+import { RecordsService } from '#backend/services/records/service.ts';
 import type { FrontendAssetsServiceContract } from '../../../../apps/context-use/server/frontend-assets/service.ts';
 import {
-  unusedApiKeysService,
   unusedHistoryService,
   unusedManagedSyncsService,
   unusedPublicationApprovalService,
   unusedPublicResourcesService,
   unusedPublicSiteService,
-  unusedRecordsService,
   unusedSyncFetch,
 } from '../../../../packages/context-use/test/support/app.ts';
 import { createTestHypermediaRetrievalService } from '../../../../packages/context-use/test/support/hypermedia-retrieval.ts';
@@ -151,8 +153,8 @@ async function withAssetsApp(
       ),
       pagesService: new KnowledgePagesService({ pages: pagesRepository, storage }),
       profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),
-      recordsService: unusedRecordsService,
-      apiKeysService: unusedApiKeysService,
+      recordsService: new RecordsService({ records: new RecordsRepository(database), storage }),
+      apiKeysService: new ApiKeysService({ keys: new ApiKeysRepository(database) }),
     });
 
     await run({ app, database, storage, timestamp, auth });
@@ -162,19 +164,32 @@ async function withAssetsApp(
   }
 }
 
-async function uploadChart(app: ReturnType<typeof createApp>) {
+async function uploadChart({
+  app,
+  headers = { origin: 'http://localhost' },
+  name = 'Quarterly chart',
+  sourceCreatedAt,
+}: {
+  app: ReturnType<typeof createApp>;
+  headers?: HeadersInit;
+  name?: string;
+  sourceCreatedAt?: string;
+}) {
   const pngBytes = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6Z5sAAAAASUVORK5CYII=',
     'base64',
   );
   const form = new FormData();
   form.set('changeMessage', 'Added test asset');
-  form.set('name', 'Quarterly chart');
+  form.set('name', name);
+  if (sourceCreatedAt !== undefined) {
+    form.set('sourceCreatedAt', sourceCreatedAt);
+  }
   form.set('file', new File([pngBytes], 'misleading.html', { type: 'text/html' }));
   const uploadResponse = await app.handle(
     new Request('http://localhost/api/assets', {
       method: 'POST',
-      headers: { origin: 'http://localhost' },
+      headers,
       body: form,
     }),
   );
@@ -183,7 +198,7 @@ async function uploadChart(app: ReturnType<typeof createApp>) {
 
 test('assets are server-inspected, linked or assigned, and archived only when unused', async () => {
   await withAssetsApp(async ({ app, database, storage, timestamp }) => {
-    const { pngBytes, uploadResponse } = await uploadChart(app);
+    const { pngBytes, uploadResponse } = await uploadChart({ app });
     expect(uploadResponse.status).toBe(StatusMap.Created);
     expectNoInternalResourceIds(await uploadResponse.clone().json());
     expect(await uploadResponse.json()).toEqual(
@@ -193,6 +208,7 @@ test('assets are server-inspected, linked or assigned, and archived only when un
         mediaType: 'image/png',
         extension: 'png',
         sizeBytes: pngBytes.byteLength,
+        sourceCreatedAt: null,
         usages: [],
       }),
     );
@@ -593,7 +609,7 @@ test('assets are server-inspected, linked or assigned, and archived only when un
 
 test('asset byte ranges stream exact portions and preserve full-response fallbacks over HTTP', async () => {
   await withAssetsApp(async ({ app }) => {
-    const { pngBytes, uploadResponse } = await uploadChart(app);
+    const { pngBytes, uploadResponse } = await uploadChart({ app });
     expect(uploadResponse.status).toBe(StatusMap.Created);
 
     const content = await app.handle(
@@ -666,7 +682,7 @@ test('asset caches revalidate metadata and authorization before returning bytes 
     let currentSession = ownerSession;
     auth.getSession = async () => currentSession;
 
-    const { pngBytes, uploadResponse } = await uploadChart(app);
+    const { pngBytes, uploadResponse } = await uploadChart({ app });
     expect(uploadResponse.status).toBe(StatusMap.Created);
     const contentResponse = await app.handle(
       new Request('http://localhost/api/assets/quarterly-chart/content'),
@@ -762,7 +778,7 @@ test('owner archive browsing and unarchiving preserve content and require active
   await withAssetsApp(async ({ app, database }) => {
     const request = ({ method, path, body }: { method: string; path: string; body?: unknown }) =>
       app.handle(jsonRequest({ method, path, body }));
-    expect((await uploadChart(app)).uploadResponse.status).toBe(StatusMap.Created);
+    expect((await uploadChart({ app })).uploadResponse.status).toBe(StatusMap.Created);
     expect(
       (
         await request({
@@ -956,5 +972,104 @@ test('owner archive browsing and unarchiving preserve content and require active
     expect(
       (await (await request({ method: 'GET', path: '/pages?status=archived' })).json()).total,
     ).toBe(0);
+  });
+});
+
+test('one API key can upload an asset and reference it in a record without granting read access', async () => {
+  await withAssetsApp(async ({ app, database, auth }) => {
+    const issued = await app.handle(
+      jsonRequest({ method: 'POST', path: '/api-keys', body: { name: 'iPhone' } }),
+    );
+    expect(issued.status).toBe(StatusMap.Created);
+    const { apiKey, key } = (await issued.json()) as {
+      apiKey: string;
+      key: { readableId: string };
+    };
+    const credentials = { authorization: `Bearer ${apiKey}` };
+    const upload = async (headers: HeadersInit) =>
+      (await uploadChart({ app, headers })).uploadResponse;
+    expect((await upload({ origin: 'https://other.invalid' })).status).toBe(StatusMap.Forbidden);
+    expect(
+      (await upload({ origin: 'http://localhost', authorization: 'Bearer invalid' })).status,
+    ).toBe(StatusMap.Unauthorized);
+    const getSession = auth.getSession;
+    auth.getSession = async () => null;
+    expect((await upload({})).status).toBe(StatusMap.Unauthorized);
+    const { uploadResponse } = await uploadChart({
+      app,
+      headers: credentials,
+      sourceCreatedAt: '2021-08-03T02:25:00.555+03:00',
+    });
+    expect(uploadResponse.status).toBe(StatusMap.Created);
+    expect(await uploadResponse.json()).toMatchObject({
+      readableId: 'quarterly-chart',
+      mediaType: 'image/png',
+      sourceCreatedAt: '2021-08-02T23:25:00.555Z',
+    });
+    expect((await upload(credentials)).status).toBe(StatusMap.Conflict);
+    const writeRecord = () =>
+      app.handle(
+        new Request('http://localhost/api/records', {
+          method: 'POST',
+          headers: { ...credentials, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            source: { provider: 'apple-shortcuts', kind: 'capture', id: 'chart' },
+            title: 'Quarterly results',
+            body: '![Chart](context-use://asset/quarterly-chart)',
+            changeMessage: 'Captured quarterly results',
+          }),
+        }),
+      );
+    const saved = await writeRecord();
+    expect(saved.status).toBe(StatusMap.OK);
+    expect(await saved.json()).toMatchObject({ state: 'created' });
+    for (const path of ['assets', 'assets/quarterly-chart/content', 'records', 'api-keys']) {
+      const response = await app.handle(
+        new Request(`http://localhost/api/${path}`, { headers: credentials }),
+      );
+      expect(response.status).toBe(StatusMap.Unauthorized);
+    }
+    auth.getSession = getSession;
+    const revoked = await app.handle(
+      jsonRequest({ method: 'PUT', path: `/api-keys/${key.readableId}/revoke` }),
+    );
+    expect(revoked.status).toBe(StatusMap['No Content']);
+    expect((await upload(credentials)).status).toBe(StatusMap.Unauthorized);
+    expect((await writeRecord()).status).toBe(StatusMap.Unauthorized);
+    const owners = await database<Array<{ owner_id: string }>>`select "owner_id" from "asset"`;
+    expect(owners).toEqual([{ owner_id: OWNER_USER_ID }]);
+  });
+});
+
+test('assets keep source chronology across delayed uploads and name changes', async () => {
+  await withAssetsApp(async ({ app }) => {
+    for (const sourceCreatedAt of ['2025-02-29T11:22:00Z', '2025-05-01T11:22:00', '2025-05-01']) {
+      const { uploadResponse } = await uploadChart({ app, sourceCreatedAt });
+      expect(uploadResponse.status).toBe(StatusMap['Bad Request']);
+    }
+    const recent = '2025-03-04T13:00:00.000Z';
+    const older = '2025-03-04T12:00:00.000Z';
+    for (const [name, sourceCreatedAt] of [
+      ['Photo', recent],
+      ['Screenshot', older],
+    ] as const) {
+      const { uploadResponse } = await uploadChart({ app, name, sourceCreatedAt });
+      expect(uploadResponse.status).toBe(StatusMap.Created);
+      const asset = await uploadResponse.json();
+      expect(asset.sourceCreatedAt).toBe(sourceCreatedAt);
+      expect(asset.createdAt).not.toBe(sourceCreatedAt);
+    }
+    const renamed = await app.handle(
+      jsonRequest({ method: 'PUT', path: '/assets/screenshot', body: { name: 'Receipt' } }),
+    );
+    expect(renamed.status).toBe(StatusMap.OK);
+    expect(await renamed.json()).toMatchObject({ sourceCreatedAt: older });
+    const response = await app.handle(new Request('http://localhost/api/assets'));
+    expect(await response.json()).toMatchObject({
+      items: [
+        { name: 'Photo', sourceCreatedAt: recent },
+        { name: 'Receipt', sourceCreatedAt: older },
+      ],
+    });
   });
 });

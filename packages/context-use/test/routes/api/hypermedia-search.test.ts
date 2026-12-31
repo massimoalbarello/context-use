@@ -100,6 +100,7 @@ test.each([null, timestamp])(
             mediaType: 'image/png',
             extension: 'png',
             sizeBytes: 42,
+            sourceCreatedAt: timestamp,
             ...dates,
           },
         },

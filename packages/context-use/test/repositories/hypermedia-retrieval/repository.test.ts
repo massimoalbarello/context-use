@@ -190,6 +190,7 @@ async function createAsset({
     mediaType: 'text/plain',
     extension: 'txt',
     sizeBytes: 1,
+    sourceCreatedAt: null,
     storageKey: `${OWNER_A}/assets/${readableId}`,
     contentHash: 'a'.repeat(SHA256_HEX_LENGTH),
     createdAt: NOW,
