@@ -1013,9 +1013,9 @@ test('one API key can upload an asset and reference it in a record without grant
           method: 'POST',
           headers: { ...credentials, 'content-type': 'application/json' },
           body: JSON.stringify({
-            source: { kind: 'asset', id: 'quarterly-chart' },
+            source: { kind: 'asset-description', id: 'quarterly-chart' },
             title: 'Quarterly results',
-            body: '![Chart](context-use://asset/quarterly-chart)',
+            body: '[Open asset](context-use://asset/quarterly-chart)\n\nQuarterly results',
             changeMessage: 'Captured quarterly results',
           }),
         }),
@@ -1032,7 +1032,9 @@ test('one API key can upload an asset and reference it in a record without grant
     auth.getSession = getSession;
     const detail = await app.handle(new Request('http://localhost/api/assets/quarterly-chart'));
     expect(await detail.json()).toMatchObject({
-      usages: [{ kind: 'record', record: { source: { provider: 'iPhone', kind: 'asset' } } }],
+      usages: [
+        { kind: 'record', record: { source: { provider: 'iPhone', kind: 'asset-description' } } },
+      ],
     });
     const revoked = await app.handle(
       jsonRequest({ method: 'PUT', path: `/api-keys/${key.readableId}/revoke` }),
