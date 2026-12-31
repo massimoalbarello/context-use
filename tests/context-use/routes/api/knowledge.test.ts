@@ -1077,7 +1077,9 @@ Revise the current knowledge instead of appending snapshots. Compare the [altern
         body: {
           expectedRevisionNumber: 1,
           temporalCoverage: null,
-          markdown: '# Operating rhythm\n\nReview the feedback system every Friday.',
+          lineEdits: [
+            { startLine: 3, deleteCount: 1, lines: ['Review the feedback system every Friday.'] },
+          ],
         },
       }),
     );

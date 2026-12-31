@@ -1,9 +1,11 @@
 import { createLogger } from '#backend/lib/logger.ts';
 import type { StorageClient } from '#backend/lib/storage/storage.ts';
-import { readVerifiedBytes, readVerifiedText } from '#backend/lib/storage/verified-file.ts';
+import { readVerifiedBytes } from '#backend/lib/storage/verified-file.ts';
 import type { CollectionsPatch, MembershipError } from '#backend/models/collections/membership.ts';
 import type { ChangeContext } from '#backend/models/history/model.ts';
 import { diffPageMarkdown, type KnowledgePageDiff } from '#backend/models/knowledge-pages/diff.ts';
+import { createPageDocument, editPageDocument } from '#backend/models/knowledge-pages/document.ts';
+import type { PageLineEdits } from '#backend/models/knowledge-pages/line-edits.ts';
 import {
   InvalidKnowledgePageMarkdownError,
   parseKnowledgePageWriteMarkdown,
@@ -15,6 +17,7 @@ import type {
   KnowledgePageRevisionActor,
   KnowledgePageSummary,
   StoredKnowledgePage,
+  StoredKnowledgePageRevision,
 } from '#backend/models/knowledge-pages/model.ts';
 import {
   InvalidTemporalCoverageError,
@@ -82,6 +85,7 @@ export class KnowledgePagesService {
         })
       : derivedReadableId;
     const pageId = Bun.randomUUIDv7();
+    const yjsState = createPageDocument(input.markdown);
     const revision = await this.writeRevisionFile({
       ownerId: input.ownerId,
       pageId,
@@ -93,6 +97,7 @@ export class KnowledgePagesService {
       result = await this.pages.create({
         pageId,
         ...revision,
+        yjsState,
         ownerId: input.ownerId,
         readableId,
         title: parsed.title,
@@ -191,11 +196,7 @@ export class KnowledgePagesService {
     return {
       revisionNumber: revision.revisionNumber,
       temporalCoverage: revision.temporalCoverage,
-      markdown: await readVerifiedText({
-        storage: this.storage,
-        ...revision,
-        label: `Knowledge page revision ${revision.revisionNumber}`,
-      }),
+      markdown: await this.readMarkdown(revision),
     };
   }
 
@@ -217,15 +218,7 @@ export class KnowledgePagesService {
     if ((!before && input.from !== 0) || !after) {
       return { state: 'not_found' };
     }
-    const markdown = await Promise.all(
-      revisions.map((revision) =>
-        readVerifiedText({
-          storage: this.storage,
-          ...revision,
-          label: `Knowledge page revision ${revision.revisionNumber}`,
-        }),
-      ),
-    );
+    const markdown = await Promise.all(revisions.map((revision) => this.readMarkdown(revision)));
     const content = diffPageMarkdown({
       before: before ? markdown[revisions.indexOf(before)]! : '',
       after: markdown[revisions.indexOf(after)]!,
@@ -256,14 +249,19 @@ export class KnowledgePagesService {
     collections?: CollectionsPatch;
     expectedRevisionNumber?: number;
     markdown?: string;
+    lineEdits?: PageLineEdits;
     temporalCoverage?: string | null;
   }): Promise<KnowledgePageMutationResult> {
-    if (input.markdown === undefined) {
+    if (input.markdown !== undefined && input.lineEdits !== undefined) {
+      return { state: 'invalid_update', message: 'Provide either markdown or lineEdits.' };
+    }
+    const content = input.markdown ?? input.lineEdits;
+    if (content === undefined) {
       if (!input.collections || input.temporalCoverage !== undefined) {
         return {
           state: 'invalid_update',
           message:
-            'Provide collections or complete Markdown. Time coverage edits require Markdown.',
+            'Provide collections, markdown, or lineEdits. Time coverage edits require markdown or lineEdits.',
         };
       }
       const result = await this.pages.updateCollections({
@@ -278,31 +276,46 @@ export class KnowledgePagesService {
       return page ? { state: 'saved', page } : { state: 'not_found' };
     }
     if (input.expectedRevisionNumber === undefined) {
-      return { state: 'invalid_update', message: 'Markdown edits require expectedRevisionNumber.' };
+      return {
+        state: 'invalid_update',
+        message: 'Provide expectedRevisionNumber with markdown or lineEdits.',
+      };
     }
     return this.updateContent({
       ...input,
-      markdown: input.markdown,
+      content,
       expectedRevisionNumber: input.expectedRevisionNumber,
     });
   }
 
   private async updateContent(
     input: Parameters<KnowledgePagesService['update']>[0] & {
-      markdown: string;
+      content: string | PageLineEdits;
       expectedRevisionNumber: number;
     },
   ): Promise<KnowledgePageMutationResult> {
-    const parsed = this.parse(input.markdown);
-    if ('message' in parsed) {
-      return parsed;
-    }
-    const existing = await this.pages.find({
+    const existing = await this.pages.findForEdit({
       ownerId: input.ownerId,
       readableId: input.readableId,
     });
     if (!existing) {
       return { state: 'not_found' };
+    }
+    if (existing.revisionNumber !== input.expectedRevisionNumber) {
+      return { state: 'revision_conflict', currentRevisionNumber: existing.revisionNumber };
+    }
+    const document = editPageDocument({
+      markdown: await this.readMarkdown(existing),
+      yjsState: existing.yjsState,
+      content: input.content,
+    });
+    if ('message' in document) {
+      return { state: 'invalid_update', message: document.message };
+    }
+    const { markdown, yjsState } = document;
+    const parsed = this.parse(markdown);
+    if ('message' in parsed) {
+      return parsed;
     }
     const parsedTemporalCoverage = this.parseTemporalCoverageInput(
       input.temporalCoverage === undefined ? existing.temporalCoverage : input.temporalCoverage,
@@ -313,13 +326,14 @@ export class KnowledgePagesService {
     const revision = await this.writeRevisionFile({
       ownerId: input.ownerId,
       pageId: existing.id,
-      markdown: input.markdown,
+      markdown,
     });
 
     let result: Awaited<ReturnType<KnowledgePagesRepositoryContract['update']>>;
     try {
       result = await this.pages.update({
         ...revision,
+        yjsState,
         ownerId: input.ownerId,
         readableId: input.readableId,
         collections: input.collections,
@@ -427,14 +441,16 @@ export class KnowledgePagesService {
     }
   }
 
-  private readMarkdown(page: StoredKnowledgePage): Promise<string> {
-    return readVerifiedText({
+  private async readMarkdown(page: StoredKnowledgePageRevision): Promise<string> {
+    const bytes = await readVerifiedBytes({
       storage: this.storage,
       storageKey: page.storageKey,
       contentHash: page.contentHash,
       sizeBytes: page.sizeBytes,
-      label: `Knowledge page blob ${page.currentRevisionId}`,
+      label: `Knowledge page revision ${page.revisionNumber}`,
     });
+    // Preserve a leading BOM so the snapshot and Y.Text have identical characters.
+    return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
   }
 
   private async writeRevisionFile({

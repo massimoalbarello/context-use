@@ -13,6 +13,7 @@ import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
 import { EMBEDDABLE_ASSET_MEDIA_TYPES } from '#backend/models/assets/presentation.ts';
 import type { Entity } from '#backend/models/entities/model.ts';
 import { MAX_CHANGE_MESSAGE_LENGTH } from '#backend/models/history/model.ts';
+import { createPageDocument } from '#backend/models/knowledge-pages/document.ts';
 import { parseKnowledgePageMarkdown } from '#backend/models/knowledge-pages/markdown.ts';
 import {
   type KnowledgePage,
@@ -1479,6 +1480,85 @@ async function seedMcpAuthorization(database: SQL): Promise<void> {
   `;
 }
 
+test('MCP edits numbered lines as one guarded revision and keeps the original Markdown', async () => {
+  const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-page-line-edits-'));
+  const database = await createSqliteDatabase({ dataFolder });
+  try {
+    await runMigrations({ db: database });
+    await seedMcpAuthorization(database);
+    const pagesService = new KnowledgePagesService({
+      pages: new KnowledgePagesRepository(database),
+      storage: new LocalStorage(join(dataFolder, 'objects')),
+    });
+    const identity = { ownerId: OWNER_USER_ID, readableId: 'plans' };
+    const markdown = '# Plans\n\nMonday\nObsolete\nFriday\n';
+    await pagesService.create({
+      ownerId: OWNER_USER_ID,
+      actor: { kind: 'owner' },
+      message: 'Draft plans',
+      markdown,
+      temporalCoverage: '2026',
+    });
+    await withMcpClient({
+      actor: { ...principal, ownerId: OWNER_USER_ID },
+      pagesService,
+      run: async (client) => {
+        const address = 'context-use://page/plans';
+        const numbered = await client.callTool({
+          name: 'read_knowledge_page',
+          arguments: { address, lineNumbers: true },
+        });
+        expect(numbered.structuredContent).toMatchObject({
+          markdown: '1|# Plans\n2|\n3|Monday\n4|Obsolete\n5|Friday\n',
+          revisionNumber: 1,
+        });
+        const guide_version = await readHypermediaCurationGuideVersion(client);
+        const update = (input: Record<string, unknown>) =>
+          client.callTool({
+            name: 'update_knowledge_page',
+            arguments: { address, guide_version, changeMessage: 'Revise the schedule', ...input },
+          });
+        const lineEdits = [
+          { startLine: 3, deleteCount: 1, lines: ['Tuesday', 'Wednesday'] },
+          { startLine: 4, deleteCount: 1, lines: [] },
+          { startLine: 5, deleteCount: 0, lines: ['Thursday'] },
+        ];
+        const batch = { lineEdits, expectedRevisionNumber: 1 };
+        expect(errorCode(await update({ lineEdits }))).toBe('invalid_update');
+        expect(errorCode(await update({ ...batch, markdown }))).toBe('invalid_update');
+        for (const invalid of [
+          [],
+          [{ startLine: 0, deleteCount: 1, lines: [] }],
+          [{ startLine: 1, deleteCount: 1, lines: ['a\nb'] }],
+        ]) {
+          expect((await update({ ...batch, lineEdits: invalid })).isError).toBe(true);
+        }
+        const removeTitle = { startLine: 1, deleteCount: 1, lines: [] };
+        expect(errorCode(await update({ ...batch, lineEdits: [...lineEdits, removeTitle] }))).toBe(
+          'invalid_markdown',
+        );
+        const updated = await update(batch);
+        expect(updated.structuredContent).toEqual({ revisionNumber: 2 });
+        expect((await update(batch)).structuredContent).toMatchObject({
+          error: { code: 'revision_conflict', currentRevisionNumber: 2 },
+        });
+        const raw = await client.callTool({ name: 'read_knowledge_page', arguments: { address } });
+        expect(raw.structuredContent).toMatchObject({
+          markdown: '# Plans\n\nTuesday\nWednesday\nThursday\nFriday\n',
+          revisionNumber: 2,
+          temporalCoverage: '2026',
+        });
+        expect(await pagesService.revision({ ...identity, revisionNumber: 1 })).toMatchObject({
+          markdown,
+        });
+      },
+    });
+  } finally {
+    await database.close();
+    await rm(dataFolder, { recursive: true, force: true });
+  }
+});
+
 test('page writes reject oversized Markdown and preserve legacy pages until a compliant rewrite', async () => {
   const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-page-write-limit-'));
   const database = await createSqliteDatabase({ dataFolder });
@@ -1504,12 +1584,15 @@ test('page writes reject oversized Markdown and preserve legacy pages until a co
           storageKey: 'legacy.md',
           contentHash: new Bun.CryptoHasher('sha256').update(legacyMarkdown).digest('hex'),
           sizeBytes: Buffer.byteLength(legacyMarkdown),
+          yjsState: createPageDocument(legacyMarkdown),
           actor: { kind: 'owner' },
           message: 'Account predating the write limit',
           createdAt: NOW,
         })
       ).state,
     ).toBe('created');
+    await database`update knowledge_page_revision set yjs_state = null
+      where owner_id = ${OWNER_USER_ID} and storage_key = 'legacy.md'`;
     const before = await pagesService.detail({
       ownerId: OWNER_USER_ID,
       readableId: 'legacy-account',
@@ -1582,6 +1665,11 @@ test('page writes reject oversized Markdown and preserve legacy pages until a co
             revisionNumber: 1,
           }),
         ).toMatchObject({ markdown: legacyMarkdown });
+        const upgraded = await pages.findForEdit({
+          ownerId: OWNER_USER_ID,
+          readableId: 'legacy-account',
+        });
+        expect(upgraded?.yjsState).toBeInstanceOf(Uint8Array);
         const focused = await pagesService.detail({
           ownerId: OWNER_USER_ID,
           readableId: 'focused-subject',

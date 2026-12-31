@@ -97,7 +97,7 @@ Public and private pages are equally suitable for reading. Prefer writing to pri
 reusing an existing page when it fits. Only modify a public page with the user's explicit
 confirmation of the proposed edit; existing explicit confirmation counts.
 
-Read the current account before editing and follow the tools' revision and publication safeguards.
+Before editing, call `read_knowledge_page` with `lineNumbers` enabled. Prefer `lineEdits` for focused changes.
 Preserve unrelated and owner-authored content. On revision conflict, reread and reconcile.
 When restructuring, connect replacement accounts and review inbound references before revising
 sources or archiving. Archive only material that should leave the active graph, after a

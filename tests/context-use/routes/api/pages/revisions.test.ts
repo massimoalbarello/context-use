@@ -12,6 +12,7 @@ import {
   type KnowledgePageDiff,
   MAX_REVISION_DIFF_EDIT_LENGTH,
 } from '#backend/models/knowledge-pages/diff.ts';
+import { createPageDocument } from '#backend/models/knowledge-pages/document.ts';
 import { parseKnowledgePageMarkdown } from '#backend/models/knowledge-pages/markdown.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { PublicResourcesRepository } from '#backend/repositories/public-resources/repository.ts';
@@ -282,6 +283,7 @@ test('the API compares exact historical revisions in either direction and an emp
           storageKey,
           contentHash: new Bun.CryptoHasher('sha256').update(legacyMarkdown).digest('hex'),
           sizeBytes: Buffer.byteLength(legacyMarkdown),
+          yjsState: createPageDocument(legacyMarkdown),
           message: 'Historical revision predating the write limit',
           updatedAt: NOW.toISOString(),
         })

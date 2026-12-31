@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import { LocalStorage } from '#backend/lib/storage/local-storage.ts';
+import { createPageDocument } from '#backend/models/knowledge-pages/document.ts';
 import { parseKnowledgePageMarkdown } from '#backend/models/knowledge-pages/markdown.ts';
 import { KnowledgePagesRepository } from '#backend/repositories/knowledge-pages/repository.ts';
 import { PublicationApprovalsRepository } from '#backend/repositories/publications/approvals.ts';
@@ -76,6 +77,7 @@ async function setup() {
         storageKey,
         contentHash: new Bun.CryptoHasher('sha256').update(content).digest('hex'),
         sizeBytes: Buffer.byteLength(content),
+        yjsState: createPageDocument(content),
         actor: { kind: 'owner' } as const,
         message: 'Save notes',
       };
@@ -382,7 +384,7 @@ test('file deletion failure survives restart and an identical save retries clean
       ...context.identity,
       actor: { kind: 'owner' } as const,
       message: 'Save notes',
-      markdown: '# Notes\n\nLatest content.\n',
+      lineEdits: [{ startLine: 3, deleteCount: 1, lines: ['Latest content.'] }],
       expectedRevisionNumber: current.revisionNumber,
     };
     expect(await service.update(input)).toMatchObject({

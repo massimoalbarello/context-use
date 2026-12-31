@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
+import { PageLineEdits, pageLines } from '#backend/models/knowledge-pages/line-edits.ts';
 import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/model.ts';
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
@@ -81,6 +82,9 @@ const GuidedPageAddressInputSchema = PageAddressInputSchema.extend({
 const UpdateKnowledgePageInputSchema = GuidedPageAddressInputSchema.extend({
   expectedRevisionNumber: z.number().int().positive().optional(),
   markdown: MarkdownSchema.optional(),
+  lineEdits: PageLineEdits.optional().describe(
+    'Non-overlapping edits against the same original revision. From 1-based startLine, remove deleteCount lines and insert lines (one string per line, without number prefixes). Use [] to delete, [""] for a blank line, or deleteCount 0 to insert before startLine. Append at the last line number plus one. Example: [{"startLine":3,"deleteCount":1,"lines":["Updated text."]}]',
+  ),
   collections: CollectionsPatch.optional().describe(
     'Patch by collection key. Use {} to join, null to leave, or an object of property keys and values. Set a writable property to null to clear it. Omit read-only pageInterval keys and edit temporalCoverage to change the interval. Omitted keys are preserved.',
   ),
@@ -250,18 +254,33 @@ export function registerKnowledgePageTools({
       title: 'Read knowledge page',
       description:
         'Read one active knowledge page by its exact canonical page address. Use this for background reading. To show this page in chat, call show_resource.',
-      inputSchema: PageAddressInputSchema,
+      inputSchema: PageAddressInputSchema.extend({
+        lineNumbers: z
+          .boolean()
+          .optional()
+          .describe(
+            'Set true before editing to prefix each Markdown line with its 1-based number and |, including blank lines. Omit for raw Markdown.',
+          ),
+      }),
       outputSchema: McpKnowledgePageSchema,
       annotations: MCP_READ_TOOL_ANNOTATIONS,
     },
-    async ({ address }) => {
+    async ({ address, lineNumbers }) => {
       const page = await pagesService.detail({
         ownerId: principal.ownerId,
         readableId: pageReadableId(address),
       });
-      return page
-        ? mcpToolSuccess(mcpKnowledgePage(page))
-        : mcpToolError({ code: 'not_found', message: 'Knowledge page not found.' });
+      if (!page) {
+        return mcpToolError({ code: 'not_found', message: 'Knowledge page not found.' });
+      }
+      const result = mcpKnowledgePage(page);
+      if (lineNumbers) {
+        result.markdown = '';
+        for (const [index, line] of pageLines(page.markdown).entries()) {
+          result.markdown += `${index + 1}|${line.text}${line.ending}`;
+        }
+      }
+      return mcpToolSuccess(result);
     },
   );
 
@@ -269,7 +288,7 @@ export function registerKnowledgePageTools({
     'update_knowledge_page',
     {
       title: 'Update knowledge page',
-      description: `Create a new revision of one knowledge page or update its private collection properties. Omit Markdown and expectedRevisionNumber for property-only edits. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. For Markdown edits expectedRevisionNumber is required to prevent overwriting concurrent changes. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
+      description: `Create a new revision of one knowledge page or update its private collection properties. Prefer lineEdits after read_knowledge_page with lineNumbers true. Use markdown for a full rewrite. Either requires expectedRevisionNumber from that read. Omit all three for property-only edits. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
       inputSchema: withChangeMessage(UpdateKnowledgePageInputSchema),
       outputSchema: GuidedUpdateKnowledgePageOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,
@@ -279,6 +298,7 @@ export function registerKnowledgePageTools({
       collections,
       expectedRevisionNumber,
       guide_version,
+      lineEdits,
       markdown,
       temporalCoverage,
       changeMessage,
@@ -294,6 +314,7 @@ export function registerKnowledgePageTools({
         readableId: pageReadableId(address),
         collections,
         expectedRevisionNumber,
+        lineEdits,
         markdown,
         temporalCoverage,
       });

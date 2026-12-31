@@ -39,6 +39,28 @@ import { replaceSearchDocument } from '../search-index.ts';
 import { type MembershipUpdate, saveMemberships } from './collections.ts';
 import { prunePageRevisions } from './revision-retention.ts';
 
+interface PageRevisionWrite {
+  revisionId: string;
+  ownerId: string;
+  readableId: string;
+  title: string;
+  excerpt: string;
+  searchableText: string;
+  temporalCoverage: ParsedTemporalCoverage | null;
+  storageKey: string;
+  contentHash: string;
+  sizeBytes: number;
+  yjsState: Uint8Array;
+  links: KnowledgePageLinkSet;
+  actor: KnowledgePageRevisionActor;
+  message: string;
+}
+
+type PageEditSource = StoredKnowledgePageRevision & {
+  id: string;
+  yjsState: Uint8Array | null;
+};
+
 export interface KnowledgePagesRepositoryContract {
   pendingRevisionDeletions(input: {
     ownerId: string;
@@ -56,23 +78,9 @@ export interface KnowledgePagesRepositoryContract {
     readableId: string;
     revisionNumbers: number[];
   }): Promise<StoredKnowledgePageRevision[]>;
-  create(input: {
-    pageId: string;
-    revisionId: string;
-    ownerId: string;
-    readableId: string;
-    title: string;
-    excerpt: string;
-    searchableText: string;
-    temporalCoverage: ParsedTemporalCoverage | null;
-    storageKey: string;
-    contentHash: string;
-    sizeBytes: number;
-    links: KnowledgePageLinkSet;
-    actor: KnowledgePageRevisionActor;
-    message: string;
-    createdAt: string;
-  }): Promise<
+  create(
+    input: PageRevisionWrite & { pageId: string; createdAt: string },
+  ): Promise<
     | { state: 'created'; page: StoredKnowledgePage }
     | { state: 'readable_id_conflict' }
     | { state: 'link_target_not_found'; target: string }
@@ -85,24 +93,13 @@ export interface KnowledgePagesRepositoryContract {
     | { state: 'revision_conflict'; currentRevisionNumber: number }
     | { state: 'saved' }
   >;
-  update(input: {
-    collections?: CollectionsPatch;
-    revisionId: string;
-    ownerId: string;
-    readableId: string;
-    expectedRevisionNumber: number;
-    title: string;
-    excerpt: string;
-    searchableText: string;
-    temporalCoverage: ParsedTemporalCoverage | null;
-    storageKey: string;
-    contentHash: string;
-    sizeBytes: number;
-    links: KnowledgePageLinkSet;
-    actor: KnowledgePageRevisionActor;
-    message: string;
-    updatedAt: string;
-  }): Promise<
+  update(
+    input: PageRevisionWrite & {
+      collections?: CollectionsPatch;
+      expectedRevisionNumber: number;
+      updatedAt: string;
+    },
+  ): Promise<
     | { state: 'updated'; page: StoredKnowledgePage }
     | MembershipError
     | { state: 'unchanged'; page: StoredKnowledgePage }
@@ -127,11 +124,7 @@ export interface KnowledgePagesRepositoryContract {
     mentions: Entity[];
     recordReferences: KnowledgePageRecordReference[];
   } | null>;
-  find(input: {
-    ownerId: string;
-    readableId: string;
-    includeArchived?: boolean;
-  }): Promise<StoredKnowledgePage | null>;
+  findForEdit(input: { ownerId: string; readableId: string }): Promise<PageEditSource | null>;
   unarchive(input: {
     ownerId: string;
     readableId: string;
@@ -156,22 +149,11 @@ export interface KnowledgePagesRepositoryContract {
   } | null>;
 }
 
-type StoredPageRow = Queries['FindKnowledgePage'];
+type StoredPageRow = Queries['FindCurrentKnowledgePage'];
 
 type SummaryRow = Queries['ListKnowledgePages'];
 
 type RevisionSummaryRow = Queries['ListKnowledgePageRevisions'];
-function temporalRevisionColumns(coverage: ParsedTemporalCoverage | null): {
-  expression: string | null;
-  startMs: number | null;
-  endExclusiveMs: number | null;
-} {
-  return {
-    expression: coverage?.expression ?? null,
-    startMs: coverage?.bounds.start ?? null,
-    endExclusiveMs: coverage?.bounds.end ?? null,
-  };
-}
 
 async function revisionAuthorColumns({
   db,
@@ -250,10 +232,12 @@ async function findCurrentKnowledgePage({
   db,
   ownerId,
   readableId,
+  includeArchived = false,
 }: {
   db: TypedSQL<Queries>;
   ownerId: string;
   readableId: string;
+  includeArchived?: boolean;
 }): Promise<StoredKnowledgePage | null> {
   const rows = await db.FindCurrentKnowledgePage`
     /* @notNull id ownerId readableId currentRevisionId revisionNumber title excerpt storageKey contentHash sizeBytes createdAt updatedAt */
@@ -275,7 +259,7 @@ async function findCurrentKnowledgePage({
      and revision."page_id" = page."id"
      and revision."owner_id" = page."owner_id"
     where page."owner_id" = ${ownerId} and page."readable_id" = ${readableId}
-      and page."archived_at" is null
+      and (${includeArchived} or page."archived_at" is null)
   `;
   return rows[0] ? storedPageFrom(rows[0]) : null;
 }
@@ -308,6 +292,14 @@ async function preparePageUpdate({
   return { state: 'ready' as const, current, memberships };
 }
 
+interface ResolvedLinks {
+  state: 'resolved';
+  recordReadableIds: string[];
+  entityIds: string[];
+  pageReferences: Array<{ pageId: string; fragment: string | null }>;
+  assetUsages: Array<{ assetId: string; presentation: 'embed' | 'attachment' }>;
+}
+
 async function resolveLinks({
   db,
   ownerId,
@@ -318,16 +310,7 @@ async function resolveLinks({
   ownerId: string;
   links: KnowledgePageLinkSet;
   self?: { id: string; readableId: string };
-}): Promise<
-  | {
-      state: 'resolved';
-      recordReadableIds: string[];
-      entityIds: string[];
-      pageReferences: Array<{ pageId: string; fragment: string | null }>;
-      assetUsages: Array<{ assetId: string; presentation: 'embed' | 'attachment' }>;
-    }
-  | { state: 'link_target_not_found'; target: string }
-> {
+}): Promise<ResolvedLinks | { state: 'link_target_not_found'; target: string }> {
   for (const readableId of links.recordReadableIds) {
     const rows = await db.ResolveRecordLink`
       select record."readable_id" from "record" record
@@ -406,14 +389,10 @@ async function insertLinks({
   recordReadableIds,
   pageReferences,
   assetUsages,
-}: {
+}: ResolvedLinks & {
   db: TypedSQL<Queries>;
   ownerId: string;
   revisionId: string;
-  entityIds: string[];
-  recordReadableIds: string[];
-  pageReferences: Array<{ pageId: string; fragment: string | null }>;
-  assetUsages: Array<{ assetId: string; presentation: 'embed' | 'attachment' }>;
 }): Promise<void> {
   for (const readableId of recordReadableIds) {
     await db`
@@ -445,6 +424,42 @@ async function insertLinks({
   }
 }
 
+async function insertRevision({
+  db,
+  input,
+  pageId,
+  revisionNumber,
+  createdAt,
+  resolved,
+}: {
+  db: TypedSQL<Queries>;
+  input: PageRevisionWrite;
+  pageId: string;
+  revisionNumber: number;
+  createdAt: string;
+  resolved: ResolvedLinks;
+}) {
+  const temporal = input.temporalCoverage;
+  const author = await revisionAuthorColumns({
+    db,
+    ownerId: input.ownerId,
+    actor: input.actor,
+  });
+  await db`
+    insert into "knowledge_page_revision"
+      ("id", "page_id", "owner_id", "revision_number", "title", "excerpt",
+       "temporal_coverage", "temporal_start_ms", "temporal_end_exclusive_ms", "storage_key", "size_bytes",
+       "content_hash", "yjs_state", "author_kind",
+       "author_mcp_client_authorization_id", "author_name", "created_at")
+    values
+      (${input.revisionId}, ${pageId}, ${input.ownerId}, ${revisionNumber}, ${input.title},
+       ${input.excerpt}, ${temporal?.expression ?? null}, ${temporal?.bounds.start ?? null}, ${temporal?.bounds.end ?? null},
+       ${input.storageKey}, ${input.sizeBytes}, ${input.contentHash}, ${input.yjsState},
+       ${author.kind}, ${author.clientAuthorizationId}, ${author.name}, ${createdAt})
+  `;
+  await insertLinks({ db, ownerId: input.ownerId, revisionId: input.revisionId, ...resolved });
+}
+
 export class KnowledgePagesRepository implements KnowledgePagesRepositoryContract {
   private readonly sql: TypedSQL<Queries>;
 
@@ -452,28 +467,10 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     this.sql = withTypes<Queries>(sql);
   }
 
-  create(input: {
-    pageId: string;
-    revisionId: string;
-    ownerId: string;
-    readableId: string;
-    title: string;
-    excerpt: string;
-    searchableText: string;
-    temporalCoverage: ParsedTemporalCoverage | null;
-    storageKey: string;
-    contentHash: string;
-    sizeBytes: number;
-    links: KnowledgePageLinkSet;
-    actor: KnowledgePageRevisionActor;
-    message: string;
-    createdAt: string;
-  }): Promise<
-    | { state: 'created'; page: StoredKnowledgePage }
-    | { state: 'readable_id_conflict' }
-    | { state: 'link_target_not_found'; target: string }
-  > {
-    const temporal = temporalRevisionColumns(input.temporalCoverage);
+  create(
+    input: Parameters<KnowledgePagesRepositoryContract['create']>[0],
+  ): ReturnType<KnowledgePagesRepositoryContract['create']> {
+    const temporalCoverage = input.temporalCoverage?.expression ?? null;
     return this.sql.begin(async (db) => {
       const resolved = await resolveLinks({
         db,
@@ -498,31 +495,13 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       if (!createdPages[0]) {
         return { state: 'readable_id_conflict' } as const;
       }
-      const author = await revisionAuthorColumns({
+      await insertRevision({
         db,
-        ownerId: input.ownerId,
-        actor: input.actor,
-      });
-      await db`
-        insert into "knowledge_page_revision"
-          ("id", "page_id", "owner_id", "revision_number", "title", "excerpt",
-           "temporal_coverage", "temporal_start_ms", "temporal_end_exclusive_ms", "storage_key", "size_bytes",
-           "content_hash", "author_kind",
-           "author_mcp_client_authorization_id", "author_name", "created_at")
-        values
-          (${input.revisionId}, ${input.pageId}, ${input.ownerId}, 1, ${input.title},
-           ${input.excerpt}, ${temporal.expression}, ${temporal.startMs}, ${temporal.endExclusiveMs},
-           ${input.storageKey}, ${input.sizeBytes}, ${input.contentHash},
-           ${author.kind}, ${author.clientAuthorizationId}, ${author.name}, ${input.createdAt})
-      `;
-      await insertLinks({
-        db,
-        ownerId: input.ownerId,
-        revisionId: input.revisionId,
-        entityIds: resolved.entityIds,
-        recordReadableIds: resolved.recordReadableIds,
-        pageReferences: resolved.pageReferences,
-        assetUsages: resolved.assetUsages,
+        input,
+        pageId: input.pageId,
+        revisionNumber: 1,
+        createdAt: input.createdAt,
+        resolved,
       });
       await replaceSearchDocument({
         db,
@@ -564,7 +543,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
           publishedRevisionNumber: null,
           title: input.title,
           excerpt: input.excerpt,
-          temporalCoverage: temporal.expression,
+          temporalCoverage,
           storageKey: input.storageKey,
           contentHash: input.contentHash,
           sizeBytes: input.sizeBytes,
@@ -592,7 +571,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
   update(
     input: Parameters<KnowledgePagesRepositoryContract['update']>[0],
   ): ReturnType<KnowledgePagesRepositoryContract['update']> {
-    const temporal = temporalRevisionColumns(input.temporalCoverage);
+    const temporalCoverage = input.temporalCoverage?.expression ?? null;
     return this.sql.begin('immediate', async (db) => {
       const prepared = await preparePageUpdate({ db, input });
       if (prepared.state !== 'ready') {
@@ -601,7 +580,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
       const { current, memberships } = prepared;
       if (
         current.contentHash === input.contentHash &&
-        current.temporalCoverage === temporal.expression
+        current.temporalCoverage === temporalCoverage
       ) {
         await prunePageRevisions({
           db,
@@ -622,31 +601,13 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
         return resolved;
       }
       const revisionNumber = current.revisionNumber + 1;
-      const author = await revisionAuthorColumns({
+      await insertRevision({
         db,
-        ownerId: input.ownerId,
-        actor: input.actor,
-      });
-      await db`
-        insert into "knowledge_page_revision"
-          ("id", "page_id", "owner_id", "revision_number", "title", "excerpt",
-           "temporal_coverage", "temporal_start_ms", "temporal_end_exclusive_ms", "storage_key", "size_bytes",
-           "content_hash", "author_kind",
-           "author_mcp_client_authorization_id", "author_name", "created_at")
-        values
-          (${input.revisionId}, ${current.id}, ${input.ownerId}, ${revisionNumber}, ${input.title},
-           ${input.excerpt}, ${temporal.expression}, ${temporal.startMs}, ${temporal.endExclusiveMs},
-           ${input.storageKey}, ${input.sizeBytes}, ${input.contentHash},
-           ${author.kind}, ${author.clientAuthorizationId}, ${author.name}, ${input.updatedAt})
-      `;
-      await insertLinks({
-        db,
-        ownerId: input.ownerId,
-        revisionId: input.revisionId,
-        entityIds: resolved.entityIds,
-        recordReadableIds: resolved.recordReadableIds,
-        pageReferences: resolved.pageReferences,
-        assetUsages: resolved.assetUsages,
+        input,
+        pageId: current.id,
+        revisionNumber,
+        createdAt: input.updatedAt,
+        resolved,
       });
       await db`
         update "knowledge_page"
@@ -678,7 +639,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
           ...changedText({
             label: 'Time coverage',
             before: current.temporalCoverage,
-            after: temporal.expression,
+            after: temporalCoverage,
           }),
           ...(memberships.changed ? ['Collections updated'] : []),
           ...(current.contentHash !== input.contentHash ? ['Content updated'] : []),
@@ -701,7 +662,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
           revisionNumber,
           title: input.title,
           excerpt: input.excerpt,
-          temporalCoverage: temporal.expression,
+          temporalCoverage,
           storageKey: input.storageKey,
           contentHash: input.contentHash,
           sizeBytes: input.sizeBytes,
@@ -904,38 +865,34 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     }));
   }
 
-  async find({
+  find(input: { ownerId: string; readableId: string; includeArchived?: boolean }) {
+    return findCurrentKnowledgePage({ db: this.sql, ...input });
+  }
+
+  async findForEdit({
     ownerId,
     readableId,
-    includeArchived = false,
   }: {
     ownerId: string;
     readableId: string;
-    includeArchived?: boolean;
-  }): Promise<StoredKnowledgePage | null> {
-    const rows = await this.sql.FindKnowledgePage`
-      /* @notNull id ownerId readableId currentRevisionId revisionNumber title excerpt storageKey contentHash sizeBytes createdAt updatedAt */
-      select page."id", page."owner_id" as "ownerId", page."readable_id" as "readableId",
-        page."current_revision_id" as "currentRevisionId", page."collections",
-        revision."revision_number" as "revisionNumber", revision."title", revision."excerpt",
-        revision."temporal_coverage" as "temporalCoverage",
-        page."public_id" as "publicId", page."published_at" as "publishedAt", page."archived_at" as "archivedAt",
-        (select published_revision."revision_number" from "knowledge_page_revision" published_revision
-          where published_revision."id" = page."published_revision_id"
-            and published_revision."owner_id" = page."owner_id"
-            and published_revision."page_id" = page."id") as "publishedRevisionNumber",
-        revision."storage_key" as "storageKey", revision."content_hash" as "contentHash",
-        revision."size_bytes" as "sizeBytes", page."created_at" as "createdAt",
-        page."updated_at" as "updatedAt"
+  }): Promise<PageEditSource | null> {
+    const [row] = await this.sql.FindKnowledgePageForEdit`
+      /* @notNull id revisionNumber storageKey contentHash sizeBytes */
+      select page."id", revision."revision_number" as "revisionNumber",
+        revision."temporal_coverage" as "temporalCoverage", revision."storage_key" as "storageKey",
+        revision."content_hash" as "contentHash", revision."size_bytes" as "sizeBytes",
+        revision."yjs_state" as "yjsState"
       from "knowledge_page" page
       join "knowledge_page_revision" revision
         on revision."id" = page."current_revision_id"
        and revision."page_id" = page."id"
        and revision."owner_id" = page."owner_id"
       where page."owner_id" = ${ownerId} and page."readable_id" = ${readableId}
-        and (${includeArchived} or page."archived_at" is null)
+        and page."archived_at" is null
     `;
-    return rows[0] ? storedPageFrom(rows[0]) : null;
+    return row
+      ? { ...row, revisionNumber: Number(row.revisionNumber), sizeBytes: Number(row.sizeBytes) }
+      : null;
   }
 
   async preview({

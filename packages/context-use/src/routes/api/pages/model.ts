@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 import { z } from 'zod';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
+import { PageLineEdits } from '#backend/models/knowledge-pages/line-edits.ts';
 import {
   KNOWLEDGE_PAGE_INTERVAL_FILTERS,
   type KnowledgePage,
@@ -105,6 +106,7 @@ export const UpdateKnowledgePageBodySchema = z.object({
   changeMessage: ChangeMessageSchema,
   expectedRevisionNumber: z.number().int().positive().optional(),
   markdown: z.string().min(1).optional(),
+  lineEdits: PageLineEdits.optional(),
   temporalCoverage: z.string().max(MAX_TEMPORAL_COVERAGE_LENGTH).nullable().optional(),
   collections: CollectionsPatch.optional(),
 });
