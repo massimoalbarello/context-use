@@ -289,12 +289,11 @@ export class KnowledgePagesService {
       return { state: 'invalid_update', message: 'Provide either markdown or edits.' };
     }
     const content = input.markdown ?? input.edits;
-    if (content === undefined) {
-      if (!input.collections || input.temporalCoverage !== undefined) {
+    if (content === undefined && input.temporalCoverage === undefined) {
+      if (!input.collections) {
         return {
           state: 'invalid_update',
-          message:
-            'Provide collections, markdown, or edits. Time coverage edits require markdown or edits.',
+          message: 'Provide edits, temporalCoverage, or collections.',
         };
       }
       const result = await this.pages.updateCollections({
@@ -314,7 +313,7 @@ export class KnowledgePagesService {
         message: 'A full Markdown save requires expectedRevisionNumber.',
       };
     }
-    return this.updateContent({ ...input, content });
+    return this.updateContent({ ...input, content: content ?? [] });
   }
 
   private async updateContent(
