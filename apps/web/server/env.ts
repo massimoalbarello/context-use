@@ -38,6 +38,7 @@ type Env = {
   NIBRUN_HOSTNAME: string | undefined;
   DATA_FOLDER: string;
   BETTER_AUTH_SECRET: string | undefined;
+  CONTEXT_USE_SETUP_HASH: string | undefined;
 };
 
 function dataFolder({ environment, workingDirectory }: LoadEnvInput): string {
@@ -89,6 +90,7 @@ export function loadEnv({
       environment[BACKEND_ENVIRONMENT.publicSiteName]?.trim() || DEFAULT_PUBLIC_SITE_NAME,
     DATA_FOLDER: dataFolder({ environment, workingDirectory }),
     NIBRUN_HOSTNAME: environment[BACKEND_ENVIRONMENT.nibrunHostname] || undefined,
+    CONTEXT_USE_SETUP_HASH: environment[BACKEND_ENVIRONMENT.ownerSetupHash],
     BETTER_AUTH_SECRET: environment[BACKEND_ENVIRONMENT.authSecret] || undefined,
   };
 }

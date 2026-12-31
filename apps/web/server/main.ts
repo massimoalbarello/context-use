@@ -14,6 +14,7 @@ const context = await createContextUse({
   publicUrl: env.BASE_URL,
   dataDirectory: env.DATA_FOLDER,
   authSecret: env.BETTER_AUTH_SECRET,
+  ownerSetupHash: env.CONTEXT_USE_SETUP_HASH,
   nibrunHostname: env.NIBRUN_HOSTNAME,
   authPages,
   publicSite: { ...dashboardPublicSite, siteName: env.PUBLIC_SITE_NAME },

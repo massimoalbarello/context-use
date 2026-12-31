@@ -148,9 +148,10 @@ async function withAssetsApp(
       mcpClientAuthorizationsService: unusedMcpClientAuthorizationsService,
       mcpServerUrl: testMcpServerUrl,
       mcpTransport: unusedMcpTransport,
-      ownerRegistrationService: new OwnerRegistrationService(
-        new OwnerRegistrationRepository(database),
-      ),
+      ownerRegistrationService: new OwnerRegistrationService({
+        registration: new OwnerRegistrationRepository(database),
+        setupCodeRequired: false,
+      }),
       pagesService: new KnowledgePagesService({ pages: pagesRepository, storage }),
       profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),
       recordsService: new RecordsService({ records: new RecordsRepository(database), storage }),

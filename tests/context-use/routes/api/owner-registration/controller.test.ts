@@ -119,9 +119,10 @@ test('owner registration API exposes only complete registration states', async (
       mcpClientAuthorizationsService: unusedMcpClientAuthorizationsService,
       mcpServerUrl: testMcpServerUrl,
       mcpTransport: unusedMcpTransport,
-      ownerRegistrationService: new OwnerRegistrationService(
-        new OwnerRegistrationRepository(database),
-      ),
+      ownerRegistrationService: new OwnerRegistrationService({
+        registration: new OwnerRegistrationRepository(database),
+        setupCodeRequired: false,
+      }),
       pagesService,
       profilesService,
       recordsService: unusedRecordsService,

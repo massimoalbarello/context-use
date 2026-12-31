@@ -12,20 +12,17 @@ export const Route = createFileRoute('/app/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: internalAppPath(search.redirect),
   }),
-  beforeLoad: async ({ context, search }) => {
+  beforeLoad: ({ context, search }) => {
     if (context.session) {
       throw redirect({ href: search.redirect ?? DEFAULT_REDIRECT });
     }
-    return {
-      ownerRegistered: (await context.queryClient.fetchQuery(ownerRegistrationQueryOptions))
-        .ownerRegistered,
-    };
+    return context.queryClient.fetchQuery(ownerRegistrationQueryOptions);
   },
   component: RouteComponent,
 });
 
 function RouteComponent() {
-  const { ownerRegistered } = Route.useRouteContext();
+  const { ownerRegistered, setupCodeRequired } = Route.useRouteContext();
   const search = Route.useSearch();
   return (
     <main className="grid min-h-full grid-rows-[50dvh_1fr] lg:grid-cols-2 lg:grid-rows-1">
@@ -44,6 +41,7 @@ function RouteComponent() {
           <div className="mt-8">
             <LoginForm
               ownerRegistered={ownerRegistered}
+              setupCodeRequired={setupCodeRequired}
               redirectTo={search.redirect ?? DEFAULT_REDIRECT}
             />
           </div>

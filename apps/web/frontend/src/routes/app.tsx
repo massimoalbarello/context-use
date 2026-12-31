@@ -15,7 +15,15 @@ export const Route = createFileRoute('/app')({
     const setupPath = location.pathname === '/app/setup';
     const mcpAuthorizationPath = location.pathname === '/app/mcp/authorize';
     const firstEntityPath = location.pathname === '/app/entities/new';
-    if (session && !profile && !setupPath && !mcpAuthorizationPath && !firstEntityPath) {
+    const clients = location.pathname === '/app/settings/clients';
+    if (
+      session &&
+      !profile &&
+      !clients &&
+      !setupPath &&
+      !mcpAuthorizationPath &&
+      !firstEntityPath
+    ) {
       throw redirect({ to: '/app/setup', search: { redirect: location.href } });
     }
     if (session && profile && setupPath) {

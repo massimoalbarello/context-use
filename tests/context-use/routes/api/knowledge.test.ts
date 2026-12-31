@@ -168,9 +168,10 @@ async function knowledgeApp() {
       mcpClientAuthorizationsService: unusedMcpClientAuthorizationsService,
       mcpServerUrl: testMcpServerUrl,
       mcpTransport: unusedMcpTransport,
-      ownerRegistrationService: new OwnerRegistrationService(
-        new OwnerRegistrationRepository(database),
-      ),
+      ownerRegistrationService: new OwnerRegistrationService({
+        registration: new OwnerRegistrationRepository(database),
+        setupCodeRequired: false,
+      }),
       pagesService,
       collectionsService,
       profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),

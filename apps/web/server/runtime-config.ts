@@ -10,6 +10,7 @@ export const BACKEND_ENVIRONMENT = {
   publicSiteName: 'PUBLIC_SITE_NAME',
   dataFolder: 'DATA_FOLDER',
   authSecret: 'BETTER_AUTH_SECRET',
+  ownerSetupHash: 'CONTEXT_USE_SETUP_HASH',
   nibrunHostname: 'NIBRUN_HOSTNAME',
 } as const;
 

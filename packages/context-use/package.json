@@ -81,7 +81,8 @@
     "zod": "^4.4.3",
     "negotiator": "^1.0.0",
     "@types/negotiator": "^0.6.5",
-    "mdast-util-to-hast": "^13.2.1"
+    "mdast-util-to-hast": "^13.2.1",
+    "@better-auth/electron": "1.7.2"
   },
   "peerDependencies": {
     "@context-use/open-sync": "0.5.2",

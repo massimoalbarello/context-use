@@ -38,6 +38,7 @@ import { Route as AppRecordsIdRouteImport } from './routes/app.records.$id'
 import { Route as AppSettingsIndexRouteImport } from './routes/app.settings.index'
 import { Route as AppSettingsApiKeysRouteImport } from './routes/app.settings.api-keys'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/app.settings.appearance'
+import { Route as AppSettingsClientsRouteImport } from './routes/app.settings.clients'
 import { Route as AppSettingsFacesRouteImport } from './routes/app.settings.faces'
 import { Route as AppSettingsPasskeysRouteImport } from './routes/app.settings.passkeys'
 import { Route as AppSettingsPluginsRouteImport } from './routes/app.settings.plugins'
@@ -191,6 +192,11 @@ const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsClientsRoute = AppSettingsClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsFacesRoute = AppSettingsFacesRouteImport.update({
   id: '/faces',
   path: '/faces',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/app/records/$id': typeof AppRecordsIdRoute
   '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
@@ -282,6 +289,7 @@ export interface FileRoutesByTo {
   '/app/records/$id': typeof AppRecordsIdRoute
   '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
@@ -321,6 +329,7 @@ export interface FileRoutesById {
   '/app/records/$id': typeof AppRecordsIdRoute
   '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
@@ -361,6 +370,7 @@ export interface FileRouteTypes {
     | '/app/records/$id'
     | '/app/settings/api-keys'
     | '/app/settings/appearance'
+    | '/app/settings/clients'
     | '/app/settings/faces'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/app/records/$id'
     | '/app/settings/api-keys'
     | '/app/settings/appearance'
+    | '/app/settings/clients'
     | '/app/settings/faces'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
@@ -429,6 +440,7 @@ export interface FileRouteTypes {
     | '/app/records/$id'
     | '/app/settings/api-keys'
     | '/app/settings/appearance'
+    | '/app/settings/clients'
     | '/app/settings/faces'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
@@ -654,6 +666,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAppearanceRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/app/settings/clients': {
+      id: '/app/settings/clients'
+      path: '/clients'
+      fullPath: '/app/settings/clients'
+      preLoaderRoute: typeof AppSettingsClientsRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/app/settings/faces': {
       id: '/app/settings/faces'
       path: '/faces'
@@ -785,6 +804,7 @@ const AppRecordsRouteWithChildren = AppRecordsRoute._addFileChildren(
 interface AppSettingsRouteChildren {
   AppSettingsApiKeysRoute: typeof AppSettingsApiKeysRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
+  AppSettingsClientsRoute: typeof AppSettingsClientsRoute
   AppSettingsFacesRoute: typeof AppSettingsFacesRoute
   AppSettingsPasskeysRoute: typeof AppSettingsPasskeysRoute
   AppSettingsPluginsRoute: typeof AppSettingsPluginsRoute
@@ -795,6 +815,7 @@ interface AppSettingsRouteChildren {
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsApiKeysRoute: AppSettingsApiKeysRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
+  AppSettingsClientsRoute: AppSettingsClientsRoute,
   AppSettingsFacesRoute: AppSettingsFacesRoute,
   AppSettingsPasskeysRoute: AppSettingsPasskeysRoute,
   AppSettingsPluginsRoute: AppSettingsPluginsRoute,
