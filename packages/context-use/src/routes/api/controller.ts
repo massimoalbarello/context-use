@@ -45,27 +45,9 @@ import type {
 import { createCollectionsController } from './collections/controller.ts';
 import { createEntityImagesController } from './entities/[entityReadableId]/images/controller.ts';
 
-// The `/api` prefix is applied here, so child controllers keep bare path strings.
-export function createApiController({
-  auth,
-  assetsService,
-  entitiesService,
-  collectionsService,
-  historyService,
-  healthService,
-  retrievalService,
-  mcpClientAuthorizationsService,
-  mcpServerUrl,
-  ownerRegistrationService,
-  pagesService,
-  pagePreview,
-  profilesService,
-  publicationApprovalService,
-  publicSiteService,
-  recordsService,
-  apiKeysService,
-}: {
+type WorkspaceServices = {
   auth: Auth;
+  apiKeysService: ApiKeyAuthenticationContract | null;
   assetsService: AssetsServiceContract;
   entitiesService: EntitiesServiceContract;
   collectionsService: CollectionsServiceContract;
@@ -74,18 +56,27 @@ export function createApiController({
   retrievalService: HypermediaRetrievalServiceContract;
   mcpClientAuthorizationsService: McpClientAuthorizationsServiceContract;
   mcpServerUrl: string;
-  ownerRegistrationService: OwnerRegistrationServiceContract;
   pagesService: KnowledgePagesServiceContract;
-  pagePreview: Omit<Parameters<typeof createPagePublicationPreviewController>[0], 'auth'>;
   profilesService: KnowledgeProfilesServiceContract;
-  publicationApprovalService: PublicationApprovalServiceContract;
-  publicSiteService: PublicSiteServiceContract;
   recordsService: RecordsIngestionContract & RecordResourcesServiceContract;
-  apiKeysService: ApiKeyAuthenticationContract & ApiKeysServiceContract;
-}) {
-  return new Elysia({ prefix: API_PATH })
-    .use(createAuthController({ auth }))
-    .use(createOwnerRegistrationController({ ownerRegistrationService }))
+};
+
+export function createWorkspaceController({
+  auth,
+  apiKeysService,
+  assetsService,
+  entitiesService,
+  collectionsService,
+  historyService,
+  healthService,
+  retrievalService,
+  mcpClientAuthorizationsService,
+  mcpServerUrl,
+  pagesService,
+  profilesService,
+  recordsService,
+}: WorkspaceServices) {
+  return new Elysia()
     .use(
       createMcpClientsController({
         auth,
@@ -93,24 +84,48 @@ export function createApiController({
         mcpServerUrl,
       }),
     )
-    .use(createAssetsController({ auth, assetsService }))
     .use(createAssetUploadController({ auth, assetsService, apiKeysService }))
+    .use(createAssetsController({ auth, assetsService }))
     .use(createEntityImagesController({ auth, entitiesService }))
     .use(createAssetReadableIdController({ auth, assetsService }))
     .use(createEntitiesController({ auth, entitiesService }))
     .use(createEntityReadableIdController({ auth, entitiesService }))
     .use(createHypermediaSearchController({ auth, retrievalService }))
-    .use(createPublicSiteController({ auth, publicSiteService }))
-    .use(createPublicationsController({ auth, publicationApprovalService }))
     .use(createCollectionsController({ auth, collectionsService }))
     .use(createPagesController({ auth, pagesService }))
     .use(createPageReadableIdController({ auth, pagesService }))
-    .use(createPagePublicationPreviewController({ auth, ...pagePreview }))
     .use(createRecordsController({ auth, recordsService }))
-    .use(createRecordWriteController({ recordsService, apiKeysService }))
     .use(createRecordReadableIdController({ auth, recordsService }))
-    .use(createApiKeysController({ auth, apiKeysService }))
     .use(createKnowledgeProfileController({ auth, profilesService }))
     .use(createHistoryController({ auth, historyService }))
     .use(createHealthController({ healthService }));
+}
+
+export function createApiController(
+  input: WorkspaceServices & {
+    ownerRegistrationService: OwnerRegistrationServiceContract;
+    pagePreview: Omit<Parameters<typeof createPagePublicationPreviewController>[0], 'auth'>;
+    publicationApprovalService: PublicationApprovalServiceContract;
+    publicSiteService: PublicSiteServiceContract;
+    apiKeysService: ApiKeyAuthenticationContract & ApiKeysServiceContract;
+  },
+) {
+  const {
+    auth,
+    ownerRegistrationService,
+    pagePreview,
+    publicationApprovalService,
+    publicSiteService,
+    apiKeysService,
+    recordsService,
+  } = input;
+  return new Elysia({ prefix: API_PATH })
+    .use(createWorkspaceController(input))
+    .use(createAuthController({ auth }))
+    .use(createOwnerRegistrationController({ ownerRegistrationService }))
+    .use(createPublicSiteController({ auth, publicSiteService }))
+    .use(createPublicationsController({ auth, publicationApprovalService }))
+    .use(createPagePublicationPreviewController({ auth, ...pagePreview }))
+    .use(createRecordWriteController({ recordsService, apiKeysService }))
+    .use(createApiKeysController({ auth, apiKeysService }));
 }

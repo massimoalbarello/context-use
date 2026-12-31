@@ -1,3 +1,8 @@
+import {
+  assertHostedStore,
+  openLocalOwner,
+} from '#backend/repositories/owner-registration/local.ts';
+import { localTransport } from '#backend/routes/local.ts';
 import type { PublicSiteOptions } from './routes/public/discovery-controller.ts';
 
 export { API_PATH } from './lib/api-path.ts';
@@ -13,7 +18,7 @@ import { runMigrations } from '#backend/db/migrate.ts';
 import type { customFaceRecognition } from '#backend/face-recognition/main.ts';
 import { loadAuthSecret } from '#backend/lib/auth/auth-secret.ts';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
-import { createAuth, mcpServerUrl } from '#backend/lib/auth/better-auth.ts';
+import { createAuth, localAuth, mcpServerUrl } from '#backend/lib/auth/better-auth.ts';
 import { fetchClientMetadataResource } from '#backend/lib/auth/client-metadata-resource.ts';
 import { createOwnerAuth } from '#backend/lib/auth/owner-auth.ts';
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
@@ -104,7 +109,51 @@ export interface ContextUse {
  * Stop accepting requests before awaiting close(). Compiled hosts using Open Sync must dispatch
  * @context-use/context-use/cron before opening the store.
  */
-export async function createContextUse(options: ContextUseOptions): Promise<ContextUse> {
+export function createContextUse(options: ContextUseOptions): Promise<ContextUse> {
+  return openWorkspace({ options, host: 'hosted' });
+}
+
+type LocalWorkspaceOptions = Pick<
+  ContextUseOptions,
+  'dataDirectory' | 'publicUrl' | 'authPages' | 'registerMcpApp'
+>;
+type LocalWorkspace = ReturnType<typeof localTransport> & {
+  workspaceId: string;
+  close(): Promise<void>;
+};
+
+export function createLocalWorkspace({
+  dataDirectory,
+  publicUrl,
+  authPages,
+  registerMcpApp,
+}: LocalWorkspaceOptions) {
+  if (
+    publicUrl.protocol !== 'http:' ||
+    publicUrl.hostname !== '127.0.0.1' ||
+    !publicUrl.port ||
+    publicUrl.href !== `${publicUrl.origin}/`
+  ) {
+    throw new Error('A local workspace requires an explicit IPv4 loopback origin');
+  }
+  return openWorkspace({
+    options: { dataDirectory, publicUrl, authPages, registerMcpApp },
+    host: 'local',
+  });
+}
+
+function openWorkspace(input: {
+  options: LocalWorkspaceOptions;
+  host: 'local';
+}): Promise<LocalWorkspace>;
+function openWorkspace(input: { options: ContextUseOptions; host: 'hosted' }): Promise<ContextUse>;
+async function openWorkspace({
+  options,
+  host,
+}: {
+  options: ContextUseOptions;
+  host: 'hosted' | 'local';
+}): Promise<LocalWorkspace | ContextUse> {
   const { dataDirectory, publicUrl, nibrunHostname, authPages } = options;
   const { value: secret } = await loadAuthSecret({
     dataFolder: dataDirectory,
@@ -117,6 +166,9 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
     resources.defer(() => database.close());
     await runMigrations({ db: database });
 
+    if (host === 'hosted') {
+      await assertHostedStore(database);
+    }
     const storage = createLocalStorage({ dataFolder: dataDirectory });
     const retrievalDatabase = createSqliteReader({ dataFolder: dataDirectory });
     resources.defer(() => retrievalDatabase.close());
@@ -152,19 +204,12 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       entities: entitiesRepository,
     });
     const healthService = new HealthService(new HealthRepository(database));
-    const ownerRegistrationService = new OwnerRegistrationService({
-      registration: new OwnerRegistrationRepository(database),
-      setupCodeRequired: options.ownerSetupHash !== undefined,
-    });
     // Bun SQLite exposes in-flight transactions to unrelated queries on the same connection.
     // RecordsRepository serializes its own operations; other capabilities use the primary connection.
     const recordsDatabase = await createSqliteDatabase({ dataFolder: dataDirectory });
     resources.defer(() => recordsDatabase.close());
     const recordsRepository = new RecordsRepository(recordsDatabase);
     const recordsService = new RecordsService({ records: recordsRepository, storage });
-    const apiKeysService = new ApiKeysService({
-      keys: new ApiKeysRepository(database),
-    });
     const collectionsService = new CollectionsService(new CollectionsRepository(database));
     const pagesService = new KnowledgePagesService({
       pages: pagesRepository,
@@ -194,6 +239,60 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
         }),
     });
     resources.defer(() => mcpTransport.close());
+    const authInput: Parameters<typeof createAuth>[0] = {
+      authPages,
+      requestLogger,
+      getMcpAuthorizationId: async (input) =>
+        (await mcpClientAuthorizationsService.authenticate(input))?.clientAuthorizationId ?? null,
+      database,
+      baseUrl: publicUrl,
+      nibrunHostname,
+      secret,
+      fetchClientMetadataResource,
+    };
+    const services = {
+      collectionsService,
+      historyService: new HistoryService(new HistoryRepository(retrievalDatabase)),
+      assetsService,
+      assetTransferCapabilities,
+      entitiesService,
+      healthService,
+      retrievalService,
+      mcpClientAuthorizationsService,
+      mcpServerUrl: mcpServerUrl({ baseUrl: publicUrl }),
+      mcpTransport,
+      pagesService,
+      profilesService,
+      recordsService,
+    };
+    let closing: Promise<void> | undefined;
+    const close = () => (closing ??= resources.disposeAsync());
+    if (host === 'local') {
+      const workspaceId = await openLocalOwner(database);
+      const local = await localAuth(authInput);
+      resources.defer(local.close);
+      return {
+        workspaceId,
+        close,
+        ...localTransport({
+          ...services,
+          auth: createOwnerAuth(local.auth),
+          cookie: local.cookie,
+          origin: publicUrl.origin,
+        }),
+      };
+    }
+
+    const apiKeysService = new ApiKeysService({
+      keys: new ApiKeysRepository(database),
+    });
+    const ownerRegistrationService = new OwnerRegistrationService({
+      registration: new OwnerRegistrationRepository(database),
+      setupCodeRequired: options.ownerSetupHash !== undefined,
+    });
+    const auth = createOwnerAuth(
+      createAuth({ ...authInput, ownerSetupHash: options.ownerSetupHash }),
+    );
     const publicResourcesService = new PublicResourcesService({
       resources: new PublicResourcesRepository(database),
       storage,
@@ -203,21 +302,6 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       approvals: new PublicationApprovalsRepository(database),
       passkeys: passkeyConfiguration({ baseUrl: publicUrl, nibrunHostname }),
     });
-    const auth = createOwnerAuth(
-      createAuth({
-        ownerSetupHash: options.ownerSetupHash,
-        authPages,
-        requestLogger,
-        getMcpAuthorizationId: async (input) =>
-          (await mcpClientAuthorizationsService.authenticate(input))?.clientAuthorizationId ?? null,
-        database,
-        baseUrl: publicUrl,
-        nibrunHostname,
-        secret,
-        fetchClientMetadataResource,
-      }),
-    );
-
     const app = createHeadlessApp({
       publicResourcesService,
       publicSite: {
@@ -226,23 +310,11 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
         publicOwnerId: OWNER_USER_ID,
       },
       requestLogger,
-      collectionsService,
-      historyService: new HistoryService(new HistoryRepository(retrievalDatabase)),
+      ...services,
       auth,
-      assetsService,
-      assetTransferCapabilities,
-      entitiesService,
-      healthService,
-      retrievalService,
-      mcpClientAuthorizationsService,
-      mcpServerUrl: mcpServerUrl({ baseUrl: publicUrl }),
-      mcpTransport,
       ownerRegistrationService,
-      pagesService,
-      profilesService,
       publicationApprovalService,
       publicSiteService: new PublicSiteService(new PublicSiteRepository(database)),
-      recordsService,
       apiKeysService,
     });
     if (options.sync) {
@@ -261,12 +333,11 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       app.use(faces.routes(auth));
       faces.start();
     }
-    let closing: Promise<void> | undefined;
     return {
       app,
       getSession: auth.getSession,
       ownerRegistration: ownerRegistrationService,
-      close: () => (closing ??= resources.disposeAsync()),
+      close,
     };
   } catch (error) {
     await resources.disposeAsync();

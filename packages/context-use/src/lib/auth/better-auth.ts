@@ -13,6 +13,7 @@ import {
   getAuthoritativeSessionFromCtx,
   isAPIError,
 } from 'better-auth/api';
+import { makeSignature } from 'better-auth/crypto';
 import { jwt } from 'better-auth/plugins';
 import type { SQL } from 'bun';
 import type { OpenAPIV3 } from 'openapi-types';
@@ -374,9 +375,35 @@ export function createAuthOptions({
 }
 
 export function createAuth(input: Parameters<typeof createAuthOptions>[0]) {
-  const mcpResource = mcpServerUrl({ baseUrl: input.baseUrl });
+  return authSurface({ options: createAuthOptions(input) });
+}
+
+// Better Auth's MCP consent flow needs a session. Only the private local
+// transport can supply it. Never register a local sign-in endpoint.
+export async function localAuth(input: Parameters<typeof createAuthOptions>[0]) {
   const options = createAuthOptions(input);
   const auth = betterAuth(options);
+  const context = await auth.$context;
+  const session = await context.internalAdapter.createSession(OWNER_USER_ID);
+  const signature = await makeSignature(session.token, context.secret);
+  return {
+    auth: authSurface({ options, auth }),
+    cookie:
+      context.authCookies.sessionToken.name +
+      '=' +
+      encodeURIComponent(`${session.token}.${signature}`),
+    close: () => context.internalAdapter.deleteSession(session.token),
+  };
+}
+
+function authSurface({
+  options,
+  auth = betterAuth(options),
+}: {
+  options: ReturnType<typeof createAuthOptions>;
+  auth?: ReturnType<typeof betterAuth<ReturnType<typeof createAuthOptions>>>;
+}) {
+  const mcpResource = mcpServerUrl({ baseUrl: new URL(options.baseURL) });
 
   return {
     passkeyOrigins: options.trustedOrigins,
