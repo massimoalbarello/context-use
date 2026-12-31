@@ -58,7 +58,7 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
       origin: location.origin,
       apiKey,
     });
-    const link = view.getByRole('link', { name: /Download/ });
+    const link = view.getByRole('link', { name: 'Download shortcut' });
     expect(link.getAttribute('href')).toBe('/shortcuts/assets.shortcut');
     expect(link.getAttribute('download')).toBe('Context Use Assets.shortcut');
     expect(document.body.innerHTML).not.toContain(apiKey);
@@ -68,7 +68,7 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
     expect(((await view.findByLabelText('Key name')) as HTMLInputElement).value).toContain(
       'Assets',
     );
-    expect(view.queryByRole('link', { name: /Download/ })).toBeNull();
+    expect(view.queryByRole('link', { name: 'Download shortcut' })).toBeNull();
     expect(names).toHaveLength(1);
   } finally {
     fetch.mockRestore();
@@ -80,10 +80,8 @@ test('clipboard denial allows a manual copy without issuing another key', async 
   const user = userEvent.setup({ document });
   const clipboard = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
   try {
-    const view = render(
-      <ShortcutInstall device="iPhone" setup="private value" onDone={() => {}} />,
-    );
-    expect(view.getByRole('link', { name: 'Download for this iPhone' }).getAttribute('href')).toBe(
+    const view = render(<ShortcutInstall setup="private value" onDone={() => {}} />);
+    expect(view.getByRole('link', { name: 'Download shortcut' }).getAttribute('href')).toBe(
       '/shortcuts/assets.shortcut',
     );
     expect(view.queryByLabelText('Setup value')).toBeNull();

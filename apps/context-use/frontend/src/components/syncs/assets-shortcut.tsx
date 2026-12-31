@@ -82,7 +82,6 @@ function AssetsSetup({ onClose }: { onClose: () => void }) {
           </>
         ) : create.data ? (
           <ShortcutInstall
-            device={device}
             setup={JSON.stringify({ origin, apiKey: create.data.apiKey })}
             onDone={onClose}
           />
@@ -120,15 +119,7 @@ function AssetsSetup({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ShortcutInstall({
-  device,
-  setup,
-  onDone,
-}: {
-  device: string | undefined;
-  setup: string;
-  onDone: () => void;
-}) {
+export function ShortcutInstall({ setup, onDone }: { setup: string; onDone: () => void }) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   async function copySetup() {
@@ -178,7 +169,7 @@ export function ShortcutInstall({
           download="Context Use Assets.shortcut"
         >
           <Download aria-hidden="true" />
-          {device ? `Download for this ${device}` : 'Download shortcut'}
+          Download shortcut
         </a>
       </div>
       <Button variant="ghost" className="ml-auto" onClick={onDone}>
