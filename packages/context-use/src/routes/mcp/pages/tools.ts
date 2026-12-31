@@ -57,7 +57,7 @@ const TemporalCoverageValueSchema = z
   );
 
 const TEMPORAL_COVERAGE_UPDATE_DESCRIPTION =
-  'For temporalCoverage, omit it to preserve the current value, including for prose-only edits; send null to clear it; or provide a value to replace it.';
+  'You can update temporalCoverage on its own. For other edits, omit it to preserve the current value. Send null to clear it or a value to replace it.';
 
 const CreateKnowledgePageInputSchema = z.object({
   guide_version: HypermediaCurationGuideVersionInputSchema,
@@ -337,7 +337,7 @@ export function registerKnowledgePageTools({
     'update_knowledge_page',
     {
       title: 'Update knowledge page',
-      description: `Edit a knowledge page using exact passages from read_knowledge_page, or update its private collection properties. The resulting Markdown must fit within ${MAX_KNOWLEDGE_PAGE_CHARACTERS} Unicode characters. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
+      description: `Edit a knowledge page using exact passages from read_knowledge_page, change its time coverage, or update its private collection properties. The resulting Markdown must fit within ${MAX_KNOWLEDGE_PAGE_CHARACTERS} Unicode characters. Updating a public page requires explicit user confirmation. Prefer creating a new private page unless the user explicitly wants to modify the public page. ${TEMPORAL_COVERAGE_UPDATE_DESCRIPTION}`,
       inputSchema: UpdateKnowledgePageInputSchema,
       outputSchema: GuidedUpdateKnowledgePageOutputSchema,
       annotations: MCP_WRITE_TOOL_ANNOTATIONS,

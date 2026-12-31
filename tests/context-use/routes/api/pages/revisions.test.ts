@@ -256,8 +256,6 @@ test('the API compares exact historical revisions in either direction and an emp
       message: 'Updated test knowledge',
       ...context.input,
       readableId: 'notes',
-      expectedRevisionNumber: LAST_REVISION,
-      markdown: LATEST,
       temporalCoverage: null,
     });
     const metadataOnly = await context.request({ query: 'from=3&to=4' });

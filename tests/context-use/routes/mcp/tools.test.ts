@@ -1481,14 +1481,15 @@ async function seedMcpAuthorization(database: SQL): Promise<void> {
   `;
 }
 
-test('MCP applies exact edits without revision input and rejects stale or ambiguous targets atomically', async () => {
+test('MCP updates text and time coverage independently without revision input', async () => {
   const dataFolder = await mkdtemp(join(tmpdir(), 'context-use-page-text-edits-'));
   const database = await createSqliteDatabase({ dataFolder });
   try {
     await runMigrations({ db: database });
     await seedMcpAuthorization(database);
+    const pages = new KnowledgePagesRepository(database);
     const pagesService = new KnowledgePagesService({
-      pages: new KnowledgePagesRepository(database),
+      pages,
       storage: new LocalStorage(join(dataFolder, 'objects')),
     });
     const identity = { ownerId: OWNER_USER_ID, readableId: 'plans' };
@@ -1533,15 +1534,37 @@ test('MCP applies exact edits without revision input and rejects stale or ambigu
         expect((await update({ edits })).structuredContent).toMatchObject({
           error: { code: 'invalid_update', message: expect.stringContaining('Reread') },
         });
+        const editedMarkdown = '# Plans\n\nTuesday\nWednesday\nThursday\nFriday\n';
         const raw = await client.callTool({ name: 'read_knowledge_page', arguments: { address } });
         expect(raw.structuredContent).toMatchObject({
-          markdown: '# Plans\n\nTuesday\nWednesday\nThursday\nFriday\n',
+          markdown: editedMarkdown,
           revisionNumber: 2,
           temporalCoverage: '2026',
         });
         expect(await pagesService.revision({ ...identity, revisionNumber: 1 })).toMatchObject({
           markdown,
         });
+
+        const before = await pages.findForEdit(identity);
+        expect(errorCode(await update({}))).toBe('invalid_update');
+        expect(errorCode(await update({ temporalCoverage: '2026-02-30' }))).toBe(
+          'invalid_temporal_coverage',
+        );
+        for (const { temporalCoverage, revisionNumber } of [
+          { temporalCoverage: '2026-04', revisionNumber: 3 },
+          { temporalCoverage: '2026-04', revisionNumber: 3 },
+          { temporalCoverage: null, revisionNumber: 4 },
+        ]) {
+          const result = await update({ temporalCoverage });
+          expect(result._meta).toMatchObject({
+            page: {
+              temporalCoverage,
+              markdown: editedMarkdown,
+              revisionNumber,
+            },
+          });
+          expect((await pages.findForEdit(identity))?.yjsState).toEqual(before?.yjsState);
+        }
       },
     });
   } finally {
