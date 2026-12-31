@@ -167,7 +167,7 @@ test(
     ).toEqual([]);
     expect(
       graphs['../landing/src/server.ts']!.filter((path) =>
-        /(?:packages\/context-use\/|apps\/context-use\/(?:frontend|server)\/)/.test(path),
+        /(?:packages\/context-use\/|apps\/web\/(?:frontend|server)\/)/.test(path),
       ),
     ).toEqual([]);
   },
@@ -177,18 +177,14 @@ test(
 const BUILD_PLANS = [
   {
     command: 'build:instance',
-    tasks: [
-      '@context-use/context-use#build',
-      '@repo/context-use#build:client',
-      '@repo/context-use#build:instance',
-    ],
+    tasks: ['@context-use/context-use#build', '@repo/web#build:client', '@repo/web#build:instance'],
   },
   {
     command: 'build:demo',
     tasks: [
       '@context-use/context-use#build',
-      '@repo/context-use#build:demo',
-      '@repo/context-use#build:demo:client',
+      '@repo/web#build:demo',
+      '@repo/web#build:demo:client',
       '@context-use/context-use#build:faces:host',
     ],
   },

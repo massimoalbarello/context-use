@@ -2,9 +2,9 @@ import { createHeadlessApp } from '#backend/app.ts';
 import { createOwnerAuth } from '#backend/lib/auth/owner-auth.ts';
 import { createFaceRecognitionRoutes } from '#backend/routes/face-recognition.ts';
 import { createSyncRoutes } from '#backend/routes/syncs.ts';
-import { createDashboardApp } from '../../../apps/context-use/server/app.ts';
-import { syncProviderLocation } from '../../../apps/context-use/server/locations.ts';
-import { dashboardPublicSite } from '../../../apps/context-use/server/public/renderer.ts';
+import { createDashboardApp } from '../../../apps/web/server/app.ts';
+import { syncProviderLocation } from '../../../apps/web/server/locations.ts';
+import { dashboardPublicSite } from '../../../apps/web/server/public/renderer.ts';
 import {
   unusedAssetFacesService,
   unusedCollectionsService,

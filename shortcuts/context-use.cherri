@@ -45,7 +45,7 @@ if !@items {
         item "Browse files":
             @items = selectFile(true)
         item "Save Home Screen icon":
-            const icon = embedFile("../apps/context-use/frontend/src/assets/apple-touch-icon.png")
+            const icon = embedFile("../apps/web/frontend/src/assets/apple-touch-icon.png")
             const image = base64Decode(icon)
             const logo = setName(image, "context-use.png")
             saveFilePrompt(logo)

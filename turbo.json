@@ -51,7 +51,7 @@
     "test": {
       "dependsOn": ["^test"]
     },
-    "@repo/context-use#test": {
+    "@repo/web#test": {
       "dependsOn": ["^test"],
       "inputs": [
         "$TURBO_DEFAULT$",

@@ -14,7 +14,7 @@
 ## Run it locally
 ```sh
 bun install
-cp apps/context-use/.env.example apps/context-use/.env
+cp apps/web/.env.example apps/web/.env
 bun run dev
 ```
 

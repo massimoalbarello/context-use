@@ -22,7 +22,7 @@ import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { AssetsService, type AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
-import { registerMcpApp } from '../../../../../apps/context-use/server/mcp-app/register.ts';
+import { registerMcpApp } from '../../../../../apps/web/server/mcp-app/register.ts';
 import { unusedCollectionsService } from '../../../../../packages/context-use/test/support/app.ts';
 import {
   unusedHypermediaRetrievalService,

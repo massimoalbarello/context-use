@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@context-use/context-use": "workspace:*",
-    "@repo/context-use": "workspace:*",
+    "@repo/web": "workspace:*",
     "@repo/build-tools": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "^2",

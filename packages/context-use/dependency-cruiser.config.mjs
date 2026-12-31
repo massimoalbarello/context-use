@@ -17,7 +17,7 @@ export default {
     {
       name: 'dashboard-uses-package-exports',
       severity: 'error',
-      from: { path: '^apps/context-use/(server|frontend|scripts)/' },
+      from: { path: '^apps/web/(server|frontend|scripts)/' },
       to: {
         path: backend,
         pathNot: publicModules,
@@ -26,7 +26,7 @@ export default {
     {
       name: 'frontend-uses-browser-exports',
       severity: 'error',
-      from: { path: '^apps/context-use/frontend/src/' },
+      from: { path: '^apps/web/frontend/src/' },
       to: {
         path: '^packages/context-use/',
         pathNot: [`${backend}(client|markdown|mcp)\\.ts$`],
@@ -37,8 +37,8 @@ export default {
       severity: 'error',
       comment:
         'Only the demo may import its anonymous identity, read-only adapters, or UI overrides.',
-      from: { path: '^(apps/context-use/(frontend|server)/|packages/context-use/src/)' },
-      to: { path: '^(apps/context-use/demo/|fixtures/context-use-demo/)' },
+      from: { path: '^(apps/web/(frontend|server)/|packages/context-use/src/)' },
+      to: { path: '^(apps/web/demo/|fixtures/context-use-demo/)' },
     },
     {
       name: 'resolve-backend-imports',

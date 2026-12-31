@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { StatusMap } from 'elysia';
 import { CollectionsRepository } from '#backend/repositories/collections/repository.ts';
 import { CollectionsService } from '#backend/services/collections/service.ts';
-import { headingAnchors } from '../../../../apps/context-use/frontend/test/pages/heading-anchors.fixture.ts';
+import { headingAnchors } from '../../../../apps/web/frontend/test/pages/heading-anchors.fixture.ts';
 import { CHANGE, NOW, withPublicResources } from './fixture.ts';
 
 test('public tables preserve cells, alignment and safe references in HTML and Markdown', async () => {

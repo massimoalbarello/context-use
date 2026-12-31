@@ -16,23 +16,20 @@ export async function startApp(input: { repo: string; directory: string; node: s
   const frontendPort = frontendReservation.port!;
   const origin = `http://localhost:${frontendPort}`;
   await backendReservation.stop(true);
-  const backend = Bun.spawn(
-    ['bun', 'run', '--cwd', join(input.repo, 'apps/context-use'), 'dev:server'],
-    {
-      env: {
-        ...process.env,
-        PORT: String(backendPort),
-        BASE_URL: origin,
-        DATA_FOLDER: join(input.directory, 'data'),
-      },
-      stdout: Bun.file(join(input.directory, 'backend.log')),
-      stderr: Bun.file(join(input.directory, 'backend-error.log')),
+  const backend = Bun.spawn(['bun', 'run', '--cwd', join(input.repo, 'apps/web'), 'dev:server'], {
+    env: {
+      ...process.env,
+      PORT: String(backendPort),
+      BASE_URL: origin,
+      DATA_FOLDER: join(input.directory, 'data'),
     },
-  );
+    stdout: Bun.file(join(input.directory, 'backend.log')),
+    stderr: Bun.file(join(input.directory, 'backend-error.log')),
+  });
   const configuration = join(input.directory, 'vite.config.mts');
   await Bun.write(
     configuration,
-    `import config from ${JSON.stringify(join(input.repo, 'apps/context-use/frontend/vite.config.ts'))};
+    `import config from ${JSON.stringify(join(input.repo, 'apps/web/frontend/vite.config.ts'))};
 for (const proxy of Object.values(config.server.proxy)) { proxy.target = 'http://localhost:${backendPort}'; }
 config.server.port = ${frontendPort};
 config.cacheDir = ${JSON.stringify(join(input.directory, 'vite-cache'))};
@@ -42,13 +39,13 @@ export default config;`,
   const frontend = Bun.spawn(
     [
       input.node,
-      join(input.repo, 'apps/context-use/node_modules/vite/bin/vite.js'),
+      join(input.repo, 'apps/web/node_modules/vite/bin/vite.js'),
       'dev',
       '--config',
       configuration,
     ],
     {
-      cwd: join(input.repo, 'apps/context-use'),
+      cwd: join(input.repo, 'apps/web'),
       stdout: Bun.file(join(input.directory, 'frontend.log')),
       stderr: Bun.file(join(input.directory, 'frontend-error.log')),
     },

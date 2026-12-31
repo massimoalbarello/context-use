@@ -24,7 +24,7 @@ import { KnowledgePagesService } from '#backend/services/knowledge-pages/service
 import { KnowledgeProfilesService } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
 import { RecordsService } from '#backend/services/records/service.ts';
-import type { FrontendAssetsServiceContract } from '../../../../apps/context-use/server/frontend-assets/service.ts';
+import type { FrontendAssetsServiceContract } from '../../../../apps/web/server/frontend-assets/service.ts';
 import {
   unusedHistoryService,
   unusedManagedSyncsService,
