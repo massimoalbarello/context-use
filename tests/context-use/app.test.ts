@@ -227,6 +227,7 @@ test('createApp uses supplied dependencies without production bootstrap', async 
       string,
       {
         get?: {
+          security?: Array<Record<string, string[]>>;
           parameters?: Array<{ in?: string; name?: string; required?: boolean }>;
           requestBody?: unknown;
         };
@@ -266,6 +267,13 @@ test('createApp uses supplied dependencies without production bootstrap', async 
   expect(completeSchema).toMatchObject({ additionalProperties: false });
   expect(completeSchema).not.toHaveProperty('required');
   expect(openApi.paths?.['/api/publications/{resourceType}/{readableId}']?.get).toBeDefined();
+  expect(openApi.paths?.['/api/assets']?.post?.security).toEqual([
+    { [SESSION_SECURITY_SCHEME]: [] },
+    { [API_KEY_SECURITY_SCHEME]: [] },
+  ]);
+  expect(openApi.paths?.['/api/assets']?.get?.security).toEqual([
+    { [SESSION_SECURITY_SCHEME]: [] },
+  ]);
   expect(receiverOperation?.security).toContainEqual({ [API_KEY_SECURITY_SCHEME]: [] });
   expect(receiverOperation?.requestBody?.content?.['application/json']).toBeDefined();
   expect(openApi.paths?.['/api/records/batch']).toBeUndefined();

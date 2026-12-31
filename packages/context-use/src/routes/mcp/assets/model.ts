@@ -26,6 +26,10 @@ export const McpAssetSummarySchema = z.object({
   mediaType: z.string(),
   extension: z.string().nullable(),
   sizeBytes: z.number().int().min(1).max(MAX_ASSET_BYTES),
+  sourceCreatedAt: z.iso
+    .datetime()
+    .nullable()
+    .describe('Original creation time supplied by the source, such as when a photo was taken.'),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -77,6 +81,7 @@ export function mcpAssetSummary(asset: AssetSummary) {
     mediaType: asset.mediaType,
     extension: asset.extension,
     sizeBytes: asset.sizeBytes,
+    sourceCreatedAt: asset.sourceCreatedAt,
     createdAt: asset.createdAt,
     updatedAt: asset.updatedAt,
   };

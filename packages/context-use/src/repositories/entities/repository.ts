@@ -189,7 +189,7 @@ export class EntitiesRepository implements EntityRepositoryContract {
         image."id" as "imageId", image."readable_id" as "imageReadableId",
         image."name" as "imageName", image."media_type" as "imageMediaType",
         image."extension" as "imageExtension", image."size_bytes" as "imageSizeBytes",
-        image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
+        image."source_created_at" as "imageSourceCreatedAt", image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
       from "entity" entity
       left join "knowledge_profile" profile
        on profile."owner_id" = entity."owner_id"
@@ -237,10 +237,10 @@ export class EntitiesRepository implements EntityRepositoryContract {
       )
       select asset."id", asset."readable_id" as "readableId", asset."name",
         asset."public_id" as "publicId", asset."published_at" as "publishedAt", asset."archived_at" as "archivedAt",
-        asset."media_type" as "mediaType", asset."extension", asset."size_bytes" as "sizeBytes", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt"
+        asset."media_type" as "mediaType", asset."extension", asset."size_bytes" as "sizeBytes", asset."source_created_at" as "sourceCreatedAt", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt"
       from image_ids join "asset" asset on asset."id" = image_ids."id"
       where asset."owner_id" = ${input.ownerId} and asset."archived_at" is null
-      order by asset."created_at" desc, asset."readable_id" limit ${input.limit} offset ${input.offset}
+      order by coalesce(asset."source_created_at", asset."created_at") desc, asset."readable_id" limit ${input.limit} offset ${input.offset}
     `;
     return rows.map((row) => ({ ...row, sizeBytes: Number(row.sizeBytes) }));
   }
@@ -286,7 +286,7 @@ export class EntitiesRepository implements EntityRepositoryContract {
         image."id" as "imageId", image."readable_id" as "imageReadableId",
         image."name" as "imageName", image."media_type" as "imageMediaType",
         image."extension" as "imageExtension", image."size_bytes" as "imageSizeBytes",
-        image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
+        image."source_created_at" as "imageSourceCreatedAt", image."created_at" as "imageCreatedAt", image."updated_at" as "imageUpdatedAt"
       from "entity" entity
       left join "knowledge_profile" profile
         on profile."owner_id" = entity."owner_id" and profile."self_entity_id" = entity."id"

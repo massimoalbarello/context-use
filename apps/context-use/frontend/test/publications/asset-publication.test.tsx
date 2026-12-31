@@ -45,6 +45,7 @@ async function renderAsset({ statusError = false }: { statusError?: boolean } = 
     mediaType: 'application/octet-stream',
     extension: 'bin',
     sizeBytes: 1024,
+    sourceCreatedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
     usages: [],

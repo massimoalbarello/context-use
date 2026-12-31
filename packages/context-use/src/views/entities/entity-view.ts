@@ -24,6 +24,7 @@ export function entityFrom(row: EntityRow): Entity {
     imageMediaType,
     imageExtension,
     imageSizeBytes,
+    imageSourceCreatedAt,
     imageCreatedAt,
     imageUpdatedAt,
     ...entity
@@ -50,6 +51,7 @@ export function entityFrom(row: EntityRow): Entity {
             mediaType: imageMediaType,
             extension: imageExtension,
             sizeBytes: Number(imageSizeBytes),
+            sourceCreatedAt: imageSourceCreatedAt,
             createdAt: imageCreatedAt,
             updatedAt: imageUpdatedAt,
           }

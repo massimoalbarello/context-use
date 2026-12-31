@@ -24,7 +24,7 @@ function apiKeySettingsProps(overrides: Partial<Parameters<typeof ApiKeySettings
   return {
     keys: [],
     created: undefined,
-    recordEndpoint: 'https://context.example/api/records',
+    origin: 'https://context.example',
     creating: false,
     createError: null,
     revokingReadableId: null,
@@ -71,7 +71,7 @@ test('key setup stays hidden until add key is selected', async () => {
   expect(onReset).toHaveBeenCalledTimes(2);
 });
 
-test('new credentials expose the generic endpoint and UUIDv7 key with copy actions', async () => {
+test('new credentials show both write endpoints and the API key with copy actions', async () => {
   const writes: string[] = [];
   const user = userEvent.setup({ document });
   Object.defineProperty(navigator, 'clipboard', {
@@ -79,13 +79,14 @@ test('new credentials expose the generic endpoint and UUIDv7 key with copy actio
     value: { writeText: async (value: string) => writes.push(value) },
   });
   const onDone = mock(() => undefined);
-  const recordEndpoint = 'https://context.example/api/records';
-  const view = render(
-    <NewApiKeyCredential created={created} recordEndpoint={recordEndpoint} onDone={onDone} />,
-  );
+  const origin = 'https://context.example';
+  const view = render(<NewApiKeyCredential created={created} origin={origin} onDone={onDone} />);
 
   expect((view.getByRole('textbox', { name: 'Record endpoint' }) as HTMLInputElement).value).toBe(
-    recordEndpoint,
+    `${origin}/api/records`,
+  );
+  expect((view.getByRole('textbox', { name: 'Asset endpoint' }) as HTMLInputElement).value).toBe(
+    `${origin}/api/assets`,
   );
   expect((view.getByRole('textbox', { name: 'API key' }) as HTMLInputElement).value).toBe(
     created.apiKey,

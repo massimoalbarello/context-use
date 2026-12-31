@@ -28,6 +28,7 @@ function collectionResponse({ url, item }: { url: URL; item: unknown }) {
 async function renderResourceBrowser({
   path = '/app/pages',
   unpublishedPage = false,
+  assetSourceCreatedAt = null,
   entityPagesResponse,
   archivedResource,
   publicationResponse = (url) =>
@@ -41,6 +42,7 @@ async function renderResourceBrowser({
   path?: string;
   archivedResource?: 'entity' | 'page' | 'asset';
   unpublishedPage?: boolean;
+  assetSourceCreatedAt?: Asset['sourceCreatedAt'];
   publicationResponse?: (url: URL) => Response | Promise<Response>;
   entityPagesResponse?: (input: { url: URL; page: KnowledgePage }) => Response;
 } = {}) {
@@ -79,6 +81,7 @@ async function renderResourceBrowser({
     mediaType: 'image/png',
     extension: 'png',
     sizeBytes: 1024,
+    sourceCreatedAt: assetSourceCreatedAt,
     createdAt: timestamp,
     updatedAt: timestamp,
     usages: [],
@@ -1335,6 +1338,20 @@ test('collection rows open typed previews without losing the table sort or priva
       });
       await user.click(preview.getByRole('button', { name: 'Close preview' }));
     }
+  } finally {
+    app.dispose();
+  }
+});
+
+test('asset details show the original capture time separately from the upload', async () => {
+  const captured = '2024-06-02T09:34:12.000Z';
+  const app = await renderResourceBrowser({
+    path: '/app/assets/chart',
+    assetSourceCreatedAt: new Date(captured),
+  });
+  try {
+    const label = await screen.findByText('Captured');
+    expect(label.nextElementSibling?.querySelector('time')?.dateTime).toBe(captured);
   } finally {
     app.dispose();
   }

@@ -126,7 +126,7 @@ export class KnowledgeProfilesRepository implements KnowledgeProfilesRepositoryC
         image."id" as "imageId",
         image."readable_id" as "imageReadableId", image."name" as "imageName",
         image."media_type" as "imageMediaType", image."extension" as "imageExtension",
-        image."size_bytes" as "imageSizeBytes", image."created_at" as "imageCreatedAt",
+        image."size_bytes" as "imageSizeBytes", image."source_created_at" as "imageSourceCreatedAt", image."created_at" as "imageCreatedAt",
         image."updated_at" as "imageUpdatedAt"
       from "knowledge_profile" profile
       join "entity" entity

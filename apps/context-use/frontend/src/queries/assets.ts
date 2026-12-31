@@ -167,6 +167,7 @@ export async function createAsset(body: CreateAssetVariables): Promise<{ readabl
     changeMessage: body.changeMessage?.trim() || `Added asset “${body.name}”`,
     name: body.name,
     file: body.file,
+    ...(body.sourceCreatedAt === undefined ? {} : { sourceCreatedAt: body.sourceCreatedAt }),
     ...(body.allowDuplicate === undefined ? {} : { allowDuplicate: body.allowDuplicate }),
   });
   if (error) {

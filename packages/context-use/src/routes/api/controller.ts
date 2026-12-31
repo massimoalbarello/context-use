@@ -4,6 +4,7 @@ import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { createApiKeysController } from '#backend/routes/api/api-keys/controller.ts';
 import { createAssetReadableIdController } from '#backend/routes/api/assets/[assetReadableId]/controller.ts';
 import { createAssetsController } from '#backend/routes/api/assets/controller.ts';
+import { createAssetUploadController } from '#backend/routes/api/assets/upload-controller.ts';
 import { createAuthController } from '#backend/routes/api/auth/controller.ts';
 import { createEntityReadableIdController } from '#backend/routes/api/entities/[entityReadableId]/controller.ts';
 import { createEntitiesController } from '#backend/routes/api/entities/controller.ts';
@@ -93,6 +94,7 @@ export function createApiController({
       }),
     )
     .use(createAssetsController({ auth, assetsService }))
+    .use(createAssetUploadController({ auth, assetsService, apiKeysService }))
     .use(createEntityImagesController({ auth, entitiesService }))
     .use(createAssetReadableIdController({ auth, assetsService }))
     .use(createEntitiesController({ auth, entitiesService }))

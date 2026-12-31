@@ -73,6 +73,7 @@ export class AssetsService {
     ownerId: string;
     name: string;
     file: Blob;
+    sourceCreatedAt?: string;
     allowDuplicate?: boolean;
   }): Promise<AssetCreateResult> {
     const error = assetValidationError({ name: input.name, sizeBytes: input.file.size });
@@ -95,6 +96,7 @@ export class AssetsService {
       readableId,
       name,
       bytes,
+      sourceCreatedAt: input.sourceCreatedAt,
       change: input.change,
     });
     if (!stored) {
@@ -171,6 +173,7 @@ export class AssetsService {
     readableId: string;
     name: string;
     bytes: Uint8Array<ArrayBuffer>;
+    sourceCreatedAt?: string;
     change: ChangeContext;
     signal?: AbortSignal;
   }): Promise<StoredAsset | null> {
@@ -188,6 +191,7 @@ export class AssetsService {
       sizeBytes: input.bytes.byteLength,
       contentHash: hash(input.bytes),
       storageKey,
+      sourceCreatedAt: input.sourceCreatedAt ? new Date(input.sourceCreatedAt).toISOString() : null,
       createdAt: now,
       updatedAt: now,
     };

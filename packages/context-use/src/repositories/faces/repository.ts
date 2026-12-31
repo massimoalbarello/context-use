@@ -171,7 +171,7 @@ export class FacesRepository implements FacesRepositoryContract {
         with images as (
           select asset."id", asset."readable_id" as "readableId", asset."name",
             asset."public_id" as "publicId", asset."published_at" as "publishedAt", asset."archived_at" as "archivedAt", asset."media_type" as "mediaType",
-            asset."extension", asset."size_bytes" as "sizeBytes", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt",
+            asset."extension", asset."size_bytes" as "sizeBytes", asset."source_created_at" as "sourceCreatedAt", asset."created_at" as "createdAt", asset."updated_at" as "updatedAt",
             case when asset."media_type" not in (select value from json_each(${JSON.stringify(input.supportedMediaTypes)})) then 'unsupported'
               when analysis."asset_id" is null or analysis."state" = 'processing' or analysis."content_hash" <> asset."content_hash" then 'queued'
               else analysis."state" end as "state", analysis."error"

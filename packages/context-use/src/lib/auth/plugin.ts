@@ -10,18 +10,22 @@ export function createAuthPlugin({ auth }: { auth: Auth }) {
       // controllers declare it on their `guard`.
       detail: { security: [{ [SESSION_SECURITY_SCHEME]: [] }] },
       async resolve({ request }) {
-        const session = await auth.getSession({ headers: request.headers });
-        if (!session) {
-          throw new UnauthorizedError();
-        }
-        if (
-          !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
-          !auth.passkeyOrigins.includes(request.headers.get('origin') ?? '')
-        ) {
-          throw new ForbiddenError();
-        }
-        return { user: session.user, session: session.session };
+        return await requireSession({ auth, request });
       },
     },
   });
+}
+
+export async function requireSession({ auth, request }: { auth: Auth; request: Request }) {
+  const session = await auth.getSession({ headers: request.headers });
+  if (!session) {
+    throw new UnauthorizedError();
+  }
+  if (
+    !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+    !auth.passkeyOrigins.includes(request.headers.get('origin') ?? '')
+  ) {
+    throw new ForbiddenError();
+  }
+  return { user: session.user, session: session.session };
 }

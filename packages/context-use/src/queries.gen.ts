@@ -45,6 +45,7 @@ export interface ICreateAssetResult {
     sizeBytes: number;
     storageKey: string;
     contentHash: string;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -60,6 +61,7 @@ export interface IListAssetsResult {
     mediaType: string;
     extension: string | null;
     sizeBytes: number;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -84,6 +86,7 @@ export interface IFindAssetResult {
     sizeBytes: number;
     storageKey: string;
     contentHash: string;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -108,6 +111,7 @@ export interface IUpdateAssetNameResult {
     sizeBytes: number;
     storageKey: string;
     contentHash: string;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -273,6 +277,7 @@ export interface IListEntitiesResult {
     imageMediaType: string | null;
     imageExtension: string | null;
     imageSizeBytes: number | null;
+    imageSourceCreatedAt: string | null;
     imageCreatedAt: string | null;
     imageUpdatedAt: string | null;
 }
@@ -293,6 +298,7 @@ export interface IListPersonImagesResult {
     mediaType: string;
     extension: string | null;
     sizeBytes: number;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -319,6 +325,7 @@ export interface IFindEntityResult {
     imageMediaType: string | null;
     imageExtension: string | null;
     imageSizeBytes: number | null;
+    imageSourceCreatedAt: string | null;
     imageCreatedAt: string | null;
     imageUpdatedAt: string | null;
 }
@@ -443,6 +450,7 @@ export interface IFaceProcessingQueueResult {
     mediaType: string;
     extension: string | null;
     sizeBytes: number;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
     state: "queued" | "ready" | "failed" | "unsupported";
@@ -556,6 +564,7 @@ export interface ISearchHypermediaResult {
     imageMediaType: string | null;
     imageExtension: string | null;
     imageSizeBytes: number | null;
+    imageSourceCreatedAt: string | null;
     imageCreatedAt: string | null;
     imageUpdatedAt: string | null;
     pageId: string | null;
@@ -573,6 +582,7 @@ export interface ISearchHypermediaResult {
     mediaType: string | null;
     assetExtension: string | null;
     assetSizeBytes: number | null;
+    assetSourceCreatedAt: string | null;
     recordPublicId: string | null;
     recordPublishedAt: string | null;
     recordTitle: string | null;
@@ -735,6 +745,7 @@ export interface IListKnowledgePageMentionsResult {
     imageMediaType: string | null;
     imageExtension: string | null;
     imageSizeBytes: number | null;
+    imageSourceCreatedAt: string | null;
     imageCreatedAt: string | null;
     imageUpdatedAt: string | null;
 }
@@ -820,6 +831,7 @@ export interface IListKnowledgePageAssetUsagesResult {
     mediaType: string;
     extension: string | null;
     sizeBytes: number;
+    sourceCreatedAt: string | null;
     createdAt: string;
     updatedAt: string;
     presentation: "embed" | "attachment";
@@ -864,6 +876,7 @@ export interface IFindKnowledgeProfileResult {
     imageMediaType: string | null;
     imageExtension: string | null;
     imageSizeBytes: number | null;
+    imageSourceCreatedAt: string | null;
     imageCreatedAt: string | null;
     imageUpdatedAt: string | null;
 }

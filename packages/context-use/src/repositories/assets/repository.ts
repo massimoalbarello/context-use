@@ -86,17 +86,17 @@ export class AssetsRepository implements AssetsRepositoryContract {
         /* @notNull id ownerId readableId name mediaType sizeBytes storageKey contentHash createdAt updatedAt */
         insert into "asset"
           ("id", "owner_id", "readable_id", "name", "media_type", "extension", "size_bytes",
-           "content_hash", "storage_key", "created_at", "updated_at")
+           "content_hash", "storage_key", "source_created_at", "created_at", "updated_at")
         values
           (${input.id}, ${input.ownerId}, ${input.readableId}, ${input.name}, ${input.mediaType},
            ${input.extension}, ${input.sizeBytes}, ${input.contentHash}, ${input.storageKey},
-           ${input.createdAt}, ${input.updatedAt})
+           ${input.sourceCreatedAt}, ${input.createdAt}, ${input.updatedAt})
         on conflict ("owner_id", "readable_id") do nothing
         returning "id", "owner_id" as "ownerId", "readable_id" as "readableId", "name",
           "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
           "media_type" as "mediaType", "extension", "size_bytes" as "sizeBytes",
           "storage_key" as "storageKey", "content_hash" as "contentHash",
-          "created_at" as "createdAt", "updated_at" as "updatedAt"
+          "source_created_at" as "sourceCreatedAt", "created_at" as "createdAt", "updated_at" as "updatedAt"
       `;
       if (!rows[0]) {
         return { state: 'readable_id_conflict' } as const;
@@ -144,7 +144,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
       /* @notNull id readableId name mediaType sizeBytes createdAt updatedAt */
       select "id", "readable_id" as "readableId", "name", "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
         "media_type" as "mediaType",
-        "extension", "size_bytes" as "sizeBytes", "created_at" as "createdAt",
+        "extension", "size_bytes" as "sizeBytes", "source_created_at" as "sourceCreatedAt", "created_at" as "createdAt",
         "updated_at" as "updatedAt"
       from "asset"
       where "owner_id" = ${ownerId} and (${status} = 'archived') = ("archived_at" is not null)
@@ -157,7 +157,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
               and "entity"."image_asset_id" = "asset"."id"
           )
         ))
-      order by "updated_at" desc, "id" desc limit ${limit} offset ${offset}
+      order by coalesce("source_created_at", "updated_at") desc, "id" desc limit ${limit} offset ${offset}
     `;
     const countsPromise = this.sql.CountAssets`
       /* @notNull total */
@@ -196,7 +196,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
         "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
         "media_type" as "mediaType", "extension", "size_bytes" as "sizeBytes",
         "storage_key" as "storageKey", "content_hash" as "contentHash",
-        "created_at" as "createdAt", "updated_at" as "updatedAt"
+        "source_created_at" as "sourceCreatedAt", "created_at" as "createdAt", "updated_at" as "updatedAt"
       from "asset"
       where "owner_id" = ${ownerId} and "readable_id" = ${readableId}
         and (${includeArchived} or "archived_at" is null)
@@ -257,7 +257,7 @@ export class AssetsRepository implements AssetsRepositoryContract {
           "public_id" as "publicId", "published_at" as "publishedAt", "archived_at" as "archivedAt",
           "media_type" as "mediaType", "extension", "size_bytes" as "sizeBytes",
           "storage_key" as "storageKey", "content_hash" as "contentHash",
-          "created_at" as "createdAt", "updated_at" as "updatedAt"
+          "source_created_at" as "sourceCreatedAt", "created_at" as "createdAt", "updated_at" as "updatedAt"
       `;
       if (!rows[0]) {
         return null;

@@ -212,6 +212,7 @@ test('mixed BM25 order and more than seven matches of one type are preserved wit
         mediaType: 'application/pdf',
         extension: 'pdf',
         sizeBytes: 100,
+        sourceCreatedAt: null,
         createdAt: timestamp,
         updatedAt: timestamp,
       },
