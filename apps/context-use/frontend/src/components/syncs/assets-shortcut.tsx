@@ -3,6 +3,7 @@ import { ContextUseLogo } from '@repo/ui/context-use-logo';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Check, Copy, Download } from 'lucide-react';
 import { useState } from 'react';
+import appIcon from '../../assets/apple-touch-icon.png';
 import { applicationOrigin } from '../../lib/application-origin';
 import { useCreateApiKey } from '../../lib/hooks/use-api-keys';
 import { CreateApiKeyForm } from '../api-keys/api-key-settings';
@@ -165,11 +166,25 @@ export function ShortcutInstall({ setup, onDone }: { setup: string; onDone: () =
         </p>
         <a
           className={buttonVariants({ size: 'lg' })}
-          href="/shortcuts/assets.shortcut"
-          download="Context Use Assets.shortcut"
+          href="/shortcuts/context-use.shortcut"
+          download="context-use.shortcut"
         >
           <Download aria-hidden="true" />
           Download shortcut
+        </a>
+      </div>
+      <div className="grid gap-2">
+        <h3 className="font-medium">Home Screen icon (optional)</h3>
+        <p className="text-muted-foreground">
+          In Add to Home Screen, tap the icon, tap Choose File and select the downloaded logo.
+        </p>
+        <a
+          className="flex w-fit items-center gap-2 underline underline-offset-4"
+          href={appIcon}
+          download="context-use.png"
+        >
+          <img alt="" className="size-6 rounded-md border" src={appIcon} />
+          Download Context Use icon
         </a>
       </div>
       <Button variant="ghost" className="ml-auto" onClick={onDone}>

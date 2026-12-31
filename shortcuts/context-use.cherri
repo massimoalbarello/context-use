@@ -1,5 +1,5 @@
-// Build on macOS with Cherri 3.0.1: cherri "Context Use Assets.cherri" --share=anyone
-#define name Context Use Assets
+// Build on macOS with Cherri 3.0.1 using ./build.sh
+#define name context-use
 #define version 26
 #define color darkgray
 #define glyph sliders
@@ -7,6 +7,7 @@
 #define inputs image, file, pdf, media
 
 #include 'actions/text'
+#include 'actions/calendar'
 #include 'actions/web'
 #include 'actions/photos'
 #include 'actions/documents'
@@ -30,7 +31,8 @@ if !validOrigin {
     alert("Copy the setup value from your HTTPS Context Use dashboard.")
     stop()
 }
-if !key {
+const keyLength = count(key, "Characters")
+if keyLength == 0 {
     alert("Your setup value is missing its API key. Copy it again from Context Use.")
     stop()
 }
@@ -45,9 +47,9 @@ if !@items {
         item "Save Home Screen icon":
             const icon = embedFile("../apps/context-use/frontend/src/assets/apple-touch-icon.png")
             const image = base64Decode(icon)
-            const logo = setName(image, "Context Use.png")
+            const logo = setName(image, "context-use.png")
             saveFilePrompt(logo)
-            alert("In Add to Home Screen, tap the icon, then Choose File and select Context Use.png.")
+            alert("In Add to Home Screen, tap the icon, then Choose File and select context-use.png.")
             stop()
     }
 }
@@ -58,7 +60,8 @@ for asset, index in @items {
     const filename = getName(asset)
     const inputTitle = prompt("Title · {index} of {total}\nWhat should we call this asset?", nil, "{filename}", false)
     const title = trimWhitespace(inputTitle)
-    const name = if title {
+    const titleLength = count(title, "Characters")
+    const name = if titleLength > 0 {
         text("{title}")
     } else {
         const digest = hash(asset, "SHA256")
@@ -87,12 +90,12 @@ for asset, index in @items {
     } else {
         prompt("When was “{name}” originally created?", "Date and Time")
     }
-    // Keep the native date value until formatting so seconds and the UTC offset survive.
-    const timestamp = rawAction("is.workflow.actions.format.date", {
-        "WFDate": created,
-        "WFDateFormatStyle": "Custom",
-        "WFDateFormat": "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
-    })
+    // Format Date expects a date token inside a text field. A bare attachment yields no output.
+    const timestamp = formatDate("{created}", "Custom", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    if !timestamp {
+        alert("Could not read the creation date for “{name}”. The file was not uploaded.")
+        stop()
+    }
     const response = formRequest("{origin}/api/assets", "POST", {
         "file": asset,
         "name": "{name}",
@@ -104,7 +107,9 @@ for asset, index in @items {
     const saved = getValue(result, "readableId")
     if saved {
         @uploaded += 1
-        if @description {
+        // An empty Text action still counts as a value in Shortcuts.
+        const descriptionLength = count(@description, "Characters")
+        if descriptionLength > 0 {
             // Put the link first so even an unfinished Markdown block can't hide it.
             const record = jsonRequest("{origin}/api/records", "POST", {
                 "source": {"kind": "asset", "id": "{saved}"},
@@ -123,7 +128,12 @@ for asset, index in @items {
         if conflict {
             alert("Skipped “{name}”. This title is in use. Share it again with a different title.")
         } else {
-            alert("Could not save “{name}”. Check the instance, key, title and file size (100 MB maximum).")
+            const reason = getValue(result, "error")
+            if reason {
+                alert("Could not save “{name}”.\n\n{reason}")
+            } else {
+                alert("Could not confirm the upload of “{name}”. Check your connection and your Assets list before retrying.")
+            }
             stop()
         }
     }

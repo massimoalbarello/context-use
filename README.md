@@ -7,7 +7,7 @@
 [**View the Steve Jobs demo**](https://demo.context-use.com)
 
 [![Deploy your own](.github/assets/deploy-your-own.svg)](https://app.nibrun.com/deploy?name=context-use&binary=https%3A%2F%2Fgithub.com%2Fmassimoalbarello%2Fcontext-use%2Freleases%2Fdownload%2Fnibrun-latest%2Fcontext-use&port=3000&minimal)
-[![Download shortcut](.github/assets/download-shortcut.svg)](shortcuts/Context%20Use%20Assets.shortcut?raw=true)
+[![Download shortcut](.github/assets/download-shortcut.svg)](shortcuts/context-use.shortcut?raw=true)
 
 </div>
 

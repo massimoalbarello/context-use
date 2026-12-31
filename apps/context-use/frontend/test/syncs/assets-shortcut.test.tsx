@@ -59,8 +59,11 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
       apiKey,
     });
     const link = view.getByRole('link', { name: 'Download shortcut' });
-    expect(link.getAttribute('href')).toBe('/shortcuts/assets.shortcut');
-    expect(link.getAttribute('download')).toBe('Context Use Assets.shortcut');
+    expect(link.getAttribute('href')).toBe('/shortcuts/context-use.shortcut');
+    expect(link.getAttribute('download')).toBe('context-use.shortcut');
+    expect(
+      view.getByRole('link', { name: 'Download Context Use icon' }).getAttribute('download'),
+    ).toBe('context-use.png');
     expect(document.body.innerHTML).not.toContain(apiKey);
     await user.click(view.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
@@ -82,7 +85,7 @@ test('clipboard denial allows a manual copy without issuing another key', async 
   try {
     const view = render(<ShortcutInstall setup="private value" onDone={() => {}} />);
     expect(view.getByRole('link', { name: 'Download shortcut' }).getAttribute('href')).toBe(
-      '/shortcuts/assets.shortcut',
+      '/shortcuts/context-use.shortcut',
     );
     expect(view.queryByLabelText('Setup value')).toBeNull();
     await user.click(view.getByRole('button', { name: 'Copy setup value' }));

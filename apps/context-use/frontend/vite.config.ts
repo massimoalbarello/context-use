@@ -64,12 +64,10 @@ export default defineConfig({
       targets: [
         {
           src: normalizePath(
-            fileURLToPath(
-              new URL('../../../shortcuts/Context Use Assets.shortcut', import.meta.url),
-            ),
+            fileURLToPath(new URL('../../../shortcuts/context-use.shortcut', import.meta.url)),
           ),
           dest: 'shortcuts',
-          rename: { stripBase: true, name: 'assets.shortcut' },
+          rename: { stripBase: true },
         },
         {
           src: normalizePath(join(pdfjsDirectory, 'legacy/build/pdf.worker.min.mjs')),
