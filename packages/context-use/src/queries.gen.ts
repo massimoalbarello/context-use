@@ -674,9 +674,15 @@ export interface IFindKnowledgePageRevisionsByNumberResult {
     sizeBytes: number;
 }
 
+/** Result of query `InitializeKnowledgePageDocument`. */
+export interface IInitializeKnowledgePageDocumentResult {
+    yjsState: Uint8Array;
+}
+
 /** Result of query `FindKnowledgePageForEdit`. */
 export interface IFindKnowledgePageForEditResult {
     id: string;
+    currentRevisionId: string;
     revisionNumber: number;
     temporalCoverage: string | null;
     storageKey: string;
@@ -1354,6 +1360,7 @@ export interface Queries {
     ListKnowledgePages: IListKnowledgePagesResult;
     CountKnowledgePages: ICountKnowledgePagesResult;
     FindKnowledgePageRevisionsByNumber: IFindKnowledgePageRevisionsByNumberResult;
+    InitializeKnowledgePageDocument: IInitializeKnowledgePageDocumentResult;
     FindKnowledgePageForEdit: IFindKnowledgePageForEditResult;
     FindKnowledgePageUnarchiveTarget: IFindKnowledgePageUnarchiveTargetResult;
     FindKnowledgePageUnarchiveBlockers: IFindKnowledgePageUnarchiveBlockersResult;

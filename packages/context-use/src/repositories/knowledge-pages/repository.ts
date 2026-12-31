@@ -58,6 +58,7 @@ interface PageContentWrite {
 
 export type PageEditSource = StoredKnowledgePageRevision & {
   id: string;
+  currentRevisionId: string;
   yjsState: Uint8Array | null;
 };
 
@@ -124,6 +125,12 @@ export interface KnowledgePagesRepositoryContract {
     mentions: Entity[];
     recordReferences: KnowledgePageRecordReference[];
   } | null>;
+  initializePageDocument(input: {
+    ownerId: string;
+    pageId: string;
+    currentRevisionId: string;
+    yjsState: Uint8Array;
+  }): Promise<Uint8Array | null>;
   findForEdit(input: { ownerId: string; readableId: string }): Promise<PageEditSource | null>;
   unarchive(input: {
     ownerId: string;
@@ -871,6 +878,23 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     return findCurrentKnowledgePage({ db: this.sql, ...input });
   }
 
+  async initializePageDocument({
+    ownerId,
+    pageId,
+    currentRevisionId,
+    yjsState,
+  }: Parameters<KnowledgePagesRepositoryContract['initializePageDocument']>[0]) {
+    const [row] = await this.sql.InitializeKnowledgePageDocument`
+      /* @notNull yjsState */
+      update "knowledge_page"
+      set "yjs_state" = coalesce("yjs_state", ${yjsState})
+      where "owner_id" = ${ownerId} and "id" = ${pageId}
+        and "current_revision_id" = ${currentRevisionId} and "archived_at" is null
+      returning "yjs_state" as "yjsState"
+    `;
+    return row?.yjsState ?? null;
+  }
+
   async findForEdit({
     ownerId,
     readableId,
@@ -879,8 +903,8 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
     readableId: string;
   }): Promise<PageEditSource | null> {
     const [row] = await this.sql.FindKnowledgePageForEdit`
-      /* @notNull id revisionNumber storageKey contentHash sizeBytes */
-      select page."id", revision."revision_number" as "revisionNumber",
+      /* @notNull id currentRevisionId revisionNumber storageKey contentHash sizeBytes */
+      select page."id", revision."id" as "currentRevisionId", revision."revision_number" as "revisionNumber",
         revision."temporal_coverage" as "temporalCoverage", revision."storage_key" as "storageKey",
         revision."content_hash" as "contentHash", revision."size_bytes" as "sizeBytes",
         page."yjs_state" as "yjsState"

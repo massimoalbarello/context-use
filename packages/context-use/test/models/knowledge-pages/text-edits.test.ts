@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import { createPageDocument, editPageDocument } from '#backend/models/knowledge-pages/document.ts';
 
 test('exact replacements resolve together against the original Unicode Markdown', () => {
+  const markdown = '# 🗓️ Plans\r\n\r\nCafé  \r\nObsolete\nKeep this.';
   const result = editPageDocument({
-    markdown: '# 🗓️ Plans\r\n\r\nCafé  \r\nObsolete\nKeep this.',
-    yjsState: null,
+    markdown,
+    yjsState: createPageDocument(markdown),
     content: [
       { oldText: 'Obsolete\n', newText: '' },
       { oldText: 'Plans', newText: 'Café plans' },
@@ -21,7 +22,7 @@ test('missing, repeated and overlapping passages reject the whole batch', () => 
     expect(
       editPageDocument({
         markdown,
-        yjsState: null,
+        yjsState: createPageDocument(markdown),
         content: [edit, { oldText, newText: '' }],
       }),
     ).toMatchObject({ message: expect.any(String) });
