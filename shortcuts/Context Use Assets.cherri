@@ -1,8 +1,8 @@
 // Build on macOS with Cherri 3.0.1: cherri "Context Use Assets.cherri" --share=anyone
 #define name Context Use Assets
 #define version 26
-#define color blue
-#define glyph photoStack
+#define color orange
+#define glyph threeDSquareStack
 #define from sharesheet
 #define inputs image, file, pdf, media
 
@@ -13,8 +13,8 @@
 #include 'actions/images'
 #include 'actions/web'
 
-#question instance "Enter your trusted Context Use instance URL, e.g. https://context.example.com. Shared files may include location and other metadata." ""
-#question credential "Paste a dedicated API key from Settings → API keys. Anyone who can edit this shortcut can see the key. Keep your configured copy private." ""
+#question instance "Where do you use Context Use?\n\nEnter your HTTPS address, such as https://context.example.com. Files can include location metadata." ""
+#question credential "Connect your account\n\nPaste a key from Settings → API keys. Anyone who can edit this shortcut can see the key. Keep your copy private." ""
 
 const address = text(instance)
 const secret = text(credential)
@@ -32,24 +32,35 @@ if !key {
 
 @items = ShortcutInput
 if !@items {
-    menu "Add to Context Use" {
-        item "Photos":
+    menu "Save to Context Use" {
+        item "Choose photos":
             @items = selectPhotos(true)
-        item "Files":
+        item "Browse files":
             @items = selectFile(true)
     }
 }
 
+const total = count(@items)
 @uploaded = 0
 for asset, index in @items {
     const filename = getName(asset)
-    const inputTitle = prompt("Asset title for item {index} (up to 160 characters)", nil, "{filename}", false)
+    const inputTitle = prompt("Title · {index} of {total}\nWhat should we call this asset?", nil, "{filename}", false)
     const title = trimWhitespace(inputTitle)
     const name = if title {
         text("{title}")
     } else {
         const digest = hash(asset, "SHA256")
         text("Asset {digest}")
+    }
+
+    // Reset on every iteration so a batch never carries a description to the next file.
+    @description = ""
+    menu "{name}" {
+        item "Save asset":
+            nothing()
+        item "Add description…":
+            const note = prompt("What would you like to remember about “{name}”?")
+            @description = trimWhitespace(note)
     }
 
     const extension = getFileDetail(asset, "File Extension")
@@ -81,6 +92,20 @@ for asset, index in @items {
     const saved = getValue(result, "readableId")
     if saved {
         @uploaded += 1
+        if @description {
+            // Put the link first so even an unfinished Markdown block can't hide it.
+            const record = jsonRequest("{origin}/api/records", "POST", {
+                "source": {"provider": "apple-shortcuts", "kind": "asset", "id": "{saved}"},
+                "title": "{name}",
+                "body": "[Open asset](context-use://asset/{saved})\n\n{@description}",
+                "sourceCreatedAt": "{timestamp}",
+                "changeMessage": "Added an asset description from Apple Shortcuts"
+            }, {"Authorization": "Bearer {key}"})
+            const linked = getValue(getDictionary(record), "readableId")
+            if !linked {
+                show("“{name}” was uploaded, but the description was not confirmed. Keep a copy of your text.\n\n{@description}")
+            }
+        }
     } else {
         const conflict = getValue(result, "nameConflict")
         if conflict {
@@ -93,5 +118,5 @@ for asset, index in @items {
     nothing()
 }
 if @uploaded > 0 {
-    showNotification("Uploaded to Assets · {@uploaded}", "Context Use", false)
+    showNotification("Saved {@uploaded} of {total} to Assets", "Context Use", false)
 }
