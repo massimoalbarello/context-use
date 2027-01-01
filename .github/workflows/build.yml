@@ -225,3 +225,66 @@ jobs:
             exit 0
           fi
           nib run ./context-use --github-trusted-oidc --app-id "$NIBRUN_APP_ID"
+
+  package-desktop:
+    name: desktop (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/prepare
+
+      - name: Package and launch Context Use with an empty profile
+        run: bun --filter @repo/desktop package
+
+      - name: Save tested desktop download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}
+          path: apps/desktop/dist/Context-Use-macOS-*.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish-desktop:
+    name: publish:desktop
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [package-desktop, checks-passed, publish-nibrun]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: desktop-release
+      queue: max
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+
+      - name: Publish rolling desktop downloads
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping a build superseded on main."
+            exit 0
+          fi
+          files=(Context-Use-macOS-{arm64,x64}.zip)
+          for file in "${files[@]}"; do test -s "$file"; done
+          notes="Built from $GITHUB_SHA. Updated automatically on main. The macOS builds are ad hoc signed and not notarized."
+          if gh release view desktop-latest >/dev/null 2>&1; then
+            gh release upload desktop-latest "${files[@]}" --clobber
+            gh release edit desktop-latest --notes "$notes"
+          else
+            gh release create desktop-latest "${files[@]}" --target "$GITHUB_SHA" \
+              --title "Context Use Desktop" --notes "$notes" --prerelease
+          fi
