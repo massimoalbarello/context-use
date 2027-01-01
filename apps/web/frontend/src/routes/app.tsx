@@ -4,18 +4,28 @@ import { ContextUseBrand } from '@repo/ui/context-use-brand';
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from '@tanstack/react-router';
 import { KnowledgeWorkspaceProvider } from '../components/knowledge/knowledge-workspace';
 import { Eyebrow } from '../components/layout/eyebrow';
+import { availableInWorkspace, desktop } from '../lib/desktop';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
 import { profileQueryOptions } from '../queries/profile';
 import { sessionQueryOptions } from '../queries/session';
 
 export const Route = createFileRoute('/app')({
   beforeLoad: async ({ context, location }) => {
+    const clients = location.pathname === '/app/settings/clients';
+    if (desktop?.pending) {
+      if (!clients) {
+        throw redirect({ to: '/app/settings/clients' });
+      }
+      return { session: null, profile: null };
+    }
+    if (!availableInWorkspace(location.pathname)) {
+      throw redirect({ to: MAIN_KNOWLEDGE_PATH });
+    }
     const session = await context.queryClient.ensureQueryData(sessionQueryOptions);
     const profile = session ? await context.queryClient.ensureQueryData(profileQueryOptions) : null;
     const setupPath = location.pathname === '/app/setup';
     const mcpAuthorizationPath = location.pathname === '/app/mcp/authorize';
     const firstEntityPath = location.pathname === '/app/entities/new';
-    const clients = location.pathname === '/app/settings/clients';
     if (
       session &&
       !profile &&
@@ -38,7 +48,7 @@ export const Route = createFileRoute('/app')({
 function RouteComponent() {
   const { profile, session } = Route.useRouteContext();
   const loginPage = useRouterState({ select: (state) => state.location.pathname === '/app/login' });
-  const showPublicHeader = !session && !loginPage;
+  const showPublicHeader = !desktop && !session && !loginPage;
 
   return (
     <div

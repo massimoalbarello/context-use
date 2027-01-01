@@ -17,6 +17,7 @@ import {
   EntityImageUploadField,
 } from '../components/entities/entity-image-inputs';
 import { DetailShell } from '../components/knowledge/detail-shell';
+import { desktop } from '../lib/desktop';
 import { internalAppPath } from '../lib/internal-app-path';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
 import { assetsQueryKey, createAsset } from '../queries/assets';
@@ -146,7 +147,11 @@ function ProfileImageInput({ value, pending, onChange }: EntityImageInputProps) 
         label="Profile photo (optional)"
         buttonLabel="Choose a photo"
         sizeHint={null}
-        description="Add a clear photo of your face to help Context Use recognize you in images you upload later."
+        description={
+          desktop
+            ? 'Choose a photo for your local profile.'
+            : 'Add a clear photo of your face to help Context Use recognize you in images you upload later.'
+        }
         file={value instanceof File ? value : null}
         pending={pending}
         onChange={onChange}

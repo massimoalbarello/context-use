@@ -1,6 +1,5 @@
-import { AnimatedContextUseLogo } from '@repo/ui/animated-context-use-logo';
-import { ContextUseBrand } from '@repo/ui/context-use-brand';
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { AuthLayout } from '../components/auth/auth-layout';
 import { LoginForm } from '../components/auth/login-form';
 import { internalAppPath } from '../lib/internal-app-path';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
@@ -25,28 +24,17 @@ function RouteComponent() {
   const { ownerRegistered, setupCodeRequired } = Route.useRouteContext();
   const search = Route.useSearch();
   return (
-    <main className="grid min-h-full grid-rows-[50dvh_1fr] lg:grid-cols-2 lg:grid-rows-1">
-      <div className="dark relative lg:sticky lg:top-0 lg:h-dvh">
-        <AnimatedContextUseLogo className="absolute inset-0 size-full" />
-        <ContextUseBrand className="absolute top-6 left-6 z-10 text-foreground text-lg sm:top-8 sm:left-8" />
+    <AuthLayout title={ownerRegistered ? 'Sign in' : 'Create your account'}>
+      <p className="mt-4 text-base text-muted-foreground leading-relaxed">
+        {ownerRegistered ? 'Use your passkey to continue.' : 'Use a passkey to get started.'}
+      </p>
+      <div className="mt-8">
+        <LoginForm
+          ownerRegistered={ownerRegistered}
+          setupCodeRequired={setupCodeRequired}
+          redirectTo={search.redirect ?? DEFAULT_REDIRECT}
+        />
       </div>
-      <section className="flex min-w-0 items-center justify-center bg-background px-6 py-12 sm:px-10 lg:px-16">
-        <div className="w-full max-w-sm">
-          <h1 className="font-semibold text-3xl tracking-tight sm:text-4xl">
-            {ownerRegistered ? 'Sign in' : 'Create your account'}
-          </h1>
-          <p className="mt-4 text-base text-muted-foreground leading-relaxed">
-            {ownerRegistered ? 'Use your passkey to continue.' : 'Use a passkey to get started.'}
-          </p>
-          <div className="mt-8">
-            <LoginForm
-              ownerRegistered={ownerRegistered}
-              setupCodeRequired={setupCodeRequired}
-              redirectTo={search.redirect ?? DEFAULT_REDIRECT}
-            />
-          </div>
-        </div>
-      </section>
-    </main>
+    </AuthLayout>
   );
 }

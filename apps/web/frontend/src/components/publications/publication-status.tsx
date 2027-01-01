@@ -1,5 +1,6 @@
 import { Button } from '@repo/ui/button';
 import type { UseQueryResult } from '@tanstack/react-query';
+import { desktop } from '../../lib/desktop';
 import { PrivateBadge, PublicBadge } from './publication-appearance';
 
 export function PublicationStatus({
@@ -9,6 +10,9 @@ export function PublicationStatus({
   query: UseQueryResult<{ publishedAt: string | null }>;
   showPublic?: boolean;
 }) {
+  if (desktop) {
+    return null;
+  }
   if (query.isError) {
     return (
       <Button variant="outline" onClick={() => void query.refetch()}>

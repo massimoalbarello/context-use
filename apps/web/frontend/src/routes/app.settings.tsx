@@ -1,13 +1,29 @@
-import { buttonVariants } from '@repo/ui/button';
+import { Button, buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
-import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
-import { ArrowLeft, Bot, Globe, KeyRound, Laptop, Paintbrush, Plug, ScanFace } from 'lucide-react';
+import { createFileRoute, Link, Outlet, redirect, useRouterState } from '@tanstack/react-router';
+import { ArrowLeft, Bot, Cloud, Globe, KeyRound, Paintbrush, Plug, ScanFace } from 'lucide-react';
 import { WorkspaceSplitLayout } from '../components/layout/workspace-split-layout';
+import { desktop } from '../lib/desktop';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
+
+const cloudPath = '/app/settings/clients';
+const settings = [
+  { to: '/app/settings/appearance', label: 'Appearance', icon: Paintbrush, local: true },
+  { to: cloudPath, label: 'Cloud', icon: Cloud, local: true },
+  { to: '/app/settings/public-site', label: 'Public site', icon: Globe, local: false },
+  { to: '/app/settings/passkeys', label: 'Passkeys', icon: KeyRound, local: false },
+  { to: '/app/settings', label: 'MCP', icon: Bot, local: true },
+  { to: '/app/settings/plugins', label: 'Plugins', icon: Plug, local: false },
+  { to: '/app/settings/api-keys', label: 'API keys', icon: KeyRound, local: false },
+  { to: '/app/settings/faces', label: 'Face recognition', icon: ScanFace, local: false },
+] as const;
 
 export const Route = createFileRoute('/app/settings')({
   beforeLoad: ({ context, location }) => {
-    if (!context.session) {
+    if (desktop && !settings.some(({ to, local }) => local && to === location.pathname)) {
+      throw redirect({ to: cloudPath, replace: true });
+    }
+    if (!desktop?.pending && !context.session) {
       throw redirect({ to: '/app/login', search: { redirect: location.href } });
     }
   },
@@ -15,6 +31,11 @@ export const Route = createFileRoute('/app/settings')({
 });
 
 function SettingsLayout() {
+  const navigate = Route.useNavigate();
+  const onCloudPage = useRouterState({ select: (state) => state.location.pathname === cloudPath });
+  if (desktop?.pending) {
+    return <Outlet />;
+  }
   return (
     <WorkspaceSplitLayout className="grid-rows-[auto_minmax(0,1fr)]">
       <aside className="grid content-start gap-6 px-4 py-5 md:px-5 md:py-7">
@@ -28,96 +49,40 @@ function SettingsLayout() {
           </Link>
           <strong className="px-2 font-semibold text-xl tracking-tight">Settings</strong>
         </div>
-        <nav aria-label="Settings" className="grid gap-1">
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/appearance"
-          >
-            <Paintbrush aria-hidden="true" />
-            Appearance
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/clients"
-          >
-            <Laptop aria-hidden="true" />
-            Connected clients
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/public-site"
-          >
-            <Globe aria-hidden="true" />
-            Public site
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/passkeys"
-          >
-            <KeyRound aria-hidden="true" />
-            Passkeys
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            activeOptions={{ exact: true }}
-            to="/app/settings"
-          >
-            <Bot aria-hidden="true" />
-            MCP
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/plugins"
-          >
-            <Plug aria-hidden="true" />
-            Plugins
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/api-keys"
-          >
-            <KeyRound aria-hidden="true" />
-            API keys
-          </Link>
-          <Link
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'w-full justify-start text-muted-foreground',
-            )}
-            activeProps={{ className: 'bg-muted text-foreground' }}
-            to="/app/settings/faces"
-          >
-            <ScanFace aria-hidden="true" />
-            Face recognition
-          </Link>
+        <nav aria-label="Settings" className="grid gap-1 text-muted-foreground">
+          {settings.map(({ to, label, icon: Icon, local }) => {
+            if (desktop && !local) {
+              return (
+                <Button
+                  key={to}
+                  variant="ghost"
+                  title="Open Cloud settings"
+                  className="w-full justify-start opacity-60 focus-visible:opacity-100"
+                  onClick={() => {
+                    if (!onCloudPage) {
+                      void navigate({ to: cloudPath });
+                    }
+                  }}
+                >
+                  <Icon aria-hidden="true" />
+                  {label}
+                  <Cloud className="ml-auto" aria-hidden="true" />
+                </Button>
+              );
+            }
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={cn(buttonVariants({ variant: 'ghost' }), 'w-full justify-start')}
+                activeProps={{ className: 'bg-muted text-foreground' }}
+                activeOptions={{ exact: true }}
+              >
+                <Icon aria-hidden="true" />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col overflow-clip p-2 md:p-3">

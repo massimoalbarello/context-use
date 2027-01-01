@@ -3,6 +3,7 @@ import { cn } from '@repo/ui/class-names';
 import { ContextUseBrand } from '@repo/ui/context-use-brand';
 import { Link } from '@tanstack/react-router';
 import { Menu, Settings } from 'lucide-react';
+import { desktop } from '../../lib/desktop';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { SignOutButton } from '../auth/sign-out-button';
 import { EntityAvatar } from '../entities/entity-link';
@@ -58,7 +59,7 @@ export function KnowledgeSidebarFooter({ profile }: { profile: KnowledgeProfile 
       >
         <Settings aria-hidden="true" />
       </Link>
-      <SignOutButton />
+      {!desktop && <SignOutButton />}
     </footer>
   );
 }

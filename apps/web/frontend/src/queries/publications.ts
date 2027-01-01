@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { ApiStatus, apiErrorMessage } from '../lib/api-error';
+import { desktop } from '../lib/desktop';
 
 export type PublicationRequest = Parameters<typeof api.api.publications.approvals.post>[0];
 export type PublicationReady = NonNullable<
@@ -28,6 +29,7 @@ export const publicationsQueryKey = ['publications'] as const;
 
 export function publicationStatusQueryOptions(target: PublicationTarget) {
   return queryOptions({
+    enabled: !desktop,
     queryKey: [...publicationsQueryKey, target.resourceType, target.readableId],
     queryFn: async () => {
       const { data, error } = await api.api
