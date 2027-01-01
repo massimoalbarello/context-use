@@ -654,6 +654,56 @@ test('Agent keeps the composer editable without sending a second request while b
   }
 });
 
+test('Agent shows live calls and the latest turn’s reported reasoning usage', async () => {
+  const app = await renderAgentTurn();
+  try {
+    const user = userEvent.setup();
+    const composer = await screen.findByRole('textbox', { name: 'Message Agent' });
+    await user.type(composer, 'Write the plan{Enter}');
+    const chat = within(screen.getByRole('log'));
+    await chat.findByRole('status');
+    app.emit({ type: 'delta', text: 'I’ll check the workspace.' });
+    await chat.findByText('I’ll check the workspace.');
+    const first = { id: 'a', title: 'Search hypermedia' };
+    app.emit({
+      type: 'progress',
+      status: first.title,
+      activity: { tools: [first], callingTool: true, reasoningTokens: 0 },
+    });
+    const disclosure = await chat.findByRole('button', { name: '1 tool call' });
+    expect(chat.getByRole('status').textContent).toBe(first.title);
+    expect(chat.queryByText(/reasoning tokens/)).toBeNull();
+    await user.click(disclosure);
+    const activity = {
+      tools: [first, { id: 'b', title: 'Create knowledge page' }],
+      callingTool: false,
+      reasoningTokens: 124,
+    };
+    app.emit({ type: 'progress', status: 'Thinking…', activity });
+    expect(await chat.findByText('124 reasoning tokens')).toBeTruthy();
+    expect(chat.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      first.title,
+      'Create knowledge page',
+    ]);
+    app.emit({
+      type: 'state',
+      state: {
+        ...app.state,
+        activity,
+        messages: [
+          app.active.messages[0]!,
+          { role: 'assistant', id: 2, text: 'Done', addresses: [] },
+        ],
+      },
+    });
+    await chat.findByText('Done');
+    expect(chat.queryByRole('status')).toBeNull();
+    expect(chat.getByRole('button', { name: '2 tool calls' })).toBeTruthy();
+  } finally {
+    app.dispose();
+  }
+});
+
 test('Agent replaces a live resource link with the inline link as Markdown streams in', async () => {
   const app = await renderAgentTurn();
   const { state, active, emit } = app;
