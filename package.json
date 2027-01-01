@@ -35,7 +35,8 @@
     "check:commit-message": "bun run --bun commitlint",
     "test": "bun run --bun turbo test",
     "test:isolated": "bun run --cwd packages/browser-testing test:isolated",
-    "fix:codestyle": "bun run --bun biome check --write"
+    "fix:codestyle": "bun run --bun biome check --write",
+    "desktop": "bun run --cwd apps/desktop start"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.11",
