@@ -1,6 +1,5 @@
 import type { CimdOptions } from '@better-auth/cimd';
 import { cimd } from '@better-auth/cimd';
-import { electron } from '@better-auth/electron';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { getOAuthProviderState } from '@better-auth/oauth-provider';
 import { passkey } from '@better-auth/passkey';
@@ -36,6 +35,7 @@ import { createLogger } from '#backend/lib/logger.ts';
 import { createRequestLogger, type RequestLogger } from '#backend/lib/request-logger.ts';
 import { mcpClientAuthorizationId } from '#backend/models/mcp-client-authorizations/authorization-id.ts';
 import { MCP_CODE_CHALLENGE_PATTERN } from '#backend/models/mcp-client-authorizations/model.ts';
+import { clientSessions } from './client-sessions.ts';
 
 export const AUTH_ROUTE_PATH = '/auth';
 export const MCP_ROUTE_PATH = '/mcp';
@@ -158,6 +158,12 @@ export function createAuthOptions({
     baseURL: baseUrl.origin,
     trustedOrigins,
     basePath: BETTER_AUTH_API_BASE_PATH,
+    disabledPaths: [
+      '/list-sessions',
+      '/revoke-session',
+      '/revoke-sessions',
+      '/revoke-other-sessions',
+    ],
     secret,
     hooks: {
       after: createAuthMiddleware((ctx) => {
@@ -234,7 +240,7 @@ export function createAuthOptions({
     },
     plugins: [
       jwt(),
-      electron(),
+      clientSessions(),
       passkeyChangeApproval(passkeys),
       passkey({
         rpID,

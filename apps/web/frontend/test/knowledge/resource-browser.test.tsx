@@ -174,7 +174,9 @@ async function renderResourceBrowser({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   client.setQueryData(sessionQueryOptions.queryKey, session);
-  client.setQueryData(clientsQuery.queryKey, [session.session]);
+  client.setQueryData(clientsQuery.queryKey, [
+    { id: session.session.id, createdAt: timestamp, current: true, userAgent: null },
+  ]);
   const profile: KnowledgeProfile = { selfEntity: entity };
   client.setQueryData(profileQueryOptions.queryKey, profile);
   const requests: URL[] = [];

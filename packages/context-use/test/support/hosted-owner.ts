@@ -15,15 +15,16 @@ export async function register({
   host,
   setupCode,
   expected = OK,
+  device = testPasskey(cloudUrl.hostname),
 }: {
   host: ContextUse;
   setupCode?: string;
   expected?: number;
+  device?: ReturnType<typeof testPasskey>;
 }) {
   const options = await host.app.fetch(
     new Request(new URL('/api/auth/passkey/generate-register-options', cloudUrl)),
   );
-  const device = testPasskey(cloudUrl.hostname);
   const { challenge } = await options.json();
   const response = await host.app.fetch(
     new Request(new URL('/api/auth/passkey/verify-registration', cloudUrl), {

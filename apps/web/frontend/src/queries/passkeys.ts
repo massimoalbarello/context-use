@@ -56,6 +56,20 @@ function ceremonyError(error: unknown): never {
 
 async function approvePasskeyChange(change: PasskeyChange) {
   const options = passkeyResult(await authClient.passkey.beginChange(change));
+  return verifyChange(options);
+}
+
+export async function approveClientChange(
+  change: Parameters<typeof authClient.clients.beginChange>[0],
+) {
+  const result = passkeyResult(await authClient.clients.beginChange(change));
+  if ('token' in result) {
+    return { 'x-passkey-approval': result.token };
+  }
+  return verifyChange(result.options);
+}
+
+async function verifyChange(options: Parameters<typeof startAuthentication>[0]['optionsJSON']) {
   const assertion = await startAuthentication({ optionsJSON: options }).catch(ceremonyError);
   const { token } = passkeyResult(
     await authClient.passkey.approveChange({ challenge: options.challenge, assertion }),

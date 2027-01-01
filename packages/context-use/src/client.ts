@@ -1,6 +1,7 @@
 import type { Elysia } from 'elysia';
 import type { z } from 'zod';
 import type {
+  clientSessionsPlugin,
   faceRecognitionRoutes,
   passkeyPlugin,
   routes,
@@ -12,6 +13,7 @@ export type ContextUseApiWithFaceRecognition = ContextUseApi & {
   '~Routes': typeof faceRecognitionRoutes;
 };
 export type ContextUseApiWithSync = ContextUseApi & { '~Routes': typeof syncRoutes };
+export type ClientSessionsPlugin = typeof clientSessionsPlugin;
 export type PasskeyChangePlugin = typeof passkeyPlugin;
 export type PasskeyChange = z.infer<
   PasskeyChangePlugin['endpoints']['beginPasskeyChange']['options']['body']

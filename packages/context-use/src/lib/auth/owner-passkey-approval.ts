@@ -5,6 +5,8 @@ import {
 } from '@simplewebauthn/server';
 import type { passkeyConfiguration } from './passkey-configuration.ts';
 
+export const OWNER_AUTHORIZATION_LIFETIME_MS = 120_000;
+
 export function ownerPasskeyOptions({
   rpID,
   credentialIds,
