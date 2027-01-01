@@ -1,3 +1,4 @@
+export { agentProviderHeader } from '#backend/routes/mcp/agent-provider.ts';
 export { McpAssetSchema, McpAssetTransferRequestSchema } from '#backend/routes/mcp/assets/model.ts';
 export {
   CollectionResultsSchema,

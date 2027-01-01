@@ -5,10 +5,13 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electron';
+
+import { installAgentBridge, registerAgentScheme } from './agent-bridge.mjs';
 import { checkPairingTarget, cloudOrigin, loadConnection } from './connection.mjs';
 import { signInToNibrun } from './login.mjs';
 import metadata from './package.json' with { type: 'json' };
 
+registerAgentScheme();
 app.setName(metadata.productName);
 if (!app.requestSingleInstanceLock()) {
   app.exit();
@@ -64,7 +67,7 @@ function createWindow({ origin, partition, callback, getPending }) {
     autoHideMenuBar: true,
     webPreferences: {
       session: partition,
-      preload: getPending || supportsGlass ? join(import.meta.dirname, 'preload.cjs') : undefined,
+      preload: !callback ? join(import.meta.dirname, 'preload.cjs') : undefined,
       nodeIntegration: false,
       sandbox: true,
       contextIsolation: true,
@@ -81,6 +84,7 @@ function createWindow({ origin, partition, callback, getPending }) {
     }
     event.returnValue = {
       local: getPending && window === main ? { pending: getPending() } : undefined,
+      linked: !getPending,
       glass: supportsGlass ? glass : undefined,
     };
   });
@@ -157,7 +161,20 @@ function createWindow({ origin, partition, callback, getPending }) {
   return window;
 }
 async function cloud(origin) {
-  const window = createWindow({ origin, partition: originSession(origin) });
+  const partition = originSession(origin);
+  const cookies = await partition.cookies.get({ url: origin });
+  const sessionCookie = cookies.find(
+    (cookie) => cookie.name === '__Secure-better-auth.session_token',
+  );
+  if (sessionCookie) {
+    await askHost({
+      type: 'attach',
+      origin,
+      cookie: `${sessionCookie.name}=${sessionCookie.value}`,
+    });
+  }
+  installAgentBridge({ partition, origin, local });
+  const window = createWindow({ origin, partition });
   await window.loadURL(`${origin}/app`);
   for (const previous of BrowserWindow.getAllWindows()) {
     if (previous.webContents.session === local?.session) {
@@ -165,16 +182,14 @@ async function cloud(origin) {
     }
   }
   main = window;
-  child?.stdin.end();
-  child = undefined;
   // Passkeys belong in the system browser, including after a session is revoked.
   const reconnect = () => {
-    if (main !== window || child || quitting) {
+    if (main !== window || quitting) {
       return;
     }
     const url = new URL(window.webContents.getURL());
     if (url.origin === origin && url.pathname === '/app/login') {
-      void desktop({ state: 'connected', origin }).catch(fatal);
+      void ready({ message: local, connection: { state: 'connected', origin } }).catch(fatal);
     }
   };
   window.webContents.on('did-navigate-in-page', reconnect);
@@ -245,7 +260,7 @@ async function confirm({ event, code, name }) {
 async function approve({ code, url }) {
   const choice = await dialog.showMessageBox(main, {
     message: 'Move this workspace to the cloud?',
-    detail: `Confirm ${code} in your browser. Your private pages, revisions and files will be uploaded to your own Context Use cloud instance. Local editing will pause until setup finishes.`,
+    detail: `Confirm ${code} in your browser. Your private pages, revisions and files will be uploaded to your own Context Use cloud instance. Agent conversations stay on this Mac. Local editing will pause until setup finishes.`,
     buttons: ['Cancel', 'Sign in with browser'],
     defaultId: 0,
     cancelId: 0,
@@ -254,6 +269,25 @@ async function approve({ code, url }) {
     throw new Error('Deployment cancelled.');
   }
   await shell.openExternal(url);
+}
+
+function openChatGPT(message) {
+  if (
+    message.type === 'chatgpt' &&
+    local &&
+    new URL(message.url).origin === 'https://auth.openai.com'
+  ) {
+    void shell.openExternal(message.url).catch(() => {
+      dialog.showErrorBox('Context Use', 'Could not open your browser.');
+    });
+  }
+}
+function openWorkspace({ message, connection }) {
+  if (connection?.state === 'connected') {
+    local = message;
+    return cloud(connection.origin);
+  }
+  return ready({ message, connection });
 }
 
 async function desktop(connection) {
@@ -280,8 +314,10 @@ async function desktop(connection) {
     }
     const message = JSON.parse(line.slice('desktop:'.length));
     if (message.type === 'ready') {
-      await ready({ message, connection });
+      // Keep reading stdout while the linked window waits for the host to attach.
+      void openWorkspace({ message, connection }).catch(fatal);
     }
+    openChatGPT(message);
     if (message.type === 'authorize' && local && !requests.size) {
       void authorize(message).catch((error) => console.error(error.message));
     }
@@ -316,9 +352,6 @@ app
   .then(async () => {
     app.dock?.setIcon(icon);
     const connection = await loadConnection(directory);
-    if (connection?.state === 'connected') {
-      return cloud(connection.origin);
-    }
     return desktop(connection);
   })
   .catch(fatal);
@@ -347,7 +380,7 @@ async function authorize(message) {
 async function ready({ message, connection }) {
   const { origin, secret } = message;
   const partition = session.fromPartition('desktop');
-  local = { origin, session: partition };
+  local = { origin, secret, session: partition };
   // biome-ignore lint/complexity/useMaxParams: Electron request callback
   partition.webRequest.onBeforeSendHeaders((details, done) => {
     if (new URL(details.url).origin === origin) {

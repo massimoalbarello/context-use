@@ -2,6 +2,7 @@ import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getContextUseBuildOptions } from '@context-use/context-use/build';
 import { packager } from '@electron/packager';
+import { clientMigrationDirectory } from '@repo/agent/migrations';
 import { $ } from 'bun';
 import { devDependencies, productName } from './package.json';
 
@@ -27,7 +28,11 @@ try {
     target: 'bun',
     compile: {
       outfile: host,
-      assets: [join(import.meta.dir, '../web/dist/instance/public'), ...build.assets],
+      assets: [
+        join(import.meta.dir, '../web/dist/instance/public'),
+        clientMigrationDirectory,
+        ...build.assets,
+      ],
     },
     plugins: build.plugins,
     external: build.external,

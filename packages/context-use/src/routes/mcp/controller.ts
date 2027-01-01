@@ -1,5 +1,7 @@
 import { Elysia } from 'elysia';
 import { type Auth, MCP_ROUTE_PATH } from '#backend/lib/auth/better-auth.ts';
+import { createAuthPlugin } from '#backend/lib/auth/plugin.ts';
+import { elysiaErrorHandler, ForbiddenError } from '#backend/lib/errors.ts';
 import type { McpTransportContract } from '#backend/lib/mcp/transport.ts';
 import type { McpClientAuthorizationsServiceContract } from '#backend/services/mcp-client-authorizations/service.ts';
 
@@ -59,4 +61,26 @@ export function createMcpController({
     parse: 'none',
     detail: { hide: true },
   });
+}
+
+export function createAgentMcpController({
+  auth,
+  ownerId,
+  mcp,
+}: {
+  auth: Auth;
+  ownerId: string;
+  mcp: (request: Request) => Promise<Response>;
+}) {
+  return new Elysia({ prefix: '/api/agent' })
+    .onError(elysiaErrorHandler)
+    .use(createAuthPlugin({ auth }))
+    .guard({ auth: true, detail: { hide: true } })
+    .onBeforeHandle(({ user, set }) => {
+      if (user.id !== ownerId) {
+        throw new ForbiddenError();
+      }
+      set.headers['cache-control'] = 'no-store';
+    })
+    .post('/mcp', ({ request }) => mcp(request), { parse: 'none' });
 }

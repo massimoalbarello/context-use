@@ -37,6 +37,10 @@ export async function finishPairing({
     throw new Error('The hosted workspace does not match this deployment.');
   }
   if (!state || state.state === 'pairing') {
-    await saveConnection({ directory, connection: { origin, state: 'connected' } });
+    // Only the verified deployment can carry this Mac’s local workspace identity forward.
+    await saveConnection({
+      directory,
+      connection: { origin, state: 'connected', localWorkspaceId: state?.localWorkspaceId },
+    });
   }
 }
