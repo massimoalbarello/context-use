@@ -6,7 +6,7 @@ import { elysiaErrorHandler } from '#backend/lib/errors.ts';
 import { createManagedSyncsController } from '#backend/routes/api/syncs/managed/controller.ts';
 import { createSyncRoutes } from '#backend/routes/syncs.ts';
 import type { ManagedSyncsServiceContract } from '#backend/services/syncs/managed.ts';
-import { syncProviderLocation } from '../../../../apps/context-use/server/locations.ts';
+import { syncProviderLocation } from '../../../../apps/web/server/locations.ts';
 import { unusedMcpProtection } from '../../../../packages/context-use/test/support/mcp.ts';
 
 function auth(): Auth {

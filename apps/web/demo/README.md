@@ -10,10 +10,10 @@ Run these commands from the repository root.
 
 ```sh
 BUILD_TARGET=host bun run build:demo
-PORT=3001 apps/context-use/dist/context-use-demo
+PORT=3001 apps/web/dist/context-use-demo
 ```
 
-Open http://localhost:3001. The executable at `apps/context-use/dist/context-use-demo`
+Open http://localhost:3001. The executable at `apps/web/dist/context-use-demo`
 contains the frontend, database, and files.
 
 ## Deploy to nibrun
@@ -27,5 +27,5 @@ For redeployment, use `bun run deploy:demo --app <existing-slug>`.
 
 ## Verify
 
-Run `bun --filter @repo/context-use test:binary:demo` after a local build to check the executable's bundled resources,
+Run `bun --filter @repo/web test:binary:demo` after a local build to check the executable's bundled resources,
 write rejection, and isolation from personal data. CI runs this check but never publishes or deploys the demo.

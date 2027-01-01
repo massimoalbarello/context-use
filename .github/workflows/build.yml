@@ -84,7 +84,7 @@ jobs:
           sudo systemctl start cron
 
       - name: Verify compiled instance
-        run: bun --filter @repo/context-use test:binary:instance
+        run: bun --filter @repo/web test:binary:instance
 
       - name: Verify packed headless library
         env:
@@ -102,7 +102,7 @@ jobs:
 
       - name: Prepare nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: cp apps/context-use/dist/context-use context-use
+        run: cp apps/web/dist/context-use context-use
 
       - name: Upload nibrun binary
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

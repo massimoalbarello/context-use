@@ -52,7 +52,7 @@ import {
 } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
-import { registerMcpApp } from '../../../../apps/context-use/server/mcp-app/register.ts';
+import { registerMcpApp } from '../../../../apps/web/server/mcp-app/register.ts';
 import { unusedCollectionsService } from '../../../../packages/context-use/test/support/app.ts';
 import {
   unusedAssetTransferCapabilities,

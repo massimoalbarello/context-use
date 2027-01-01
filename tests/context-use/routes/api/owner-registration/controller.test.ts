@@ -14,7 +14,7 @@ import type { HealthServiceContract } from '#backend/services/health/service.ts'
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
 import { OwnerRegistrationService } from '#backend/services/owner-registration/service.ts';
-import type { FrontendAssetsServiceContract } from '../../../../../apps/context-use/server/frontend-assets/service.ts';
+import type { FrontendAssetsServiceContract } from '../../../../../apps/web/server/frontend-assets/service.ts';
 import {
   unusedApiKeysService,
   unusedHistoryService,

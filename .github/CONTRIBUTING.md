@@ -6,12 +6,12 @@
 git clone <repository-url>
 cd <repository-name>
 bun install
-cp apps/context-use/.env.example apps/context-use/.env
+cp apps/web/.env.example apps/web/.env
 bun run dev
 ```
 
 Context Use generates a development auth secret inside `DATA_FOLDER`. Set `BETTER_AUTH_SECRET` in
-`apps/context-use/.env` only to override it.
+`apps/web/.env` only to override it.
 
 ## Before opening a pull request
 

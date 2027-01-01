@@ -5,7 +5,7 @@ import { defineConfig } from 'eslint/config';
 
 export default defineConfig([
   {
-    files: ['apps/context-use/frontend/src/**/*.{ts,tsx}'],
+    files: ['apps/web/frontend/src/**/*.{ts,tsx}'],
     ignores: ['**/*.gen.ts'],
     languageOptions: {
       parser: tsParser,
@@ -40,7 +40,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['apps/context-use/frontend/src/components/ui/**'],
+    files: ['apps/web/frontend/src/components/ui/**'],
     rules: { 'shadcn/no-restyle': 'off' },
   },
 ]);

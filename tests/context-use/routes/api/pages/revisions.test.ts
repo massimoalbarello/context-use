@@ -20,7 +20,7 @@ import { createPageReadableIdController } from '#backend/routes/api/pages/[pageR
 import { createPagePublicationPreviewController } from '#backend/routes/api/pages/[pageReadableId]/revisions/publication-preview/controller.ts';
 import { KnowledgePagesService } from '#backend/services/knowledge-pages/service.ts';
 import { PublicResourcesService } from '#backend/services/public-resources/service.ts';
-import { publicPageHtml } from '../../../../../apps/context-use/server/public/page.tsx';
+import { publicPageHtml } from '../../../../../apps/web/server/public/page.tsx';
 import { unusedMcpProtection } from '../../../../../packages/context-use/test/support/mcp.ts';
 
 const OWNER_ID = 'diff-owner';
