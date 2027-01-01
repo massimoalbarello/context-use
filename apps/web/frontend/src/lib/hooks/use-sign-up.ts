@@ -3,14 +3,15 @@ import { sessionQueryOptions } from '../../queries/session';
 import { authClient } from '../auth';
 import { passkeyErrorMessage } from '../passkey-error';
 
-export function useSignUp(): UseMutationResult<void, Error, void> {
+export function useSignUp(): UseMutationResult<void, Error, string | undefined> {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (setupCode) => {
       const { error } = await authClient.passkey.addPasskey({
         createSession: true,
         name: 'Primary passkey',
+        fetchOptions: setupCode ? { headers: { 'x-context-setup-code': setupCode } } : undefined,
       });
       if (error) {
         throw new Error(passkeyErrorMessage({ error, fallback: 'Could not create your passkey.' }));

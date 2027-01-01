@@ -1,7 +1,7 @@
 import { buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
-import { ArrowLeft, Bot, Globe, KeyRound, Paintbrush, Plug, ScanFace } from 'lucide-react';
+import { ArrowLeft, Bot, Globe, KeyRound, Laptop, Paintbrush, Plug, ScanFace } from 'lucide-react';
 import { WorkspaceSplitLayout } from '../components/layout/workspace-split-layout';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
 
@@ -39,6 +39,17 @@ function SettingsLayout() {
           >
             <Paintbrush aria-hidden="true" />
             Appearance
+          </Link>
+          <Link
+            className={cn(
+              buttonVariants({ variant: 'ghost' }),
+              'w-full justify-start text-muted-foreground',
+            )}
+            activeProps={{ className: 'bg-muted text-foreground' }}
+            to="/app/settings/clients"
+          >
+            <Laptop aria-hidden="true" />
+            Connected clients
           </Link>
           <Link
             className={cn(

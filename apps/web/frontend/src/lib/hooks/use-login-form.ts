@@ -6,7 +6,7 @@ export type LoginFormState = {
   isSigningUp: boolean;
   pending: boolean;
   error: Error | null;
-  submit: () => void;
+  submit: (setupCode?: string) => void;
 };
 
 export function useLoginForm({
@@ -22,17 +22,13 @@ export function useLoginForm({
   const signUp = useSignUp();
   const mutation = isSigningUp ? signUp : signIn;
 
-  const submit = () => {
+  const submit = (setupCode?: string) => {
     const onSuccess = async () => {
-      if (isSigningUp) {
-        await navigate({ to: '/app/setup', search: { redirect: redirectTo } });
-        return;
-      }
       await navigate({ href: redirectTo });
     };
 
     if (isSigningUp) {
-      signUp.mutate(undefined, { onSuccess });
+      signUp.mutate(setupCode, { onSuccess });
       return;
     }
     signIn.mutate(undefined, { onSuccess });

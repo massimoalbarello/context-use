@@ -43,9 +43,10 @@ test(
         const profilesService = new KnowledgeProfilesService(
           new KnowledgeProfilesRepository(database),
         );
-        const ownerRegistrationService = new OwnerRegistrationService(
-          new OwnerRegistrationRepository(database),
-        );
+        const ownerRegistrationService = new OwnerRegistrationService({
+          registration: new OwnerRegistrationRepository(database),
+          setupCodeRequired: false,
+        });
         const app = new Elysia()
           .onError(elysiaErrorHandler)
           .use(createEntryController({ auth, ownerRegistrationService }))

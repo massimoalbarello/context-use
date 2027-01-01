@@ -1,5 +1,6 @@
 import type { CimdOptions } from '@better-auth/cimd';
 import { cimd } from '@better-auth/cimd';
+import { electron } from '@better-auth/electron';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { getOAuthProviderState } from '@better-auth/oauth-provider';
 import { passkey } from '@better-auth/passkey';
@@ -104,11 +105,31 @@ async function mcpAuthorizationRequest(ownerId: string) {
   };
 }
 
+function requireSetupCode({
+  ownerSetupHash,
+  request,
+}: {
+  ownerSetupHash?: string;
+  request?: Request;
+}) {
+  if (ownerSetupHash === undefined) {
+    return;
+  }
+  const code = request?.headers.get('x-context-setup-code');
+  if (!code || Bun.SHA256.hash(code, 'hex') !== ownerSetupHash) {
+    throw APIError.from('FORBIDDEN', {
+      code: 'invalid_setup_code',
+      message: 'Enter the setup code shown in Context Use Desktop.',
+    });
+  }
+}
+
 export function createAuthOptions({
   requestLogger = createRequestLogger(createLogger({ scope: 'oauth' })),
   database,
   baseUrl,
   nibrunHostname,
+  ownerSetupHash,
   secret,
   fetchClientMetadataResource,
   getMcpAuthorizationId,
@@ -119,6 +140,7 @@ export function createAuthOptions({
   database: SQL;
   baseUrl: URL;
   nibrunHostname?: string;
+  ownerSetupHash?: string;
   secret: string;
   fetchClientMetadataResource: CimdOptions['fetchClientMetadataResource'];
   getMcpAuthorizationId: McpAuthorizationIdResolver;
@@ -209,6 +231,7 @@ export function createAuthOptions({
     },
     plugins: [
       jwt(),
+      electron(),
       passkeyChangeApproval(passkeys),
       passkey({
         rpID,
@@ -243,6 +266,7 @@ export function createAuthOptions({
               });
 
               if (action === 'create-owner') {
+                requireSetupCode({ ownerSetupHash, request: ctx.request });
                 await ctx.context.internalAdapter.createUser(
                   {
                     id: OWNER_USER_ID,

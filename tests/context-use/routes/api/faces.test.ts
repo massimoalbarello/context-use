@@ -206,9 +206,10 @@ async function fixture({ automatic = true } = {}) {
     mcpClientAuthorizationsService: unusedMcpClientAuthorizationsService,
     mcpServerUrl: testMcpServerUrl,
     mcpTransport: unusedMcpTransport,
-    ownerRegistrationService: new OwnerRegistrationService(
-      new OwnerRegistrationRepository(database),
-    ),
+    ownerRegistrationService: new OwnerRegistrationService({
+      registration: new OwnerRegistrationRepository(database),
+      setupCodeRequired: false,
+    }),
     pagesService: new KnowledgePagesService({ pages: pagesRepository, storage }),
     profilesService: new KnowledgeProfilesService(new KnowledgeProfilesRepository(database)),
     recordsService: unusedRecordsService,

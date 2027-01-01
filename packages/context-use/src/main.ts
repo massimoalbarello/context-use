@@ -84,6 +84,7 @@ export interface ContextUseOptions {
   }>;
   publicSite?: PublicSiteOptions;
   authSecret?: string;
+  ownerSetupHash?: string;
   nibrunHostname?: string;
   /** Omit to skip analysis. Use faceRecognition() from @context-use/context-use/face-recognition
    * or customFaceRecognition() from @context-use/context-use/face-recognition/custom.
@@ -151,9 +152,10 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
       entities: entitiesRepository,
     });
     const healthService = new HealthService(new HealthRepository(database));
-    const ownerRegistrationService = new OwnerRegistrationService(
-      new OwnerRegistrationRepository(database),
-    );
+    const ownerRegistrationService = new OwnerRegistrationService({
+      registration: new OwnerRegistrationRepository(database),
+      setupCodeRequired: options.ownerSetupHash !== undefined,
+    });
     // Bun SQLite exposes in-flight transactions to unrelated queries on the same connection.
     // RecordsRepository serializes its own operations; other capabilities use the primary connection.
     const recordsDatabase = await createSqliteDatabase({ dataFolder: dataDirectory });
@@ -203,6 +205,7 @@ export async function createContextUse(options: ContextUseOptions): Promise<Cont
     });
     const auth = createOwnerAuth(
       createAuth({
+        ownerSetupHash: options.ownerSetupHash,
         authPages,
         requestLogger,
         getMcpAuthorizationId: async (input) =>
