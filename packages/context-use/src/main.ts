@@ -1,6 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { builtInAgentName } from '#backend/models/history/model.ts';
 import {
   referencedFiles,
   sanitizeSnapshot,
@@ -12,6 +14,8 @@ import {
   workspaceEmpty,
 } from '#backend/repositories/owner-registration/local.ts';
 import { localTransport } from '#backend/routes/local.ts';
+import { agentProviderName } from '#backend/routes/mcp/agent-provider.ts';
+import { createAgentMcpController } from '#backend/routes/mcp/controller.ts';
 import { writeWorkspaceZip } from '#backend/services/local/archive.ts';
 import { workspaceFiles } from '#backend/services/local/files.ts';
 import type { PublicSiteOptions } from './routes/public/discovery-controller.ts';
@@ -364,6 +368,28 @@ async function openWorkspace({
       publicSiteService: new PublicSiteService(new PublicSiteRepository(database)),
       apiKeysService,
     });
+    // The desktop reuses its authenticated owner session. External MCP clients
+    // continue through the OAuth-protected transport with their own principal.
+    const agentMcp = createMcpHandler(
+      ({ requestInfo }) =>
+        createContextUseMcpServer({
+          ...toolServices,
+          instanceOrigin: publicUrl.origin,
+          principal: {
+            ownerId: OWNER_USER_ID,
+            clientAuthorizationName: builtInAgentName(agentProviderName(requestInfo)),
+          },
+        }),
+      { legacy: 'reject' },
+    );
+    resources.defer(() => agentMcp.close());
+    app.use(
+      createAgentMcpController({
+        auth,
+        ownerId: OWNER_USER_ID,
+        mcp: (request) => agentMcp.fetch(request),
+      }),
+    );
     if (options.sync) {
       const sync = await options.sync({
         dataDirectory,

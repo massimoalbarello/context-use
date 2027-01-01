@@ -23,8 +23,11 @@ type Progress = Extract<Connection, { state: 'deploying' }>;
 export async function deployWorkspace({
   directory,
   dataDirectory,
+  localWorkspaceId,
   ...credentials
-}: { directory: string; dataDirectory: string } & Parameters<typeof nibrun>[0]) {
+}: { directory: string; dataDirectory: string; localWorkspaceId?: string } & Parameters<
+  typeof nibrun
+>[0]) {
   const { api, upload } = nibrun(credentials);
   const session = z
     .object({ user: z.object({ id }) })
@@ -35,7 +38,10 @@ export async function deployWorkspace({
   if (prior && (prior.state !== 'deploying' || prior.ownerId !== ownerId)) {
     throw new Error('Sign in with the account you used to start this deployment.');
   }
-  const progress: Progress = prior ?? (await prepare({ path, ownerId, dataDirectory }));
+  const progress: Progress = prior ?? {
+    ...(await prepare({ path, ownerId, dataDirectory })),
+    localWorkspaceId,
+  };
   const persist = () => saveConnection({ directory, connection: progress });
   if (!prior) {
     await persist();
@@ -87,6 +93,7 @@ export async function deployWorkspace({
       origin: progress.app.origin,
       setupCode: progress.setupCode,
       digest: progress.digest,
+      localWorkspaceId: progress.localWorkspaceId,
     },
   });
   await rm(path, { force: true });

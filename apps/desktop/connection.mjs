@@ -21,9 +21,11 @@ const origin = z.string().refine((value) => cloudOrigin(value) === value);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const setupCode = z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 const id = z.string().regex(/^[a-zA-Z0-9_-]+$/);
+const localWorkspaceId = z.uuid().optional();
 const connectionSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('deploying'),
+    localWorkspaceId,
     name: z.string().min(1),
     ownerId: id,
     setupCode,
@@ -33,8 +35,8 @@ const connectionSchema = z.discriminatedUnion('state', [
     importId: id.optional(),
     deploymentId: id.optional(),
   }),
-  z.strictObject({ state: z.literal('pairing'), origin, setupCode, digest }),
-  z.strictObject({ state: z.literal('connected'), origin }),
+  z.strictObject({ state: z.literal('pairing'), localWorkspaceId, origin, setupCode, digest }),
+  z.strictObject({ state: z.literal('connected'), localWorkspaceId, origin }),
 ]);
 
 export async function loadConnection(directory) {

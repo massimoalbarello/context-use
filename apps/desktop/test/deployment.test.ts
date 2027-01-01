@@ -3,8 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLocalWorkspace } from '@context-use/context-use';
+import { openClient } from '@repo/agent/client';
+import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { cloudOrigin, loadConnection } from '../connection.mjs';
 import { deployWorkspace } from '../deployment.ts';
+import { linkedWorkspace } from '../linked-agent.ts';
 import { finishPairing } from '../pairing.ts';
 
 const origin = 'https://instance.nibrun.app';
@@ -12,7 +15,7 @@ const cookie = 'test-session';
 const token = 'device-access-token';
 const signed = 'https://objects.example.org/initial.zip?signature=test';
 
-function nibrunFixture() {
+function nibrunFixture(privateData: string[]) {
   const release = { id: 'deployment', artifactId: 'binary', state: 'running' };
   let account = 'owner';
   let name = '';
@@ -32,8 +35,18 @@ function nibrunFixture() {
     const length = Number(request.headers.get('content-length'));
     const bytes = new Uint8Array(await request.arrayBuffer());
     expect(bytes.byteLength).toBe(length);
-    expect(bytes[0]).toBe('P'.charCodeAt(0));
-    expect(bytes[1]).toBe('K'.charCodeAt(0));
+    const zip = new ZipReader(new Uint8ArrayReader(bytes), { useWebWorkers: false });
+    const entries = await zip.getEntries();
+    expect(entries.map((entry) => entry.filename)).toEqual(['app.db']);
+    const entry = entries[0]!;
+    if (entry.directory) {
+      throw new Error('Missing workspace database');
+    }
+    const db = Buffer.from(await entry.getData(new Uint8ArrayWriter(), { checkSignature: true }));
+    await zip.close();
+    for (const value of privateData) {
+      expect(db.includes(value)).toBe(false);
+    }
     if (++uploads === 1) {
       throw new Error('Offline');
     }
@@ -98,17 +111,35 @@ test('retries the ZIP from byte zero and recovers the same app and deployment af
     publicUrl: new URL('http://127.0.0.1:38767'),
     authPages: { login: '/app/login', consent: '/app/mcp/authorize' },
   });
+  const localWorkspaceId = local.workspaceId;
+  const client = await openClient({ directory, workspaceId: localWorkspaceId });
+  const prompt = 'This stays private';
+  const summary = 'Private summary';
+  client.conversation.append({
+    provider: 'chatgpt',
+    account: 'private-account',
+    message: { role: 'user', text: prompt, addresses: [] },
+  });
+  client.conversation.summarize({
+    through: client.conversation.history().messages[0]!.id,
+    text: summary,
+  });
+  client.close();
+  expect(await local.isEmpty()).toBe(true);
   await local.close();
-  const remote = nibrunFixture();
+  const remote = nibrunFixture([prompt, summary, 'private-account', client.hostId]);
+  let initial = true;
   const deploy = () =>
     deployWorkspace({
       directory,
       dataDirectory,
       token,
+      localWorkspaceId: initial ? localWorkspaceId : undefined,
       signal: new AbortController().signal,
       request: remote.request,
     });
   await expect(deploy()).rejects.toThrow('App response lost');
+  initial = false;
   remote.login('other');
   await expect(deploy()).rejects.toThrow('account you used to start this deployment');
   remote.login('owner');
@@ -140,7 +171,20 @@ test('retries the ZIP from byte zero and recovers the same app and deployment af
   await expect(pair('different')).rejects.toThrow('does not match');
   expect(await loadConnection(directory)).toEqual(pending);
   await pair(pending.digest);
-  expect(await loadConnection(directory)).toEqual({ state: 'connected', origin });
+  const linked = await loadConnection(directory);
+  if (linked?.state !== 'connected') {
+    throw new Error('Expected to be connected');
+  }
+  const workspace = linkedWorkspace({ ...linked, cookie });
+  const reopened = await openClient({ directory, workspaceId: workspace.workspaceId });
+  resources.defer(reopened.close);
+  expect(reopened.keychainId).toBe(client.keychainId);
+  expect(reopened.conversation.history().messages[0]?.text).toBe(prompt);
+  expect(reopened.conversation.context(1).summary?.text).toBe(summary);
+  const other = linkedWorkspace({ origin, cookie });
+  const unrelated = await openClient({ directory, workspaceId: other.workspaceId });
+  resources.defer(unrelated.close);
+  expect(unrelated.conversation.history().messages).toEqual([]);
 });
 
 test('a disconnected client can only reauthorize its saved cloud instance', async () => {

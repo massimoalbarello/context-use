@@ -10,6 +10,10 @@ if (config?.local) {
   });
 }
 
+if (config?.linked) {
+  contextBridge.exposeInMainWorld('contextLinkedDesktop', true);
+}
+
 if (typeof config?.glass === 'boolean') {
   const apply = () => document.documentElement.toggleAttribute('data-liquid-glass', config.glass);
   window.addEventListener('DOMContentLoaded', apply, { once: true });
