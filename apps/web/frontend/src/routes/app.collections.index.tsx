@@ -1,16 +1,13 @@
-import {
-  CollectionKey,
-  type CollectionQuery,
-  CollectionQuerySchema,
-  MAX_COLLECTION_TITLE_LENGTH,
-} from '@context-use/context-use/client';
+import { MAX_COLLECTION_TITLE_LENGTH } from '@context-use/context-use/client';
 import { Button } from '@repo/ui/button';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { Table2 } from 'lucide-react';
 import { useRef } from 'react';
-import { CollectionTable } from '../components/collections/collection-table';
-import { CollectionHeading } from '../components/collections/collection-view';
+import {
+  CollectionPreview,
+  collectionPreviewSearch,
+} from '../components/collections/collection-preview';
 import {
   CollectionListArea,
   CollectionToolbar,
@@ -21,69 +18,14 @@ import {
   ResourceListEmpty,
   resourceCardVariants,
 } from '../components/knowledge/resource-list';
-import { previewLinkProps, ResourceNavigation } from '../components/knowledge/resource-navigation';
-import { PreviewPanelShell } from '../components/knowledge/resource-preview-panel';
+import { previewLinkProps } from '../components/knowledge/resource-navigation';
 import { useNarrowWorkspace } from '../lib/hooks/use-narrow-workspace';
-import { collectionQueryOptions, collectionsQueryOptions } from '../queries/collections';
-
-const previewSearch = CollectionQuerySchema.extend({ preview: CollectionKey });
+import { collectionsQueryOptions } from '../queries/collections';
 
 export const Route = createFileRoute('/app/collections/')({
-  validateSearch: (search: Record<string, unknown>): CollectionQuery & { preview?: string } =>
-    previewSearch.safeParse(search).data ?? { preview: undefined },
+  validateSearch: collectionPreviewSearch,
   component: Collections,
 });
-
-function CollectionPreview({ id, onClose }: { id: string; onClose: () => void }) {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const narrow = useNarrowWorkspace();
-  const query = CollectionQuerySchema.parse(search);
-  const collection = useQuery(collectionQueryOptions(id));
-  const fullPage = {
-    to: '/app/collections/$id',
-    params: { id },
-    search: { ...query, q: search.q },
-  } as const;
-  if (narrow) {
-    return <Navigate {...fullPage} replace />;
-  }
-  return (
-    <PreviewPanelShell
-      label="Collection"
-      onClose={onClose}
-      onExpand={() => void navigate(fullPage)}
-    >
-      {collection.data && (
-        <CollectionHeading description={collection.data.description} className="mb-4 text-sm">
-          <h2 className="break-words font-semibold text-2xl">{collection.data.title}</h2>
-        </CollectionHeading>
-      )}
-      <ResourceNavigation
-        value={{
-          onSelect: ({ kind, readableId }) =>
-            void navigate({
-              ...fullPage,
-              search: { ...fullPage.search, resource: kind, resourceId: readableId },
-            }),
-        }}
-      >
-        <CollectionTable
-          id={id}
-          collection={collection}
-          query={query}
-          onChange={(next) =>
-            void navigate({
-              search: { ...next, q: search.q, preview: id },
-              replace: true,
-              resetScroll: false,
-            })
-          }
-        />
-      </ResourceNavigation>
-    </PreviewPanelShell>
-  );
-}
 
 function Collections() {
   const { q, preview } = Route.useSearch();
@@ -192,7 +134,14 @@ function Collections() {
             ))}
           </ResourceList>
         </CollectionListArea>
-        {preview && <CollectionPreview key={preview} id={preview} onClose={closePreview} />}
+        {preview && (
+          <CollectionPreview
+            from="/app/collections/"
+            key={preview}
+            id={preview}
+            onClose={closePreview}
+          />
+        )}
       </div>
     </>
   );

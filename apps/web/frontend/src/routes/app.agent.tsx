@@ -1,0 +1,358 @@
+import { type AgentState, maxPromptLength } from '@repo/agent/protocol';
+import { Button } from '@repo/ui/button';
+import { cn } from '@repo/ui/class-names';
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
+import { useForm } from '@tanstack/react-form';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { ArrowUp, Bot, Square } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
+import {
+  CollectionPreview,
+  collectionPreviewSearch,
+} from '../components/collections/collection-preview';
+import { AgentDownload } from '../components/knowledge/agent-download';
+import { AgentReply } from '../components/knowledge/agent-reply';
+import { KnowledgeSidebar } from '../components/knowledge/knowledge-sidebar';
+import {
+  KnowledgeWorkspace,
+  useKnowledgeWorkspace,
+} from '../components/knowledge/knowledge-workspace';
+import { KnowledgeWorkspaceDetail } from '../components/knowledge/knowledge-workspace-detail';
+import { ResourceBrowser } from '../components/knowledge/resource-browser';
+import { Textarea } from '../components/ui/textarea';
+import { hasDesktopAgent } from '../lib/desktop';
+import { resourceSearch } from '../lib/resource-selection';
+import { useAgent, useAgentCommand, useOlderMessages } from '../queries/agent';
+
+export const Route = createFileRoute('/app/agent')({
+  beforeLoad: ({ context, location }) => {
+    if (!context.session) {
+      throw redirect({ to: '/app/login', search: { redirect: location.href } });
+    }
+  },
+  validateSearch: (search: Record<string, unknown>) => {
+    const selection = resourceSearch(search);
+    return { ...collectionPreviewSearch(search), ...selection };
+  },
+  component: AgentRoute,
+});
+
+function AgentRoute() {
+  const { profile } = Route.useRouteContext();
+  if (!profile) {
+    return null;
+  }
+  return (
+    <KnowledgeWorkspace>
+      <KnowledgeSidebar profile={profile} />
+      <KnowledgeWorkspaceDetail>
+        {hasDesktopAgent() ? (
+          <AgentWorkspace />
+        ) : (
+          <div className="m-auto w-52 max-w-full overflow-y-auto text-center">
+            <Bot className="mx-auto mb-4 size-9" strokeWidth={1.5} />
+            <AgentDownload />
+          </div>
+        )}
+      </KnowledgeWorkspaceDetail>
+    </KnowledgeWorkspace>
+  );
+}
+
+function AgentWorkspace() {
+  const { collapsed } = useKnowledgeWorkspace();
+  const search = Route.useSearch();
+  const { resource } = resourceSearch(search);
+  const preview = resource ? undefined : search.preview;
+  const navigate = Route.useNavigate();
+  const chat = useRef<HTMLDivElement>(null);
+  function closeCollection() {
+    const link = chat.current?.querySelector<HTMLElement>('[data-collection-preview="true"]');
+    void navigate({ search: {}, resetScroll: false }).then(() =>
+      link?.focus({ preventScroll: true }),
+    );
+  }
+  return (
+    <div className="min-h-0 flex-1 [--preview-width:clamp(20rem,40%,56rem)]">
+      <ResourceBrowser from="/app/agent">
+        <div
+          ref={chat}
+          className={cn(
+            'flex h-full scroll-pb-52 flex-col-reverse overflow-y-auto overscroll-contain',
+            collapsed ? 'px-16' : 'px-5',
+            (resource || preview) && 'md:mr-[calc(var(--preview-width)+0.75rem)]',
+          )}
+        >
+          <div className="mx-auto flex min-h-full w-full max-w-[43rem] shrink-0 flex-col pt-20">
+            <Agent />
+          </div>
+        </div>
+        {preview && (
+          <CollectionPreview
+            from="/app/agent"
+            key={preview}
+            id={preview}
+            onClose={closeCollection}
+          />
+        )}
+      </ResourceBrowser>
+    </div>
+  );
+}
+
+function Agent() {
+  const query = useAgent();
+  const action = useAgentCommand();
+  const state = query.data;
+  if (!state) {
+    return query.isError ? (
+      <Button variant="outline" onClick={() => void query.refetch()}>
+        Retry loading Agent
+      </Button>
+    ) : (
+      <p role="status">Loading Agent…</p>
+    );
+  }
+  return (
+    <AgentPanel
+      state={state}
+      action={action}
+      error={
+        query.interrupted
+          ? 'Reconnecting…'
+          : (action.error?.message ?? query.error?.message ?? state.error)
+      }
+    />
+  );
+}
+function AgentPanel({
+  state,
+  action,
+  error,
+}: {
+  state: AgentState;
+  action: AgentAction;
+  error?: string;
+}) {
+  const { status, upload, account, connectionId } = state;
+  const stop = (
+    <Button
+      variant="outline"
+      disabled={action.isPending}
+      onClick={() => action.mutate({ command: { action: 'stop' } })}
+    >
+      <Square />
+      Stop
+    </Button>
+  );
+  return (
+    <>
+      <h1 className="font-semibold text-3xl tracking-tight">Agent</h1>
+      {account ? (
+        <Conversation state={state} />
+      ) : (
+        <Connect state={state} action={action} stop={stop} />
+      )}
+      <div className="sticky bottom-0 z-10 bg-card pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-card before:to-transparent">
+        {account &&
+          (upload ? (
+            <div className="flex items-center justify-between gap-3">
+              <label className="grid min-w-0 gap-2 text-sm">
+                <span className="truncate">Choose a file to upload as “{upload.name}”</span>
+                <input
+                  type="file"
+                  key={upload.id}
+                  disabled={action.isPending}
+                  className="min-w-0 file:mr-3 file:cursor-pointer file:rounded-full file:bg-primary file:px-4 file:py-2 file:text-primary-foreground"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      action.mutate({ command: { action: 'upload', id: upload.id }, file });
+                    }
+                  }}
+                />
+              </label>
+              {stop}
+            </div>
+          ) : status ? (
+            <div className="flex items-center justify-between gap-3">
+              <span role="status" className="text-muted-foreground text-sm">
+                {status}
+              </span>
+              {stop}
+            </div>
+          ) : (
+            <Composer key={connectionId} connectionId={connectionId} action={action} />
+          ))}
+        {error && (
+          <p role="alert" className="mt-3 text-destructive text-sm">
+            {error}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+type AgentAction = ReturnType<typeof useAgentCommand>;
+
+function Connect({
+  state,
+  action,
+  stop,
+}: {
+  state: AgentState;
+  action: AgentAction;
+  stop: ReactNode;
+}) {
+  const { status, accounts } = state;
+  const busy = action.isPending;
+  const signIn = (registration?: number) =>
+    action.mutate({ command: { action: 'connect', registration } });
+  return (
+    <section className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto text-center">
+      <Bot className="size-9" strokeWidth={1.5} />
+      <h2 className="font-semibold text-2xl tracking-tight">Connect your ChatGPT subscription</h2>
+      <p className="max-w-sm text-muted-foreground text-sm">
+        ChatGPT can use earlier messages for this workspace on this Mac, even if you switch accounts
+        or providers.
+      </p>
+      {status ? (
+        <>
+          <p role="status">{status}</p>
+          {stop}
+        </>
+      ) : accounts.length ? (
+        <Popover>
+          <PopoverTrigger render={<Button data-oai-siwc-button="" disabled={busy} />}>
+            Continue with ChatGPT
+          </PopoverTrigger>
+          <PopoverContent aria-label="Choose a ChatGPT account" className="grid gap-1 p-1.5">
+            {accounts.map(({ label, registration }) => (
+              <Button key={registration} variant="ghost" onClick={() => signIn(registration)}>
+                {accounts.length === 1 ? 'Reconnect previous account' : label}
+              </Button>
+            ))}
+            <Button variant="ghost" onClick={() => signIn()}>
+              Sign in with a different account
+            </Button>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <Button data-oai-siwc-button="" disabled={busy} onClick={() => signIn()}>
+          Continue with ChatGPT
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function Conversation({ state }: { state: AgentState }) {
+  const older = useOlderMessages(state);
+  const previous =
+    older.data?.pages
+      .slice()
+      .reverse()
+      .flatMap((page) => page.messages) ?? [];
+  const messages = [...previous, ...state.messages];
+  return (
+    <div role="log" aria-label="Conversation" className="flex flex-1 flex-col justify-end">
+      {messages.length ? (
+        <div className="grid grid-cols-1 gap-6 py-6">
+          {state.before && (!older.data || older.hasNextPage) && (
+            <Button
+              className="mx-auto"
+              variant="ghost"
+              disabled={older.isFetching}
+              onClick={() => void older.fetchNextPage()}
+            >
+              {older.isError ? 'Retry loading earlier messages' : 'Show earlier messages'}
+            </Button>
+          )}
+          {messages.map((m) => (
+            <div
+              key={m.id ?? 'streaming'}
+              className={cn(
+                'min-w-0 break-words text-sm leading-6',
+                m.role === 'user'
+                  ? 'ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5'
+                  : 'w-full',
+              )}
+            >
+              {m.role === 'assistant' ? (
+                <AgentReply text={m.text} addresses={m.addresses} />
+              ) : (
+                m.text
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="m-auto max-w-sm text-center">
+          <h2 className="font-semibold text-xl">What would you like to work on?</h2>
+          <p className="mt-2 text-muted-foreground text-sm">
+            Try “Create a page that summarizes my recent projects and references the original
+            pages.”
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Composer({ action, connectionId }: { action: AgentAction; connectionId: string }) {
+  const form = useForm({
+    defaultValues: { prompt: '' },
+    onSubmit: async ({ value, formApi }) => {
+      if (!value.prompt.trim() || action.isPending) {
+        return;
+      }
+      await action
+        .mutateAsync({ command: { action: 'send', connectionId, text: value.prompt } })
+        .then(
+          () => formApi.reset(),
+          () => undefined,
+        );
+    },
+  });
+  return (
+    <form
+      className="relative"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.Field name="prompt">
+        {(field) => (
+          <>
+            <Textarea
+              aria-label="Message Agent"
+              placeholder="Curate your context…"
+              className="max-h-44 min-h-24 resize-none rounded-2xl p-4 pr-16"
+              maxLength={maxPromptLength}
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  void form.handleSubmit();
+                }
+              }}
+            />
+            <Button
+              type="submit"
+              shape="round"
+              className="absolute right-3 bottom-3"
+              aria-label="Send message"
+              size="icon"
+              disabled={action.isPending || !field.state.value.trim()}
+            >
+              <ArrowUp />
+            </Button>
+          </>
+        )}
+      </form.Field>
+    </form>
+  );
+}

@@ -2,15 +2,28 @@ import { buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { Link } from '@tanstack/react-router';
-import { Cloud, FileInput, FileText, History, Image, RefreshCw, Table2, Users } from 'lucide-react';
+import {
+  Bot,
+  Cloud,
+  Download,
+  FileInput,
+  FileText,
+  History,
+  Image,
+  RefreshCw,
+  Table2,
+  Users,
+} from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
-import { availableInWorkspace } from '../../lib/desktop';
+import { availableInWorkspace, hasDesktopAgent } from '../../lib/desktop';
 import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
+import { AgentDownload } from './agent-download';
 import { KnowledgeSidebarFooter, KnowledgeSidebarHeader } from './knowledge-sidebar-chrome';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
 
 const destinations = [
+  { to: '/app/agent', label: 'Agent', icon: Bot },
   { to: '/app/history', label: 'History', icon: History },
   { to: '/app/syncs', label: 'Syncs', icon: RefreshCw },
   { to: '/app/collections', label: 'Collections', icon: Table2 },
@@ -79,6 +92,26 @@ export function KnowledgeMenu({ profile }: { profile: KnowledgeProfile }) {
               {label}
             </>
           );
+          if (to === '/app/agent' && !hasDesktopAgent()) {
+            return (
+              <Popover key={to}>
+                <PopoverTrigger
+                  className={cn(row, 'opacity-60 hover:bg-accent aria-expanded:bg-muted')}
+                >
+                  {content}
+                  <Download className="ml-auto size-4" aria-hidden="true" />
+                </PopoverTrigger>
+                <PopoverContent
+                  side="right"
+                  align="start"
+                  aria-label="Download Context Use Desktop"
+                  className="w-52 p-1.5"
+                >
+                  <AgentDownload />
+                </PopoverContent>
+              </Popover>
+            );
+          }
           return (
             <Fragment key={to}>
               {available ? (

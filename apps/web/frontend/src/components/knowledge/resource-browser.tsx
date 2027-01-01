@@ -57,7 +57,13 @@ export function ResourceBrowser({
 }: {
   children: ReactNode;
   toolbar?: ReactNode;
-  from: '/app/collections/$id' | '/app/entities' | '/app/pages' | '/app/assets' | '/app/records';
+  from:
+    | '/app/agent'
+    | '/app/collections/$id'
+    | '/app/entities'
+    | '/app/pages'
+    | '/app/assets'
+    | '/app/records';
 }) {
   const narrow = useNarrowWorkspace();
   const search = useSearch({ strict: false });
@@ -73,7 +79,8 @@ export function ResourceBrowser({
     }
     void navigate({
       search: (previous) => ({
-        ...previous,
+        // Agent can switch from a collection preview, whose filters belong to that preview.
+        ...(from === '/app/agent' ? {} : previous),
         resource: next.kind,
         resourceId: next.readableId,
         expanded:

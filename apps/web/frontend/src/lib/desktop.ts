@@ -18,11 +18,16 @@ declare global {
       isLiquidGlass(): boolean;
       setLiquidGlass(enabled: boolean): Promise<void>;
     };
+    contextLinkedDesktop?: boolean;
   }
 }
 
 // Only installed by the isolated preload of the local desktop window.
 export const desktop = typeof window === 'undefined' ? undefined : window.contextDesktop;
+
+export function hasDesktopAgent() {
+  return Boolean(desktop || (typeof window !== 'undefined' && window.contextLinkedDesktop));
+}
 
 export function availableInWorkspace(path: string) {
   return !desktop || !/^\/app\/(syncs|records)(\/|$)/.test(path);

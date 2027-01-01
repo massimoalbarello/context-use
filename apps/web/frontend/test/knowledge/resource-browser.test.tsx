@@ -1,7 +1,8 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
+import type { AgentEvent, AgentState } from '@repo/agent/protocol';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Session } from '../../src/lib/auth';
 import type { Asset } from '../../src/queries/assets';
@@ -29,6 +30,7 @@ function collectionResponse({ url, item }: { url: URL; item: unknown }) {
 
 async function renderResourceBrowser({
   path = '/app/pages',
+  agent,
   unpublishedPage = false,
   assetSourceCreatedAt = null,
   entityPagesResponse,
@@ -42,6 +44,7 @@ async function renderResourceBrowser({
     }),
 }: {
   path?: string;
+  agent?: (options?: RequestInit & { before?: string | null }) => Response;
   archivedResource?: 'entity' | 'page' | 'asset';
   unpublishedPage?: boolean;
   assetSourceCreatedAt?: Asset['sourceCreatedAt'];
@@ -299,6 +302,17 @@ async function renderResourceBrowser({
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
       async (...args: Parameters<typeof globalThis.fetch>) => {
+        if (
+          typeof args[0] === 'string' &&
+          args[0].split('?')[0] === 'context-agent://desktop/api/agent'
+        ) {
+          const url = new URL(args[0]);
+          requests.push(url);
+          return (
+            agent?.({ ...args[1], before: url.searchParams.get('before') }) ??
+            new Response(null, { status: 403 })
+          );
+        }
         const request = new Request(...args);
         const url = new URL(request.url);
         requests.push(url);
@@ -371,6 +385,379 @@ for (const path of ['/app', '/app/setup']) {
     }
   });
 }
+
+test('the web Agent menu offers Mac downloads without leaving the current page', async () => {
+  const app = await renderResourceBrowser();
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('button', { name: 'Agent' }));
+    const silicon = await screen.findByRole('link', { name: 'Download for Apple silicon' });
+    const intel = screen.getByRole('link', { name: 'Download for Intel' });
+    expect(silicon.getAttribute('href')).toEndWith('/desktop-latest/Context-Use-macOS-arm64.zip');
+    expect(intel.getAttribute('href')).toEndWith('/desktop-latest/Context-Use-macOS-x64.zip');
+    expect(app.router.state.location.pathname).toBe('/app/pages');
+  } finally {
+    app.dispose();
+  }
+});
+
+test('direct web links to Agent show downloads without fetching private conversations', async () => {
+  const app = await renderResourceBrowser({ path: '/app/agent' });
+  try {
+    expect(await screen.findByRole('link', { name: 'Download for Apple silicon' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue with ChatGPT' })).toBeNull();
+    expect(app.requests.some((url) => url.pathname === '/api/agent')).toBe(false);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('desktop reconnects the saved subscription without displaying the signed-out email', async () => {
+  const selected: (number | undefined)[] = [];
+  window.contextLinkedDesktop = true;
+  const label = 'saved@example.com';
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: (options) => {
+      if (options?.body instanceof FormData) {
+        const command = JSON.parse(String(options.body.get('command')));
+        if (command.action === 'connect') {
+          selected.push(command.registration);
+        }
+      }
+      return Response.json({
+        accounts: [{ label, registration: 0 }],
+        connectionId: crypto.randomUUID(),
+        messages: [],
+      } satisfies AgentState);
+    },
+  });
+  try {
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole('heading', { name: 'Connect your ChatGPT subscription' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(label)).toBeNull();
+    expect(screen.queryByText('Use another account')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
+    expect(screen.getByText(/earlier messages for this workspace on this Mac/)).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Reconnect previous account' }));
+    await waitFor(() => expect(selected).toEqual([0]));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Sign in with a different account' }),
+    );
+    await waitFor(() => expect(selected).toEqual([0, undefined]));
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+  }
+});
+
+test('desktop manages the connected subscription in Settings instead of the conversation', async () => {
+  window.contextLinkedDesktop = true;
+  const label = 'agent@example.com';
+  const state: AgentState = {
+    account: label,
+    accounts: [{ label, registration: 0 }],
+    connectionId: crypto.randomUUID(),
+    messages: [],
+  };
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: (options) => {
+      if (options?.body instanceof FormData) {
+        const command = JSON.parse(String(options.body.get('command')));
+        if (command.action === 'disconnect' && command.connectionId === state.connectionId) {
+          delete state.account;
+        }
+      }
+      return Response.json(state);
+    },
+  });
+  try {
+    const user = userEvent.setup();
+    await screen.findByRole('textbox', { name: 'Message Agent' });
+    expect(screen.queryByText(/agent@example.com/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Disconnect ChatGPT' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Manage usage' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    const settings = await screen.findByRole('navigation', { name: 'Settings' });
+    await user.click(within(settings).getByRole('link', { name: 'Agent' }));
+    expect(await screen.findByText(label)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Manage usage' }).getAttribute('href')).toBe(
+      'https://chatgpt.com/settings/usage',
+    );
+    await user.click(screen.getByRole('button', { name: 'Disconnect ChatGPT' }));
+    const connect = await screen.findByRole('link', { name: 'Connect ChatGPT' });
+    expect(screen.queryByText(label)).toBeNull();
+    await user.click(connect);
+    expect(await screen.findByRole('button', { name: 'Continue with ChatGPT' })).toBeTruthy();
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+  }
+});
+
+test('web settings do not expose the desktop subscription', async () => {
+  const app = await renderResourceBrowser({ path: '/app/settings/appearance' });
+  try {
+    const settings = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(within(settings).queryByRole('link', { name: 'Agent' })).toBeNull();
+    await Promise.resolve(act(() => app.router.navigate({ to: '/app/settings/agent' })));
+    await screen.findByRole('heading', { name: 'MCP' });
+    expect(app.requests.some((url) => url.pathname === '/api/agent')).toBe(false);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('loaded history stays visible as the latest page advances during a turn', async () => {
+  window.contextLinkedDesktop = true;
+  const messages = ['Oldest', 'Earlier', 'Recent', 'Next', 'Done'].map((...[text, index]) => ({
+    role: 'user' as const,
+    id: index + 1,
+    text,
+    addresses: [],
+  }));
+  const connectionId = crypto.randomUUID();
+  const pageSize = 2;
+  const page = (before: number): AgentState => ({
+    account: 'Owner',
+    accounts: [],
+    connectionId,
+    before,
+    messages: messages.slice(before - 1, before - 1 + pageSize),
+  });
+  const first = 2;
+  const sent = first + 1;
+  const replied = sent + 1;
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: (options) => {
+      if (options?.method === 'POST') {
+        return Response.json({
+          ...page(sent),
+          status: 'Thinking…',
+        });
+      }
+      if (new Headers(options?.headers).get('accept') === 'text/event-stream') {
+        const event: AgentEvent = {
+          type: 'state',
+          state: page(replied),
+        };
+        return new Response(`data: ${JSON.stringify(event)}\n\n`, {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
+      return Response.json(
+        options?.before === String(first) ? { messages: messages.slice(0, 1) } : page(first),
+      );
+    },
+  });
+  try {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show earlier messages' }));
+    await screen.findByText('Oldest');
+    await user.type(screen.getByRole('textbox', { name: 'Message Agent' }), 'Next{Enter}');
+    await screen.findByText('Done');
+    const chat = within(screen.getByRole('log'));
+    for (const message of messages) {
+      expect(chat.getByText(message.text)).toBeTruthy();
+    }
+    expect(chat.queryByRole('button', { name: 'Show earlier messages' })).toBeNull();
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+  }
+});
+
+test('Agent replaces a live resource link with the inline link as Markdown streams in', async () => {
+  window.contextLinkedDesktop = true;
+  const state: AgentState = {
+    account: 'Owner',
+    accounts: [],
+    connectionId: crypto.randomUUID(),
+    messages: [],
+  };
+  const active: AgentState = {
+    ...state,
+    status: 'Thinking…',
+    messages: [
+      { role: 'user', text: 'Write the plan', addresses: [], id: 1 },
+      { role: 'assistant', text: '', addresses: [] },
+    ],
+  };
+  const address = 'context-use://page/launch';
+  let emit!: (event: AgentEvent) => void;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      emit = (event) =>
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+    },
+  });
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: (options) => {
+      if (new Headers(options?.headers).get('accept') === 'text/event-stream') {
+        return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
+      }
+      return Response.json(options?.method === 'POST' ? active : state);
+    },
+  });
+  try {
+    const user = userEvent.setup();
+    const composer = await screen.findByRole('textbox', { name: 'Message Agent' });
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Recent chats' })).toBeNull();
+    await user.type(composer, 'Write the plan{Enter}');
+    await screen.findByRole('button', { name: 'Stop' });
+    emit({ type: 'state', state: active });
+    emit({ type: 'delta', text: 'Here is' });
+    expect(await screen.findByText('Here is')).toBeTruthy();
+    emit({ type: 'resource', address, changed: true });
+    const preview = await screen.findByRole('link', { name: 'Launch' });
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+    expect(preview.getAttribute('href')).toContain('/app/pages/launch');
+    await user.click(preview);
+    const panel = await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    expect(app.router.state.location.pathname).toBe('/app/agent');
+    const ending =
+      ' **your plan**.\n\n| Page | Story |\n|---|---|\n| [Launch plan](context-use://page/launch) | Next steps |';
+    emit({ type: 'delta', text: ending });
+    const chat = within(screen.getByRole('log'));
+    expect(await chat.findByRole('columnheader', { name: 'Story' })).toBeTruthy();
+    expect(chat.getByText('your plan').tagName).toBe('STRONG');
+    expect(chat.getAllByRole('link')).toHaveLength(1);
+    expect(chat.getByRole('link', { name: 'Launch plan' })).toBeTruthy();
+    emit({
+      type: 'state',
+      state: {
+        ...state,
+        messages: [
+          active.messages[0]!,
+          { role: 'assistant', id: 2, text: `Here is${ending}`, addresses: [address] },
+        ],
+      },
+    });
+    const input = await screen.findByRole('textbox', { name: 'Message Agent' });
+    await user.type(input, 'Another idea');
+    await user.click(within(panel).getByRole('button', { name: 'Close preview' }));
+    await user.click(chat.getByRole('link', { name: 'Launch plan' }));
+    const reopened = await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    await user.click(within(reopened).getByRole('button', { name: 'Expand' }));
+    expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
+    expect(app.router.state.location.pathname).toBe('/app/agent');
+    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    expect(await screen.findByDisplayValue('Another idea')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Knowledge page preview' })).toBeTruthy();
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+  }
+});
+
+test('Agent renders saved Markdown safely and opens collection and entity previews alongside the chat', async () => {
+  window.contextLinkedDesktop = true;
+  const message =
+    '## Highlights\n\n- [Workspace](context-use://collection/projects)\n- [Contact](context-use://entity/owner)\n- [Reference](https://example.com/notes)\n\n![Remote](https://example.com/image.jpg) <img src="https://example.com/tracker"> [Unsafe](javascript:alert)';
+  const state: AgentState = {
+    account: 'Owner',
+    accounts: [],
+    connectionId: crypto.randomUUID(),
+    messages: [
+      { role: 'user', id: 1, text: '**Keep this literal**', addresses: [] },
+      {
+        role: 'assistant',
+        id: 2,
+        text: `${message}\n\n\`[Example](context-use://page/launch)\``,
+        addresses: [
+          'context-use://collection/projects',
+          'context-use://entity/owner',
+          'context-use://page/launch',
+        ],
+      },
+    ],
+  };
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: () => Response.json(state),
+  });
+  try {
+    const user = userEvent.setup();
+    const chat = within(await screen.findByRole('log'));
+    expect(chat.getByText('**Keep this literal**')).toBeTruthy();
+    expect(chat.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Workspace',
+      'Contact',
+      expect.stringContaining('Reference'),
+      'Launch',
+    ]);
+    expect(chat.getByRole('link', { name: 'Launch' }).getAttribute('href')).toContain(
+      '/app/pages/launch',
+    );
+    expect(chat.getByRole('heading', { name: 'Highlights' })).toBeTruthy();
+    expect(chat.getByRole('list')).toBeTruthy();
+    expect(chat.queryByRole('link', { name: 'Unsafe' })).toBeNull();
+    expect(chat.queryByRole('img')).toBeNull();
+    expect(chat.getByRole('link', { name: /Reference/ }).getAttribute('target')).toBe('_blank');
+    await user.click(chat.getByRole('link', { name: 'Workspace' }));
+    const panel = await screen.findByRole('complementary', { name: 'Collection preview' });
+    await within(panel).findByRole('table', { name: 'Projects' });
+    await user.click(chat.getByRole('link', { name: 'Contact' }));
+    expect(await screen.findByRole('complementary', { name: 'Entity preview' })).toBeTruthy();
+    expect(app.router.state.location.search.preview).toBeUndefined();
+    expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
+    expect(app.router.state.location.pathname).toBe('/app/agent');
+    await user.click(chat.getByRole('link', { name: 'Workspace' }));
+    await user.click(await screen.findByRole('button', { name: 'Expand' }));
+    await waitFor(() =>
+      expect(app.router.state.location.pathname).toBe('/app/collections/projects'),
+    );
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+  }
+});
+
+test('narrow Agent links open detail directly and return to the same draft', async () => {
+  const viewport = mockNarrowWorkspace();
+  window.contextLinkedDesktop = true;
+  const state: AgentState = {
+    account: 'Owner',
+    accounts: [],
+    connectionId: crypto.randomUUID(),
+    messages: [
+      {
+        role: 'assistant',
+        id: 1,
+        text: '[See notes](context-use://record/research)',
+        addresses: [],
+      },
+    ],
+  };
+  const app = await renderResourceBrowser({
+    path: '/app/agent',
+    agent: () => Response.json(state),
+  });
+  try {
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Message Agent' }), 'Keep writing');
+    await user.click(screen.getByRole('link', { name: 'See notes' }));
+    expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: /preview/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    expect(await screen.findByDisplayValue('Keep writing')).toBeTruthy();
+    expect(app.router.state.location.search.resource).toBeUndefined();
+  } finally {
+    delete window.contextLinkedDesktop;
+    app.dispose();
+    viewport.mockRestore();
+  }
+});
 
 test('resource navigation opens unselected collections with their own toolbar and preview', async () => {
   const app = await renderResourceBrowser();

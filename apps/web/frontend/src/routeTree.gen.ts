@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AppAgentRouteImport } from './routes/app.agent'
 import { Route as AppAssetsRouteImport } from './routes/app.assets'
 import { Route as AppCollectionsRouteImport } from './routes/app.collections'
 import { Route as AppEntitiesRouteImport } from './routes/app.entities'
@@ -35,6 +36,7 @@ import { Route as AppPagesIdRouteImport } from './routes/app.pages.$id'
 import { Route as AppPagesNewRouteImport } from './routes/app.pages.new'
 import { Route as AppRecordsIndexRouteImport } from './routes/app.records.index'
 import { Route as AppRecordsIdRouteImport } from './routes/app.records.$id'
+import { Route as AppSettingsAgentRouteImport } from './routes/app.settings.agent'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/app.settings.appearance'
 import { Route as AppSettingsClientsRouteImport } from './routes/app.settings.clients'
 import { Route as AppSettingsFacesRouteImport } from './routes/app.settings.faces'
@@ -56,6 +58,11 @@ const AppRoute = AppRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAgentRoute = AppAgentRouteImport.update({
+  id: '/agent',
+  path: '/agent',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAssetsRoute = AppAssetsRouteImport.update({
@@ -178,6 +185,11 @@ const AppRecordsIdRoute = AppRecordsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppRecordsRoute,
 } as any)
+const AppSettingsAgentRoute = AppSettingsAgentRouteImport.update({
+  id: '/agent',
+  path: '/agent',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -242,6 +254,7 @@ const PublicAssetsPublicIdPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/app': typeof AppRouteWithChildren
+  '/app/agent': typeof AppAgentRoute
   '/app/assets': typeof AppAssetsRouteWithChildren
   '/app/collections': typeof AppCollectionsRouteWithChildren
   '/app/entities': typeof AppEntitiesRouteWithChildren
@@ -262,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
+  '/app/settings/agent': typeof AppSettingsAgentRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -281,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
 export interface FileRoutesByTo {
+  '/app/agent': typeof AppAgentRoute
   '/app/history': typeof AppHistoryRoute
   '/app/login': typeof AppLoginRoute
   '/app/settings': typeof AppSettingsRouteWithChildren
@@ -295,6 +310,7 @@ export interface FileRoutesByTo {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
+  '/app/settings/agent': typeof AppSettingsAgentRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -316,6 +332,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/app': typeof AppRouteWithChildren
+  '/app/agent': typeof AppAgentRoute
   '/app/assets': typeof AppAssetsRouteWithChildren
   '/app/collections': typeof AppCollectionsRouteWithChildren
   '/app/entities': typeof AppEntitiesRouteWithChildren
@@ -336,6 +353,7 @@ export interface FileRoutesById {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
+  '/app/settings/agent': typeof AppSettingsAgentRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -358,6 +376,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/app'
+    | '/app/agent'
     | '/app/assets'
     | '/app/collections'
     | '/app/entities'
@@ -378,6 +397,7 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
+    | '/app/settings/agent'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -397,6 +417,7 @@ export interface FileRouteTypes {
     | '/public/assets/$publicId/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/app/agent'
     | '/app/history'
     | '/app/login'
     | '/app/settings'
@@ -411,6 +432,7 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
+    | '/app/settings/agent'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -431,6 +453,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/app'
+    | '/app/agent'
     | '/app/assets'
     | '/app/collections'
     | '/app/entities'
@@ -451,6 +474,7 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
+    | '/app/settings/agent'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -489,6 +513,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/app/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/agent': {
+      id: '/app/agent'
+      path: '/agent'
+      fullPath: '/app/agent'
+      preLoaderRoute: typeof AppAgentRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/assets': {
@@ -659,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecordsIdRouteImport
       parentRoute: typeof AppRecordsRoute
     }
+    '/app/settings/agent': {
+      id: '/app/settings/agent'
+      path: '/agent'
+      fullPath: '/app/settings/agent'
+      preLoaderRoute: typeof AppSettingsAgentRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/app/settings/appearance': {
       id: '/app/settings/appearance'
       path: '/appearance'
@@ -823,6 +861,7 @@ const AppRecordsRouteWithChildren = AppRecordsRoute._addFileChildren(
 )
 
 interface AppSettingsRouteChildren {
+  AppSettingsAgentRoute: typeof AppSettingsAgentRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsClientsRoute: typeof AppSettingsClientsRoute
   AppSettingsFacesRoute: typeof AppSettingsFacesRoute
@@ -833,6 +872,7 @@ interface AppSettingsRouteChildren {
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsAgentRoute: AppSettingsAgentRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsClientsRoute: AppSettingsClientsRoute,
   AppSettingsFacesRoute: AppSettingsFacesRoute,
@@ -865,6 +905,7 @@ const AppSyncsRouteWithChildren = AppSyncsRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAgentRoute: typeof AppAgentRoute
   AppAssetsRoute: typeof AppAssetsRouteWithChildren
   AppCollectionsRoute: typeof AppCollectionsRouteWithChildren
   AppEntitiesRoute: typeof AppEntitiesRouteWithChildren
@@ -880,6 +921,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAgentRoute: AppAgentRoute,
   AppAssetsRoute: AppAssetsRouteWithChildren,
   AppCollectionsRoute: AppCollectionsRouteWithChildren,
   AppEntitiesRoute: AppEntitiesRouteWithChildren,
