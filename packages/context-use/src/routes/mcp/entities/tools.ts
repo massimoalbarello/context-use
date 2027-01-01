@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { EMBEDDABLE_ASSET_MEDIA_TYPES } from '#backend/models/assets/presentation.ts';
 import {
@@ -6,7 +5,6 @@ import {
   MAX_ENTITY_NAME_LENGTH,
   MIN_ENTITY_DESCRIPTION_LENGTH,
 } from '#backend/models/entities/model.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
   assetReadableId,
   entityAddress,
@@ -38,6 +36,7 @@ import {
 import { mcpToolError, mcpToolSuccess } from '#backend/routes/mcp/tool-result.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
 import type { KnowledgeProfilesServiceContract } from '#backend/services/knowledge-profiles/service.ts';
+import type { ToolPrincipal, ToolRegistry } from '../tool-registry.ts';
 
 const ENTITY_IMAGE_MEDIA_TYPES = EMBEDDABLE_ASSET_MEDIA_TYPES.join(', ');
 const ENTITY_IMAGE_UPDATE_DESCRIPTION = `For imageAssetAddress, omit it to preserve the current image; send null to clear it; or provide a value referencing an existing asset with a supported media type (${ENTITY_IMAGE_MEDIA_TYPES}) to replace it.`;
@@ -140,8 +139,8 @@ export function registerEntityTools({
   entitiesService,
   profilesService,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   entitiesService: EntitiesServiceContract;
   profilesService: KnowledgeProfilesServiceContract;
 }): void {

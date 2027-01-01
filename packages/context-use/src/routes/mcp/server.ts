@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
+import { builtInAgentName } from '#backend/models/history/model.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
 import type { CollectionsServiceContract } from '#backend/services/collections/service.ts';
 import type { EntitiesServiceContract } from '#backend/services/entities/service.ts';
@@ -15,23 +15,10 @@ import { registerEntityTools } from './entities/tools.ts';
 import { registerHypermediaRetrievalTools } from './hypermedia-retrieval/tools.ts';
 import { registerKnowledgePageTools } from './pages/tools.ts';
 import { registerRecordTools } from './records/tools.ts';
+import { showResourceTool } from './show-resource.ts';
+import { collectTools, type ToolPrincipal, type ToolRegistry } from './tool-registry.ts';
 
-export function createContextUseMcpServer({
-  principal,
-  assetsService,
-  entitiesService,
-  retrievalService,
-  collectionsService,
-  pagesService,
-  profilesService,
-  recordsService,
-  transferCapabilities,
-  instanceOrigin,
-  registerMcpApp,
-}: {
-  instanceOrigin: string;
-  registerMcpApp?: (input: { server: McpServer; instanceOrigin: string }) => void;
-  principal: McpClientAuthorizationPrincipal;
+type ToolServices = {
   assetsService: AssetsServiceContract;
   entitiesService: EntitiesServiceContract;
   retrievalService: Pick<HypermediaRetrievalServiceContract, 'search'>;
@@ -40,6 +27,57 @@ export function createContextUseMcpServer({
   profilesService: KnowledgeProfilesServiceContract;
   recordsService: Pick<RecordResourcesServiceContract, 'findResource'>;
   transferCapabilities: AssetTransferCapabilitiesContract;
+};
+
+function registerWorkspaceTools({
+  server,
+  principal,
+  services,
+  registerApp,
+}: {
+  server: ToolRegistry;
+  principal: ToolPrincipal;
+  services: ToolServices;
+  registerApp?: () => void;
+}) {
+  const input = { server, principal, ...services };
+  registerAssetTools(input);
+  registerEntityTools(input);
+  registerHypermediaRetrievalTools(input);
+  registerCollectionTools(input);
+  const external = 'clientAuthorizationId' in principal;
+  registerKnowledgePageTools({ ...input, enableAppEditor: external && Boolean(registerApp) });
+  if (external) {
+    registerApp?.();
+  } else {
+    const tool = showResourceTool();
+    server.registerTool(tool.name, tool.definition, tool.handle);
+  }
+  registerRecordTools(input);
+}
+
+export function agentWorkspaceTools({
+  ownerId,
+  providerName,
+  services,
+}: {
+  ownerId: string;
+  providerName: string;
+  services: ToolServices;
+}) {
+  const principal = { ownerId, clientAuthorizationName: builtInAgentName(providerName) };
+  return collectTools((server) => registerWorkspaceTools({ server, principal, services }));
+}
+
+export function createContextUseMcpServer({
+  principal,
+  instanceOrigin,
+  registerMcpApp,
+  ...services
+}: ToolServices & {
+  instanceOrigin: string;
+  registerMcpApp?: (input: { server: McpServer; instanceOrigin: string }) => void;
+  principal: ToolPrincipal;
 }): McpServer {
   const server = new McpServer(
     { name: 'context-use', version: '1.0.0' },
@@ -47,17 +85,11 @@ export function createContextUseMcpServer({
       instructions: `Context Use has tools to search and read knowledge pages, organize personal information, and save or retrieve files for later. ${COLLECTION_GUIDANCE}`,
     },
   );
-  registerAssetTools({ server, principal, assetsService, transferCapabilities });
-  registerEntityTools({ server, principal, entitiesService, profilesService });
-  registerHypermediaRetrievalTools({ server, principal, retrievalService });
-  registerCollectionTools({ server, principal, collectionsService, pagesService });
-  registerKnowledgePageTools({
+  registerWorkspaceTools({
     server,
     principal,
-    pagesService,
-    enableAppEditor: Boolean(registerMcpApp),
+    services,
+    registerApp: registerMcpApp && (() => registerMcpApp({ server, instanceOrigin })),
   });
-  registerMcpApp?.({ server, instanceOrigin });
-  registerRecordTools({ server, principal, recordsService });
   return server;
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { createContextUse, createLocalWorkspace } from '#backend/main.ts';
 import { cloudUrl, register } from './support/hosted-owner.ts';
 import { authPages } from './support/locations.ts';
@@ -62,4 +63,29 @@ test('the private local channel opens without registration and never claims a ho
   await expect(
     createLocalWorkspace({ ...options, dataDirectory: join(dataDirectory, 'cloud') }),
   ).rejects.toThrow('registration state');
+});
+
+test('built-in tools validate requests and attribute revisions without an MCP registration', async () => {
+  const dataDirectory = await mkdtemp(join(tmpdir(), 'cu-tools-'));
+  await using resources = new AsyncDisposableStack();
+  resources.defer(() => rm(dataDirectory, { recursive: true }));
+  const workspace = await createLocalWorkspace({ dataDirectory, publicUrl, authPages });
+  resources.defer(workspace.close);
+  const tools = workspace.toolsForAgent('Test');
+  expect(tools.has('save_knowledge_page_draft')).toBe(false);
+  const show = tools.get('show_resource')!;
+  await expect(show.execute({ address: 'invalid' })).rejects.toThrow();
+  const guide = await tools.get('read_hypermedia_curation_guide')!.execute({});
+  const created = await tools.get('create_knowledge_page')!.execute({
+    ...z.object({ guide_version: z.string() }).parse(guide.structuredContent),
+    markdown: '# Agent note\n\nA private note.',
+    changeMessage: 'Draft',
+  });
+  const address = 'context-use://page/agent-note';
+  expect(created.structuredContent).toMatchObject({ address });
+  expect((await show.execute({ address }))._meta?.address).toBe(address);
+  const page = await tools.get('read_knowledge_page')!.execute({ address });
+  expect(page.structuredContent).toMatchObject({
+    revisions: [{ author: { kind: 'owner', name: 'Test · Context Use Agent' } }],
+  });
 });

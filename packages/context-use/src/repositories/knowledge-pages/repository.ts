@@ -183,6 +183,9 @@ async function revisionAuthorColumns({
     };
   }
 
+  if (actor.name) {
+    return { kind: 'owner', clientAuthorizationId: null, name: actor.name };
+  }
   const authors = await db.FindKnowledgePageOwnerRevisionAuthor`
     /* @notNull name */
     /* @type name string */
@@ -524,7 +527,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
         db,
         ownerId: input.ownerId,
         change: {
-          clientName: input.actor.kind === 'owner' ? null : input.actor.name,
+          clientName: input.actor.name ?? null,
           message: input.message,
         },
         resourceType: 'page',
@@ -636,7 +639,7 @@ export class KnowledgePagesRepository implements KnowledgePagesRepositoryContrac
         db,
         ownerId: input.ownerId,
         change: {
-          clientName: input.actor.kind === 'owner' ? null : input.actor.name,
+          clientName: input.actor.name ?? null,
           message: input.message,
         },
         resourceType: 'page',

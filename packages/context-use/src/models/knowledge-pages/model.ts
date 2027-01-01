@@ -1,5 +1,6 @@
 import type { AssetPresentation, AssetSummary } from '#backend/models/assets/model.ts';
 import type { Entity } from '#backend/models/entities/model.ts';
+import type { BuiltInAgentName } from '#backend/models/history/model.ts';
 import type { PagePublicationStatus } from '#backend/models/publications/model.ts';
 import type { ResourceArchiveState } from '#backend/models/resource-archiving/model.ts';
 import type { ResourceCollections, ResourceMemberships } from '../collections/membership.ts';
@@ -48,7 +49,7 @@ export type KnowledgePageRevisionAuthor =
   | { kind: 'mcp_client'; name: string };
 
 export type KnowledgePageRevisionActor =
-  | { kind: 'owner' }
+  | { kind: 'owner'; name?: BuiltInAgentName }
   | { kind: 'mcp_client'; clientAuthorizationId: string; name: string };
 
 export interface KnowledgePageAssetUsage {

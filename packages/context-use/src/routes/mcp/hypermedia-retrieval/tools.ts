@@ -1,14 +1,13 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { DEFAULT_HYPERMEDIA_SEARCH_LIMIT } from '#backend/models/hypermedia-retrieval/model.ts';
 import {
   InvalidTemporalCoverageError,
   type TemporalBounds,
   temporalBoundsFrom,
 } from '#backend/models/knowledge-pages/temporal-coverage.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import { MCP_READ_TOOL_ANNOTATIONS } from '#backend/routes/mcp/tool-annotations.ts';
 import { mcpToolError, mcpToolSuccess } from '#backend/routes/mcp/tool-result.ts';
 import type { HypermediaRetrievalServiceContract } from '#backend/services/hypermedia-retrieval/service.ts';
+import type { ToolPrincipal, ToolRegistry } from '../tool-registry.ts';
 import {
   mcpHypermediaRetrievalResult,
   SearchHypermediaInputSchema,
@@ -20,8 +19,8 @@ export function registerHypermediaRetrievalTools({
   principal,
   retrievalService,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   retrievalService: Pick<HypermediaRetrievalServiceContract, 'search'>;
 }): void {
   server.registerTool(
