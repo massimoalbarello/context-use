@@ -2,6 +2,12 @@ import type { HistoryEvent } from './event.ts';
 
 export const MAX_CHANGE_MESSAGE_LENGTH = 280;
 
+export function builtInAgentName(providerName: string) {
+  return `${providerName} · Context Use Agent` as const;
+}
+
+export type BuiltInAgentName = ReturnType<typeof builtInAgentName>;
+
 export type ChangeContext = { clientName: string | null; message: string };
 
 export type ResourceChange = HistoryEvent & {

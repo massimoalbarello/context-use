@@ -1,8 +1,6 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { MAX_ASSET_NAME_LENGTH } from '#backend/models/assets/model.ts';
 import { isEmbeddableAssetMedia } from '#backend/models/assets/presentation.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import { assetAddress, assetReadableId } from '#backend/models/readable-ids/addresses.ts';
 import { withChangeMessage } from '#backend/routes/change-message.ts';
 import {
@@ -30,6 +28,7 @@ import {
 } from '#backend/routes/mcp/tool-annotations.ts';
 import { mcpToolError, mcpToolSuccess } from '#backend/routes/mcp/tool-result.ts';
 import type { AssetsServiceContract } from '#backend/services/assets/service.ts';
+import type { ToolPrincipal, ToolRegistry } from '../tool-registry.ts';
 
 const AssetNameSchema = z
   .string()
@@ -143,8 +142,8 @@ export function registerAssetTools({
   assetsService,
   transferCapabilities,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   assetsService: AssetsServiceContract;
   transferCapabilities: AssetTransferCapabilitiesContract;
 }): void {

@@ -1,8 +1,6 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CollectionsPatch, ResourceCollections } from '#backend/models/collections/membership.ts';
 import { CollectionQuerySchema } from '#backend/models/collections/query.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
   ASSET_ADDRESS_PREFIX,
   assetAddress,
@@ -29,6 +27,7 @@ import {
   McpListInputSchema,
 } from '../pagination.ts';
 import { MCP_READ_TOOL_ANNOTATIONS, MCP_WRITE_TOOL_ANNOTATIONS } from '../tool-annotations.ts';
+import { pageActor, type ToolPrincipal, type ToolRegistry } from '../tool-registry.ts';
 import { mcpToolError, mcpToolSuccess } from '../tool-result.ts';
 import {
   CollectionListSchema,
@@ -74,8 +73,8 @@ export function registerCollectionTools({
   collectionsService,
   pagesService,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   pagesService: Pick<KnowledgePagesServiceContract, 'update'>;
   collectionsService: CollectionsServiceContract;
 }) {
@@ -265,11 +264,7 @@ export function registerCollectionTools({
               readableId: member.readableId,
               collections,
               message: changeMessage,
-              actor: {
-                kind: 'mcp_client',
-                name: clientName,
-                clientAuthorizationId: principal.clientAuthorizationId,
-              },
+              actor: pageActor(principal),
             })
           : await collectionsService.updateMember({
               ownerId,

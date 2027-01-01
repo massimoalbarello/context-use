@@ -10,4 +10,5 @@ export {
   McpKnowledgePageSchema,
 } from '#backend/routes/mcp/pages/model.ts';
 export { McpRecordSchema } from '#backend/routes/mcp/records/model.ts';
+export { showResourceTool } from '#backend/routes/mcp/show-resource.ts';
 export { MCP_READ_TOOL_ANNOTATIONS } from '#backend/routes/mcp/tool-annotations.ts';

@@ -1,10 +1,8 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { CollectionsPatch } from '#backend/models/collections/membership.ts';
 import { MAX_KNOWLEDGE_PAGE_CHARACTERS } from '#backend/models/knowledge-pages/model.ts';
 import { MAX_TEMPORAL_COVERAGE_LENGTH } from '#backend/models/knowledge-pages/temporal-coverage.ts';
 import { PageTextEdits } from '#backend/models/knowledge-pages/text-edits.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import {
   entityReadableId,
   pageAddress,
@@ -33,6 +31,7 @@ import {
 } from '#backend/routes/mcp/tool-annotations.ts';
 import { mcpToolError, mcpToolSuccess } from '#backend/routes/mcp/tool-result.ts';
 import type { KnowledgePagesServiceContract } from '#backend/services/knowledge-pages/service.ts';
+import { pageActor, type ToolPrincipal, type ToolRegistry } from '../tool-registry.ts';
 import {
   HYPERMEDIA_CURATION_GUIDE,
   HYPERMEDIA_CURATION_GUIDE_VERSION,
@@ -140,16 +139,12 @@ export function registerKnowledgePageTools({
   pagesService,
   enableAppEditor,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   pagesService: KnowledgePagesServiceContract;
   enableAppEditor: boolean;
 }): void {
-  const actor = {
-    kind: 'mcp_client' as const,
-    clientAuthorizationId: principal.clientAuthorizationId,
-    name: principal.clientAuthorizationName,
-  };
+  const actor = pageActor(principal);
 
   server.registerTool(
     'read_hypermedia_curation_guide',

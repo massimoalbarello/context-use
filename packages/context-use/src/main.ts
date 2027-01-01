@@ -61,7 +61,7 @@ import { PublicationApprovalsRepository } from '#backend/repositories/publicatio
 import { PublicationsRepository } from '#backend/repositories/publications/repository.ts';
 import { RecordsRepository } from '#backend/repositories/records/repository.ts';
 import { AssetTransferCapabilities } from '#backend/routes/mcp/assets/transfer-capabilities.ts';
-import { createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
+import { agentWorkspaceTools, createContextUseMcpServer } from '#backend/routes/mcp/server.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
 import { AssetsService } from '#backend/services/assets/service.ts';
 import { CollectionsService } from '#backend/services/collections/service.ts';
@@ -85,6 +85,11 @@ const REQUEST_BODY_OVERHEAD_KIBIBYTES = 64;
 const REQUEST_BODY_OVERHEAD_BYTES = REQUEST_BODY_OVERHEAD_KIBIBYTES * BYTES_PER_KIBIBYTE;
 
 export const maxRequestBodySize = MAX_ASSET_BYTES + REQUEST_BODY_OVERHEAD_BYTES;
+
+export interface AgentWorkspace {
+  toolsForAgent(providerName: string): ReturnType<typeof agentWorkspaceTools>;
+  agent(request: Request): Response | Promise<Response>;
+}
 
 export interface ContextUseOptions {
   dataDirectory: string;
@@ -133,11 +138,12 @@ type LocalWorkspaceOptions = Pick<
   ContextUseOptions,
   'dataDirectory' | 'publicUrl' | 'authPages' | 'registerMcpApp'
 >;
-type LocalWorkspace = ReturnType<typeof localTransport> & {
-  workspaceId: string;
-  isEmpty(): Promise<boolean>;
-  close(): Promise<void>;
-};
+type LocalWorkspace = ReturnType<typeof localTransport> &
+  AgentWorkspace & {
+    workspaceId: string;
+    isEmpty(): Promise<boolean>;
+    close(): Promise<void>;
+  };
 
 export function createLocalWorkspace({
   dataDirectory,
@@ -248,20 +254,23 @@ async function openWorkspace({
       onApproved: (ownerId) =>
         seedGettingStarted({ ownerId, profiles: profilesRepository, pages: pagesService }),
     });
+    const toolServices = {
+      assetsService,
+      entitiesService,
+      retrievalService,
+      collectionsService,
+      pagesService,
+      profilesService,
+      recordsService,
+      transferCapabilities: assetTransferCapabilities,
+    };
     const mcpTransport = createMcpTransport({
       createServer: ({ principal }) =>
         createContextUseMcpServer({
           registerMcpApp: options.registerMcpApp,
           instanceOrigin: publicUrl.origin,
           principal,
-          assetsService,
-          entitiesService,
-          retrievalService,
-          collectionsService,
-          pagesService,
-          profilesService,
-          recordsService,
-          transferCapabilities: assetTransferCapabilities,
+          ...toolServices,
         }),
     });
     resources.defer(() => mcpTransport.close());
@@ -291,6 +300,8 @@ async function openWorkspace({
       profilesService,
       recordsService,
     };
+    const toolsForAgent = (providerName: string) =>
+      agentWorkspaceTools({ ownerId: OWNER_USER_ID, providerName, services: toolServices });
     let closing: Promise<void> | undefined;
     const close = () => (closing ??= resources.disposeAsync());
     if (host === 'local') {
@@ -299,6 +310,7 @@ async function openWorkspace({
       resources.defer(local.close);
       return {
         workspaceId,
+        toolsForAgent,
         isEmpty: () => workspaceEmpty(retrievalDatabase),
         close,
         ...localTransport({

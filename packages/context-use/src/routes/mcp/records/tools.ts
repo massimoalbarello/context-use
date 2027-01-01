@@ -1,6 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
 import { recordAddress, recordReadableId } from '#backend/models/readable-ids/addresses.ts';
 import { RecordAddressSchema } from '#backend/routes/mcp/coordinates.ts';
 import { mcpKnowledgePageSummary } from '#backend/routes/mcp/pages/model.ts';
@@ -9,6 +7,7 @@ import { MCP_READ_TOOL_ANNOTATIONS } from '#backend/routes/mcp/tool-annotations.
 import { mcpToolError, mcpToolSuccess } from '#backend/routes/mcp/tool-result.ts';
 import type { RecordResourcesServiceContract } from '#backend/services/records/service.ts';
 import { mcpMemberships } from '../collections/model.ts';
+import type { ToolPrincipal, ToolRegistry } from '../tool-registry.ts';
 import { McpRecordSchema } from './model.ts';
 
 export function registerRecordTools({
@@ -16,8 +15,8 @@ export function registerRecordTools({
   principal,
   recordsService,
 }: {
-  server: McpServer;
-  principal: McpClientAuthorizationPrincipal;
+  server: ToolRegistry;
+  principal: ToolPrincipal;
   recordsService: Pick<RecordResourcesServiceContract, 'findResource'>;
 }): void {
   server.registerTool(

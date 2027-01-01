@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { MCP_ROUTE_PATH } from '#backend/lib/auth/better-auth.ts';
-import type { McpClientAuthorizationPrincipal } from '#backend/models/mcp-client-authorizations/model.ts';
+import type { ToolPrincipal } from '../tool-registry.ts';
 
 const CAPABILITY_BYTES = 32;
 const DEFAULT_CAPABILITY_LIFETIME_MINUTES = 5;
@@ -16,7 +16,7 @@ export const MCP_ASSET_TRANSFER_CAPABILITY_HEADER = 'x-context-use-transfer-capa
 type UploadCapability = {
   kind: 'upload';
   changeMessage: string;
-  principal: McpClientAuthorizationPrincipal;
+  principal: ToolPrincipal;
   name: string;
   allowDuplicate: boolean | undefined;
   expiresAtMilliseconds: number;
@@ -24,7 +24,7 @@ type UploadCapability = {
 
 type DownloadCapability = {
   kind: 'download';
-  principal: McpClientAuthorizationPrincipal;
+  principal: ToolPrincipal;
   readableId: string;
   expiresAtMilliseconds: number;
 };
@@ -72,7 +72,7 @@ export class AssetTransferCapabilities {
 
   issueUpload(input: {
     changeMessage: string;
-    principal: McpClientAuthorizationPrincipal;
+    principal: ToolPrincipal;
     name: string;
     allowDuplicate?: boolean;
   }): IssuedCapability {
@@ -86,10 +86,7 @@ export class AssetTransferCapabilities {
     });
   }
 
-  issueDownload(input: {
-    principal: McpClientAuthorizationPrincipal;
-    readableId: string;
-  }): IssuedCapability {
+  issueDownload(input: { principal: ToolPrincipal; readableId: string }): IssuedCapability {
     return this.issue({
       kind: 'download',
       principal: input.principal,

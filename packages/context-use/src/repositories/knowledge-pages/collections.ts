@@ -43,7 +43,10 @@ export async function saveMemberships({
     db,
     ownerId,
     readableId,
-    change: { clientName: actor.kind === 'owner' ? null : actor.name, message },
+    change: {
+      clientName: actor.name ?? null,
+      message,
+    },
     resourceType: 'page',
     name: page.title,
     action: 'updated',
