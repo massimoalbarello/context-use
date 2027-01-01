@@ -24,6 +24,7 @@ function renderAppearance() {
 test('theme choices default to system, remain selected, and persist across mounts', async () => {
   const user = userEvent.setup();
   const view = renderAppearance();
+  expect(screen.queryByRole('heading', { name: 'Window style' })).toBeNull();
   expect(screen.getByRole('button', { name: 'System', pressed: true })).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Dark' }));

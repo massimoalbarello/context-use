@@ -67,7 +67,10 @@ function SettingsLayout() {
               Settings
             </Link>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-card md:rounded-2xl">
+          <div
+            data-slot="workspace-pane"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-card md:rounded-2xl"
+          >
             <Outlet />
           </div>
         </section>

@@ -20,7 +20,7 @@ function WorkspaceEntry() {
     return <Navigate to="/app/pages" replace />;
   }
   return (
-    <main className="flex h-full flex-col bg-sidebar">
+    <main data-slot="workspace" className="flex h-full flex-col bg-sidebar">
       <ContextUseBrand className="mx-3 mt-6.5 mb-4.5 min-h-10 self-start" />
       {profile && <KnowledgeMenu profile={profile} />}
     </main>

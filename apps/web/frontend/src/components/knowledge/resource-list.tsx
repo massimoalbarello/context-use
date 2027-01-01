@@ -7,7 +7,13 @@ export const resourceCardVariants = cva(
 );
 
 export function ResourceList({ className, ...props }: ComponentProps<'ul'>) {
-  return <ul className={cn('grid list-none gap-3 p-0 [&>li]:min-w-0', className)} {...props} />;
+  return (
+    <ul
+      data-slot="resource-list"
+      className={cn('grid list-none gap-3 p-0 [&>li]:min-w-0', className)}
+      {...props}
+    />
+  );
 }
 
 export function ResourceListEmpty({ title, children }: { title: string; children: string }) {

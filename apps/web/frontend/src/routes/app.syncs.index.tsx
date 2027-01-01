@@ -38,6 +38,7 @@ export function SyncPreview({ provider }: { provider: SyncProvider }) {
   const failed = provider.syncs.some((sync) => sync.state === 'error');
   return (
     <Link
+      data-slot="card"
       to="/app/syncs/$providerId"
       params={{ providerId: provider.id }}
       search={{ tab: authorization.setup ? 'authorization' : 'sync' }}
