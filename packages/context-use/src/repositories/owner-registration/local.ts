@@ -32,9 +32,27 @@ export function openLocalOwner(database: SQL): Promise<string> {
   });
 }
 
-export async function assertHostedStore(db: SQL) {
-  const rows = await db`select 1 from local_workspace limit 1`;
-  if (rows.length) {
+export async function assertHostedStore({ db, setupHash }: { db: SQL; setupHash?: string }) {
+  const [row] = await db`
+    select exists(select 1 from local_workspace) as is_local,
+    (select setup_hash from workspace_import where owner_id=${OWNER_USER_ID}) as pending,
+    (select digest from workspace_import where owner_id=${OWNER_USER_ID}) as digest
+  `;
+  if (row.is_local || (row.pending !== null && row.pending !== setupHash)) {
     throw new OwnerRegistrationError('owner_registration_state_invalid');
   }
+  return { pending: row.pending !== null, digest: row.digest as string | null };
+}
+
+export async function workspaceEmpty(db: SQL) {
+  const [row] = await db`
+    select
+    not exists(select 1 from entity where owner_id=${OWNER_USER_ID}) and
+    not exists(select 1 from knowledge_page where owner_id=${OWNER_USER_ID}) and
+    not exists(select 1 from collections where owner_id=${OWNER_USER_ID}) and
+    not exists(select 1 from asset where owner_id=${OWNER_USER_ID}) and
+    not exists(select 1 from record where owner_id=${OWNER_USER_ID}) and
+    not exists(select 1 from resource_change where owner_id=${OWNER_USER_ID}) as empty
+  `;
+  return Boolean(row.empty);
 }

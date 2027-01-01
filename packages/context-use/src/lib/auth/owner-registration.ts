@@ -5,6 +5,7 @@ export const OWNER_DISPLAY_NAME = 'Context Use Owner';
 export type OwnerRegistrationPersistenceState = {
   ownerExists: boolean;
   passkeyExists: boolean;
+  pendingClaim?: boolean;
 };
 
 export type OwnerRegistrationErrorCode =
@@ -31,8 +32,12 @@ export class OwnerRegistrationError extends Error {
 export function ownerRegistrationStatus({
   ownerExists,
   passkeyExists,
+  pendingClaim,
 }: OwnerRegistrationPersistenceState): { ownerRegistered: boolean } {
-  if (ownerExists !== passkeyExists) {
+  if (pendingClaim && ownerExists && !passkeyExists) {
+    return { ownerRegistered: false };
+  }
+  if (pendingClaim || ownerExists !== passkeyExists) {
     throw new OwnerRegistrationError('owner_registration_state_invalid');
   }
   return { ownerRegistered: ownerExists };

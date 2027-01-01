@@ -131,6 +131,7 @@ export function createAuthOptions({
   baseUrl,
   nibrunHostname,
   ownerSetupHash,
+  pendingClaim,
   secret,
   fetchClientMetadataResource,
   getMcpAuthorizationId,
@@ -142,6 +143,7 @@ export function createAuthOptions({
   baseUrl: URL;
   nibrunHostname?: string;
   ownerSetupHash?: string;
+  pendingClaim?: () => Promise<boolean>;
   secret: string;
   fetchClientMetadataResource: CimdOptions['fetchClientMetadataResource'];
   getMcpAuthorizationId: McpAuthorizationIdResolver;
@@ -247,7 +249,9 @@ export function createAuthOptions({
           resolveUser: async ({ ctx }) => {
             try {
               const owner = await ctx.context.internalAdapter.findUserById(OWNER_USER_ID);
-              return ownerRegistrationUser({ ownerExists: Boolean(owner) });
+              return ownerRegistrationUser({
+                ownerExists: Boolean(owner) && !(await pendingClaim?.()),
+              });
             } catch (error) {
               return ownerRegistrationApiError(error);
             }
@@ -261,13 +265,17 @@ export function createAuthOptions({
               const owner = await ctx.context.internalAdapter.findUserById(OWNER_USER_ID);
               const session = await getAuthoritativeSessionFromCtx(ctx);
               const action = authorizeOwnerPasskeyRegistration({
-                ownerExists: Boolean(owner),
+                ownerExists: Boolean(owner) && !(await pendingClaim?.()),
                 sessionUserId: session?.user.id,
                 userVerified: verification.registrationInfo?.userVerified === true,
               });
 
               if (action === 'create-owner') {
                 requireSetupCode({ ownerSetupHash, request: ctx.request });
+                if (owner) {
+                  // The snapshot already owns its content through this synthetic identity.
+                  return { userId: OWNER_USER_ID };
+                }
                 await ctx.context.internalAdapter.createUser(
                   {
                     id: OWNER_USER_ID,

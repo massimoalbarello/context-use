@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { SQL } from 'bun';
 import { ensureDir } from '#backend/lib/filesystem.ts';
 
-const DATABASE_FILE_NAME = 'app.db';
+export const DATABASE_FILE_NAME = 'app.db';
 // In DELETE journal mode the directory entry for the rollback journal must
 // also be synced. Otherwise an immediate VM stop can undo an acknowledged save.
 const COMMIT_DURABILITY = 'PRAGMA synchronous = EXTRA';
@@ -57,4 +57,13 @@ export function createSynchronousSqliteDatabase({ dataFolder }: { dataFolder: st
   database.exec('PRAGMA foreign_keys = ON');
   database.exec(COMMIT_DURABILITY);
   return database;
+}
+
+export function copyDatabase({ dataFolder, copy }: { dataFolder: string; copy: string }) {
+  const source = createSynchronousSqliteReader({ dataFolder });
+  try {
+    source.query('VACUUM INTO ?').run(copy);
+  } finally {
+    source.close();
+  }
 }

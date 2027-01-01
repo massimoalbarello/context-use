@@ -56,6 +56,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/range-parser": "^1.2.7",
     "@types/turndown": "^5.0.6",
+    "@zip.js/zip.js": "^2.33.0",
     "better-auth": "^1.7.2",
     "diff": "^9.0.0",
     "email-reply-parser": "3.0.0",

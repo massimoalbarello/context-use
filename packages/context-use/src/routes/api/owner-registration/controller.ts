@@ -1,16 +1,23 @@
 import { Elysia, StatusMap } from 'elysia';
+import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { ErrorResponseSchema } from '#backend/lib/errors.ts';
 import { OwnerRegistrationStatusSchema } from '#backend/routes/api/owner-registration/model.ts';
 import type { OwnerRegistrationServiceContract } from '#backend/services/owner-registration/service.ts';
 
 export function createOwnerRegistrationController({
+  auth,
   ownerRegistrationService,
 }: {
+  auth: Auth;
   ownerRegistrationService: OwnerRegistrationServiceContract;
 }) {
   return new Elysia().get(
     '/owner-registration',
-    async ({ status }) => status(StatusMap.OK, await ownerRegistrationService.status()),
+    async ({ status, request }) => {
+      const authenticated =
+        request.headers.has('cookie') && !!(await auth.getSession({ headers: request.headers }));
+      return status(StatusMap.OK, await ownerRegistrationService.status({ authenticated }));
+    },
     {
       detail: {
         tags: ['Owner registration'],
