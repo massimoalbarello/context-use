@@ -46,8 +46,21 @@ async function renderCloud({
   };
   client.setQueryData(sessionQueryOptions.queryKey, session);
   client.setQueryData(profileQueryOptions.queryKey, null);
+  let browser: clients.ConnectedClient = {
+    id: session.session.id,
+    createdAt: now,
+    current: true,
+    name: null,
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+  };
+  const rename = spyOn(clients, 'renameClient').mockImplementation(({ id, name }) => {
+    expect(id).toBe(browser.id);
+    browser = { ...browser, name };
+    return Promise.resolve();
+  });
   const sessions = spyOn(clients.clientsQuery, 'queryFn').mockImplementation(() =>
-    Promise.resolve([{ id: session.session.id, createdAt: now, current: true, userAgent: null }]),
+    Promise.resolve([browser]),
   );
   if (firstLoad) {
     sessions.mockImplementationOnce(firstLoad);
@@ -69,6 +82,7 @@ async function renderCloud({
   });
   return {
     router,
+    rename,
     approve,
     user: userEvent.setup(),
     [Symbol.dispose]() {
@@ -76,6 +90,7 @@ async function renderCloud({
       client.clear();
       sessions.mockRestore();
       approve.mockRestore();
+      rename.mockRestore();
     },
   };
 }
@@ -88,8 +103,14 @@ test('only another client can be disconnected and cancellation leaves it connect
     path: cloud,
     firstLoad: () =>
       Promise.resolve([
-        { id: 'browser', createdAt: new Date(), current: true, userAgent: null },
-        { id: 'other', createdAt: new Date(), current: false, userAgent: 'Other client' },
+        { id: 'browser', createdAt: new Date(), current: true, name: null, userAgent: null },
+        {
+          id: 'other',
+          createdAt: new Date(),
+          current: false,
+          name: 'Other client',
+          userAgent: null,
+        },
       ]),
   });
   const button = await screen.findByRole('button', { name: 'Disconnect' });
@@ -152,4 +173,30 @@ test('opening an old pairing link does not start a new approval window', async (
   expect(await screen.findByText('Connected clients')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Approve client' })).toBeNull();
   expect(world.approve).not.toHaveBeenCalled();
+});
+
+test('Cloud gives unnamed sessions readable defaults and lets the current device be renamed', async () => {
+  using world = await renderCloud({ path: cloud });
+  expect(await screen.findByText('Chrome on macOS')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+  const rename = () => world.user.click(screen.getByRole('button', { name: 'Rename' }));
+  const input = () => screen.getByRole('textbox', { name: 'Client name' });
+  const save = () => world.user.click(screen.getByRole('button', { name: 'Save client' }));
+  await rename();
+  await world.user.clear(input());
+  await save();
+  expect(await screen.findByText('Enter a name for this client.')).toBeTruthy();
+  await world.user.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(world.rename).not.toHaveBeenCalled();
+  await rename();
+  expect(input()).toMatchObject({ value: 'Chrome on macOS' });
+  await world.user.clear(input());
+  await world.user.type(input(), '  Office  ');
+  world.rename.mockRejectedValueOnce(new Error('Could not rename.'));
+  await save();
+  expect(await screen.findByText('Could not rename.')).toBeTruthy();
+  expect(input()).toMatchObject({ value: '  Office  ' });
+  await save();
+  expect(await screen.findByText('Office')).toBeTruthy();
+  expect(screen.getByText(/This client/)).toBeTruthy();
 });

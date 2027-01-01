@@ -2,6 +2,10 @@ import { queryOptions } from '@tanstack/react-query';
 import { authClient } from '../lib/auth';
 import { approveClientChange } from './passkeys';
 
+export type ConnectedClient = NonNullable<
+  Awaited<ReturnType<typeof authClient.clients.list>>['data']
+>[number];
+
 export const clientsQuery = queryOptions({
   queryKey: ['connected-clients'],
   retry: false,
@@ -13,6 +17,14 @@ export const clientsQuery = queryOptions({
     return data;
   },
 });
+
+export async function renameClient(input: { id: string; name: string }) {
+  const headers = await approveClientChange({ action: 'rename', ...input });
+  const { error } = await authClient.clients.rename(input, { headers });
+  if (error) {
+    throw new Error('Unable to rename this client. Try again.');
+  }
+}
 
 export async function disconnect(id: string) {
   const headers = await approveClientChange({ action: 'disconnect', id });

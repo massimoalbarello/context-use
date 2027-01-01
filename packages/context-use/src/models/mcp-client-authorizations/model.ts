@@ -1,4 +1,5 @@
-export const MAX_MCP_CLIENT_NAME_LENGTH = 80;
+import { MAX_CLIENT_NAME_LENGTH } from '#backend/models/client-name.ts';
+
 export const MCP_CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export type McpClientAuthorization = {
@@ -26,7 +27,5 @@ export type McpClientAuthorizationPrincipal = {
 
 export function normalizeMcpClientName(name: string): string | null {
   const normalized = name.trim();
-  return normalized.length > 0 && normalized.length <= MAX_MCP_CLIENT_NAME_LENGTH
-    ? normalized
-    : null;
+  return normalized.length > 0 && normalized.length <= MAX_CLIENT_NAME_LENGTH ? normalized : null;
 }

@@ -2,6 +2,7 @@ import type { GenericEndpointContext } from '@better-auth/core';
 import type { Passkey } from '@better-auth/passkey';
 import { APIError, createAuthEndpoint, getAuthoritativeSessionFromCtx } from 'better-auth/api';
 import { z } from 'zod';
+import { MAX_CLIENT_NAME_LENGTH } from '#backend/models/client-name.ts';
 import {
   OWNER_AUTHORIZATION_LIFETIME_MS,
   ownerPasskeyOptions,
@@ -29,7 +30,17 @@ export const disconnectSchema = z.object({
   action: z.literal('disconnect'),
   id: z.string().min(1),
 });
-const clientChangeSchema = z.discriminatedUnion('action', [connectSchema, disconnectSchema]);
+export const clientNameSchema = z.string().trim().min(1).max(MAX_CLIENT_NAME_LENGTH);
+export const renameSchema = z.object({
+  action: z.literal('rename'),
+  id: z.string().min(1),
+  name: clientNameSchema,
+});
+const clientChangeSchema = z.discriminatedUnion('action', [
+  connectSchema,
+  disconnectSchema,
+  renameSchema,
+]);
 type ClientChange = z.infer<typeof clientChangeSchema>;
 
 const assertionSchema = z.object({
@@ -72,6 +83,8 @@ function changeKey(change: PasskeyChange | ClientChange) {
       return JSON.stringify(['remove', change.id]);
     case 'connect':
       return clientChangePrefix + JSON.stringify(['connect', change.challenge, change.state]);
+    case 'rename':
+      return clientChangePrefix + JSON.stringify(['rename', change.id, change.name]);
     case 'disconnect':
       return clientChangePrefix + JSON.stringify(['disconnect', change.id]);
   }

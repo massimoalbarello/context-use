@@ -1,8 +1,8 @@
 import { Button } from '@repo/ui/button';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { ClientNameForm } from '../components/client-name-form';
 import { FormShell } from '../components/layout/form-shell';
-import { ClientNameForm } from '../components/mcp/client-name-form';
 import { Card, CardContent } from '../components/ui/card';
 import { authClient } from '../lib/auth';
 import { approveMcpClient, mcpAuthorizationClientQueryOptions } from '../queries/mcp-clients';
@@ -90,24 +90,25 @@ function McpAuthorizeRoute() {
             initialName={suggestedName}
             pending={approval.isPending || denial.isPending}
             error={approval.error ?? denial.error}
-            submitLabel="Approve client"
             description={
               client.verifiedClientId
                 ? `Verified client metadata suggested “${suggestedName}”. You can replace it.`
                 : 'Choose a name you will recognize. Client-reported names are not treated as identity.'
             }
             onSubmit={(name) => approval.mutate(name)}
-            secondaryAction={
-              <Button
-                variant="outline"
-                type="button"
-                disabled={approval.isPending || denial.isPending}
-                onClick={() => denial.mutate()}
-              >
-                Deny
-              </Button>
-            }
-          />
+          >
+            <Button type="submit" size="lg" disabled={approval.isPending || denial.isPending}>
+              {approval.isPending ? 'Approving…' : 'Approve client'}
+            </Button>
+            <Button
+              variant="outline"
+              type="button"
+              disabled={approval.isPending || denial.isPending}
+              onClick={() => denial.mutate()}
+            >
+              Deny
+            </Button>
+          </ClientNameForm>
         </CardContent>
       </Card>
     </FormShell>

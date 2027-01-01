@@ -7,7 +7,7 @@ export interface DesktopBridge {
   isEmpty(): Promise<boolean>;
   deploy(): Promise<void>;
   connect(origin: string): Promise<string>;
-  confirm(code: string): Promise<void>;
+  confirm(input: { code: string; name: string }): Promise<void>;
 }
 
 declare global {
