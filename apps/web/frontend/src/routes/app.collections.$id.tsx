@@ -30,6 +30,7 @@ function CollectionDetail() {
   function backToBrowsing() {
     void navigate({
       to: '/app/collections',
+      replace: true,
       search: isNarrowWorkspace() ? listSearch : { ...listSearch, preview: id, ...query },
     });
   }

@@ -141,7 +141,7 @@ test('Syncs separates setup from authorized sources and manages one-time credent
     expect(await screen.findByText('Revoked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Replace API key' })).toBeNull();
     expect(document.body.innerHTML).not.toContain('replacement-secret');
-    await user.click(screen.getByRole('link', { name: 'All syncs' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     await user.click(await screen.findByText('Revoked syncs (1)'));
     expect(await screen.findByRole('link', { name: /Engineering activity.*Revoked/ })).toBeTruthy();
   } finally {

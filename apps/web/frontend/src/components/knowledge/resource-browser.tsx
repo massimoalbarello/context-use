@@ -1,14 +1,13 @@
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
-import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
+import { knowledgeResourceFromPath } from '../../lib/knowledge-navigation';
 import {
   type ResourceSearch,
   type ResourceSelection,
   resourceSearch,
-  selectedResource,
 } from '../../lib/resource-selection';
 import { AssetDetail } from '../assets/asset-detail';
 import { EntityDetail } from '../entities/entity-detail';
@@ -16,9 +15,10 @@ import { KnowledgePageDetail } from '../pages/page-detail';
 import { RecordDetail } from '../records/record-detail';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
 import { KnowledgeWorkspaceHeader } from './knowledge-workspace-header';
-import { ResourceNavigation } from './resource-navigation';
+import { ResourceNavigation, useResourceSelection } from './resource-navigation';
 import { ResourcePreviewPanel } from './resource-preview-panel';
 import { ResourceScrollArea } from './resource-scroll-area';
+import { useWorkspaceBack } from './workspace-history';
 
 function focusExpandedResource(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
@@ -31,6 +31,11 @@ export function ExpandedResource({
   children: ReactNode;
   onBack: () => void;
 }) {
+  const back = useWorkspaceBack();
+  const browsing =
+    !back ||
+    (!resourceSearch(back.previous.search).expanded &&
+      !knowledgeResourceFromPath(back.previous.pathname));
   const { collapsed } = useKnowledgeWorkspace();
   return (
     <section
@@ -40,9 +45,9 @@ export function ExpandedResource({
       ref={focusExpandedResource}
     >
       <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+        <Button type="button" variant="ghost" size="sm" onClick={back?.goBack ?? onBack}>
           <ArrowLeft aria-hidden="true" />
-          Back to browsing
+          {browsing ? 'Back to browsing' : 'Back'}
         </Button>
       </KnowledgeWorkspaceHeader>
       <ResourceScrollArea>{children}</ResourceScrollArea>
@@ -65,10 +70,7 @@ export function ResourceBrowser({
     | '/app/assets'
     | '/app/records';
 }) {
-  const narrow = useNarrowWorkspace();
-  const search = useSearch({ strict: false });
-  const state = resourceSearch(search);
-  const selection = selectedResource(state);
+  const { narrow, state, selection, expanded } = useResourceSelection();
   const navigate = useNavigate({ from });
   const browsing = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -101,6 +103,7 @@ export function ResourceBrowser({
         view: undefined,
       }),
       hash: '',
+      replace: expanded,
       resetScroll: false,
     }).then(() =>
       (origin.current?.isConnected ? origin.current : browsing.current)?.focus({
@@ -115,6 +118,7 @@ export function ResourceBrowser({
     }
     void navigate({
       search: (previous) => ({ ...previous, expanded: undefined }),
+      replace: true,
       hash: '',
       resetScroll: false,
     });
@@ -128,7 +132,6 @@ export function ResourceBrowser({
   }) {
     void navigate({ search: (previous) => ({ ...previous, view }), hash, resetScroll: false });
   }
-  const expanded = Boolean(selection && (state.expanded || narrow));
   return (
     <ResourceNavigation value={{ selection, onSelect: select }}>
       <div className="flex size-full min-h-0 flex-col overflow-clip">

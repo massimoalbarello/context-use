@@ -13,6 +13,7 @@ import {
 } from '../components/knowledge/knowledge-workspace';
 import { KnowledgeWorkspaceDetail } from '../components/knowledge/knowledge-workspace-detail';
 import { KnowledgeWorkspaceHeader } from '../components/knowledge/knowledge-workspace-header';
+import { WorkspaceBack } from '../components/knowledge/workspace-history';
 
 export const Route = createFileRoute('/app/syncs')({
   beforeLoad: ({ context, location }) => {
@@ -41,10 +42,16 @@ function SyncsLayout() {
           </CollectionToolbar>
         ) : (
           <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-            <Link to="/app/syncs" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              <ArrowLeft aria-hidden="true" />
-              All syncs
-            </Link>
+            <WorkspaceBack>
+              <Link
+                replace
+                to="/app/syncs"
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                <ArrowLeft aria-hidden="true" />
+                All syncs
+              </Link>
+            </WorkspaceBack>
           </KnowledgeWorkspaceHeader>
         )}
         <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 md:px-8">

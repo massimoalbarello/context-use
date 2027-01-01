@@ -1,5 +1,19 @@
+import { useSearch } from '@tanstack/react-router';
 import { createContext, type MouseEvent, useContext } from 'react';
-import type { ResourceSearch, ResourceSelection } from '../../lib/resource-selection';
+import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
+import {
+  type ResourceSearch,
+  type ResourceSelection,
+  resourceSearch,
+  selectedResource,
+} from '../../lib/resource-selection';
+
+export function useResourceSelection() {
+  const narrow = useNarrowWorkspace();
+  const state = resourceSearch(useSearch({ strict: false }));
+  const selection = selectedResource(state);
+  return { narrow, state, selection, expanded: Boolean(selection && (state.expanded || narrow)) };
+}
 
 export const ResourceNavigation = createContext<{
   selection?: ResourceSelection;

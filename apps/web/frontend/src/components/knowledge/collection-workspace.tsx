@@ -13,6 +13,7 @@ import { KnowledgeWorkspaceHeader } from './knowledge-workspace-header';
 import { ResourceBrowser } from './resource-browser';
 import { ResourceNavigation } from './resource-navigation';
 import { ResourceScrollArea } from './resource-scroll-area';
+import { WorkspaceBack } from './workspace-history';
 
 export function CollectionToolbar({
   title,
@@ -120,20 +121,23 @@ export function CollectionWorkspace({
         {isDetailRoute ? (
           <>
             <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-              <Link
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                to={`/app/${collection}`}
-                search={(previous) => ({
-                  ...previous,
-                  resource: undefined,
-                  resourceId: undefined,
-                  expanded: undefined,
-                  view: undefined,
-                })}
-              >
-                <ArrowLeft aria-hidden="true" />
-                Back to {title.toLowerCase()}
-              </Link>
+              <WorkspaceBack>
+                <Link
+                  replace
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  to={`/app/${collection}`}
+                  search={(previous) => ({
+                    ...previous,
+                    resource: undefined,
+                    resourceId: undefined,
+                    expanded: undefined,
+                    view: undefined,
+                  })}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  Back to {title.toLowerCase()}
+                </Link>
+              </WorkspaceBack>
             </KnowledgeWorkspaceHeader>
             <ResourceNavigation
               value={{

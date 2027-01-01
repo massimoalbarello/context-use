@@ -52,7 +52,7 @@ export function WorkspaceResourceError({
       </p>
       <div className="mt-7 flex flex-wrap gap-2">
         <Link className={buttonVariants({ size: 'lg' })} to={copy.collectionPath} replace>
-          Back to {copy.collection}
+          View {copy.collection}
         </Link>
         {!notFound && (
           <Button variant="outline" size="lg" type="button" onClick={retry}>

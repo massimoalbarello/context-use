@@ -16,21 +16,25 @@ import {
 } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { availableInWorkspace, hasDesktopAgent } from '../../lib/desktop';
-import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { AgentDownload } from './agent-download';
-import { KnowledgeSidebarFooter, KnowledgeSidebarHeader } from './knowledge-sidebar-chrome';
+import {
+  DestinationLink,
+  KnowledgeSidebarFooter,
+  KnowledgeSidebarHeader,
+} from './knowledge-sidebar-chrome';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
+import { useResourceSelection } from './resource-navigation';
 
 const destinations = [
   { to: '/app/agent', label: 'Agent', icon: Bot },
   { to: '/app/history', label: 'History', icon: History },
   { to: '/app/syncs', label: 'Syncs', icon: RefreshCw },
   { to: '/app/collections', label: 'Collections', icon: Table2 },
-  { to: '/app/entities', label: 'Entities', icon: Users },
-  { to: '/app/pages', label: 'Pages', icon: FileText },
-  { to: '/app/assets', label: 'Assets', icon: Image },
-  { to: '/app/records', label: 'Records', icon: FileInput },
+  { to: '/app/entities', kind: 'entity', label: 'Entities', icon: Users },
+  { to: '/app/pages', kind: 'page', label: 'Pages', icon: FileText },
+  { to: '/app/assets', kind: 'asset', label: 'Assets', icon: Image },
+  { to: '/app/records', kind: 'record', label: 'Records', icon: FileInput },
 ] as const;
 
 const row = 'flex items-center gap-3 rounded-xl px-3 py-3 font-medium text-muted-foreground';
@@ -75,15 +79,19 @@ export function KnowledgeSidebar({ profile }: { profile: KnowledgeProfile }) {
 }
 
 export function KnowledgeMenu({ profile }: { profile: KnowledgeProfile }) {
-  const narrow = useNarrowWorkspace();
+  const { narrow, expanded, selection } = useResourceSelection();
   const { collapsed, toggleSidebar } = useKnowledgeWorkspace();
   const onNavigate = narrow && !collapsed ? toggleSidebar : undefined;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <nav aria-label="Workspace" className="grid shrink-0 gap-1 px-3 py-2">
-        {destinations.map(({ to, label, icon: Icon }) => {
+        {destinations.map((destination) => {
+          const { to, label, icon: Icon } = destination;
+          const current = expanded
+            ? 'kind' in destination && destination.kind === selection?.kind
+            : undefined;
           const available = availableInWorkspace(to);
-          if (!available && to !== '/app/syncs') {
+          if (!available && to !== '/app/syncs' && !current) {
             return null;
           }
           const content = (
@@ -114,22 +122,22 @@ export function KnowledgeMenu({ profile }: { profile: KnowledgeProfile }) {
           }
           return (
             <Fragment key={to}>
-              {available ? (
-                <Link
+              {available || current ? (
+                <DestinationLink
+                  current={current}
+                  disabled={!available}
                   to={to}
                   search={{}}
                   className={cn(
                     row,
                     'hover:bg-accent hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-sm',
                   )}
-                  activeProps={{
-                    'aria-current': 'page',
-                  }}
+                  activeProps={{}}
                   activeOptions={{ includeSearch: false }}
                   onClick={onNavigate}
                 >
                   {content}
-                </Link>
+                </DestinationLink>
               ) : (
                 <LocalSyncs onNavigate={onNavigate}>{content}</LocalSyncs>
               )}

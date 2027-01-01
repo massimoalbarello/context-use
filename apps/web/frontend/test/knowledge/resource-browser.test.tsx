@@ -648,10 +648,20 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
     await user.click(within(panel).getByRole('button', { name: 'Close preview' }));
     await user.click(chat.getByRole('link', { name: 'Launch plan' }));
     const reopened = await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    expectCurrentDestination('Agent');
     await user.click(within(reopened).getByRole('button', { name: 'Expand' }));
     expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe('/app/agent');
+    expectCurrentDestination('Pages');
+    await user.click(screen.getByRole('link', { name: 'Owner' }));
+    await screen.findByRole('heading', { name: 'Owner' });
+    expectCurrentDestination('Entities');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('heading', { name: 'Launch plan' });
+    expectCurrentDestination('Pages');
     await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    expectCurrentDestination('Agent');
     expect(await screen.findByDisplayValue('Another idea')).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Knowledge page preview' })).toBeTruthy();
   } finally {
@@ -940,6 +950,12 @@ test('narrow screens open expanded detail directly and restore browsing on retur
     await user.click(await screen.findByRole('link', { name: 'Owner' }));
     expect(await screen.findByRole('heading', { name: 'Owner' })).toBeTruthy();
     expect(app.router.state.location.search.expanded).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    expectCurrentDestination('Entities');
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Launch plan' })).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
     expect(await screen.findByRole('searchbox', { name: 'Search pages' })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe('/app/pages');
@@ -982,6 +998,82 @@ test('direct detail URLs keep related resources expanded and support browser Bac
     expect(await screen.findByRole('heading', { name: 'Launch plan' })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe('/app/pages/launch');
     expect(screen.queryByRole('searchbox')).toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('Back crosses tabs and direct details, then stops at the original tab', async () => {
+  const app = await renderResourceBrowser({ path: '/app/pages?interval=without' });
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('link', { name: 'Assets' }));
+    await screen.findByRole('searchbox', { name: 'Search assets' });
+    await user.click(screen.getByRole('link', { name: /Owner Your entity/ }));
+    await screen.findByRole('heading', { name: 'Owner' });
+    expectCurrentDestination('Entities');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('searchbox', { name: 'Search assets' });
+    expectCurrentDestination('Assets');
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    await screen.findByRole('searchbox', { name: 'Search pages' });
+    expect(app.router.state.location.search.interval).toBe('without');
+    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('the sidebar retains the last 20 steps across repeated visits to the same tabs', async () => {
+  const app = await renderResourceBrowser();
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    const limit = 20;
+    for (let step = 1; step <= limit + 1; step++) {
+      const nav = within(screen.getByRole('navigation', { name: 'Workspace' }));
+      await user.click(nav.getByRole('link', { name: step % 2 ? 'Assets' : 'Pages' }));
+    }
+    for (let step = limit; step > 0; step--) {
+      await user.click(screen.getByRole('button', { name: 'Go back' }));
+      expectCurrentDestination(step % 2 ? 'Assets' : 'Pages');
+    }
+    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+  } finally {
+    app.dispose();
+  }
+});
+
+test('settings Back restores the previous section and then the originating tab', async () => {
+  const app = await renderResourceBrowser({ path: '/app/assets' });
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'MCP' });
+    await user.click(screen.getByRole('link', { name: 'Appearance' }));
+    await screen.findByRole('heading', { name: 'Appearance' });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('heading', { name: 'MCP' });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('searchbox', { name: 'Search assets' });
+    expectCurrentDestination('Assets');
+  } finally {
+    app.dispose();
+  }
+});
+
+test('direct expanded links fall back to browsing without a Back loop', async () => {
+  const app = await renderResourceBrowser({
+    path: '/app/pages?resource=page&resourceId=launch&expanded=true',
+  });
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
   } finally {
     app.dispose();
   }
@@ -1137,43 +1229,54 @@ test('page interval and date filters keep the selected resource', async () => {
   }
 });
 
-for (const { link, kind, id } of [
-  { link: 'Owner', kind: 'entity', id: 'owner' },
-  { link: 'chart', kind: 'asset', id: 'chart' },
-  { link: 'research', kind: 'record', id: 'research' },
-  { link: 'timeline', kind: 'page', id: 'launch' },
+function expectCurrentDestination(name: string) {
+  const navigation = within(screen.getByRole('navigation', { name: 'Workspace' }));
+  expect(navigation.getByRole('link', { current: 'page' })).toBe(
+    navigation.getByRole('link', { name }),
+  );
+}
+
+for (const { link, kind, id, destination } of [
+  { link: 'Owner', kind: 'entity', id: 'owner', destination: 'Entities' },
+  { link: 'chart', kind: 'asset', id: 'chart', destination: 'Assets' },
+  { link: 'research', kind: 'record', id: 'research', destination: 'Records' },
+  { link: 'timeline', kind: 'page', id: 'launch', destination: 'Pages' },
 ]) {
-  test(`expanded ${kind} links retain focus and return to the original collection`, async () => {
+  test(`expanded ${kind} links highlight their section and Back restores the previous detail`, async () => {
     const app = await renderResourceBrowser({
-      path: '/app/pages?interval=without&resource=page&resourceId=launch&expanded=true',
+      path: '/app/entities?entityType=person&resource=page&resourceId=launch',
     });
     try {
       const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+      expectCurrentDestination('Entities');
+      const preview = app.router.state.location.href;
+      await user.click(screen.getByRole('button', { name: 'Expand' }));
+      expectCurrentDestination('Pages');
+      const original = app.router.state.location.href;
       await user.click(await screen.findByRole('link', { name: link }));
-      expect(app.router.state.location.pathname).toBe('/app/pages');
       expect(app.router.state.location.search).toMatchObject({
         resource: kind,
         resourceId: id,
         expanded: true,
       });
+      expectCurrentDestination(destination);
       const expanded = screen.getByRole('region', { name: 'Expanded resource' });
       if (kind !== 'page') {
         expect(document.activeElement).toBe(expanded);
       }
       expect(screen.queryByRole('complementary', { name: /preview$/ })).toBeNull();
       expect(screen.queryByRole('searchbox')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(app.router.state.location.href).toBe(original));
+      expectCurrentDestination('Pages');
       await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
-      await waitFor(() => expect(app.router.state.location.search.expanded).toBeUndefined());
-      expect(app.router.state.location.pathname).toBe('/app/pages');
-      expect(await screen.findByRole('searchbox')).toBeTruthy();
-      expect(screen.getByRole('complementary', { name: /preview$/ })).toBeTruthy();
-      expect(app.router.state.location.search).toMatchObject({ resource: kind, resourceId: id });
-      expect(app.router.state.location.search.expanded).toBeUndefined();
-      expect(app.router.state.location.search.interval).toBe('without');
-      app.router.history.back();
-      await waitFor(() => expect(app.router.state.location.search.expanded).toBe(true));
-      expect(app.router.state.location.pathname).toBe('/app/pages');
-      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(
+        await screen.findByRole('complementary', { name: 'Knowledge page preview' }),
+      ).toBeTruthy();
+      expect(app.router.state.location.href).toBe(preview);
+      expectCurrentDestination('Entities');
+      expect(await screen.findByRole('searchbox', { name: 'Search entities' })).toBeTruthy();
     } finally {
       app.dispose();
     }
@@ -1253,7 +1356,7 @@ for (const collection of ['pages', 'entities', 'assets'] as const) {
         visibility: 'public',
         resourceId: 'launch',
       });
-      app.router.history.back();
+      app.router.history.forward();
       expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
       await user.click(await screen.findByRole('button', { name: `Filter ${collection}` }));
@@ -1761,6 +1864,26 @@ test('collection rows show the assigned entity image or the name initial', async
     }
   } finally {
     window.Image = NativeImage;
+  }
+});
+
+test('expanding a collection member highlights its section and Back restores the table and preview', async () => {
+  const app = await renderResourceBrowser({ path: '/app/collections/projects' });
+  const user = userEvent.setup();
+  try {
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    const table = within(await screen.findByRole('table', { name: 'Projects' }));
+    await user.click(await table.findByRole('link', { name: 'Launch plan' }));
+    const preview = await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    expectCurrentDestination('Collections');
+    await user.click(within(preview).getByRole('button', { name: 'Expand' }));
+    expectCurrentDestination('Pages');
+    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await screen.findByRole('complementary', { name: 'Knowledge page preview' });
+    expect(screen.getByRole('table', { name: 'Projects' })).toBeTruthy();
+    expectCurrentDestination('Collections');
+  } finally {
+    app.dispose();
   }
 });
 

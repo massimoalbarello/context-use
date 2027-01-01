@@ -20,6 +20,7 @@ import {
   Plug,
   ScanFace,
 } from 'lucide-react';
+import { WorkspaceBack } from '../components/knowledge/workspace-history';
 import { WorkspaceSplitLayout } from '../components/layout/workspace-split-layout';
 import { desktop, hasDesktopAgent } from '../lib/desktop';
 import { useNarrowWorkspace } from '../lib/hooks/use-narrow-workspace';
@@ -95,13 +96,26 @@ function SettingsMenu({ narrow }: { narrow: boolean }) {
   return (
     <aside className="grid min-h-0 content-start gap-6 overflow-y-auto px-4 py-5 md:px-5 md:py-7">
       <div className="grid gap-5">
-        <Link
-          className={cn(buttonVariants({ variant: 'ghost' }), 'w-fit justify-start')}
-          to={narrow ? MAIN_KNOWLEDGE_PATH : '/app/pages'}
-        >
-          <ArrowLeft aria-hidden="true" />
-          {narrow ? 'Menu' : 'Back to Pages'}
-        </Link>
+        {narrow ? (
+          <Link
+            className={buttonVariants({ variant: 'ghost', className: 'w-fit' })}
+            to={MAIN_KNOWLEDGE_PATH}
+          >
+            <ArrowLeft aria-hidden="true" />
+            Menu
+          </Link>
+        ) : (
+          <WorkspaceBack>
+            <Link
+              className={buttonVariants({ variant: 'ghost', className: 'w-fit' })}
+              to="/app/pages"
+              replace
+            >
+              <ArrowLeft aria-hidden="true" />
+              Back to Pages
+            </Link>
+          </WorkspaceBack>
+        )}
         <strong className="px-2 font-semibold text-xl tracking-tight">Settings</strong>
       </div>
       <nav aria-label="Settings" className="grid gap-1 text-muted-foreground">

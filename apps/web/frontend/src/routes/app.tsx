@@ -3,6 +3,7 @@ import { cn } from '@repo/ui/class-names';
 import { ContextUseBrand } from '@repo/ui/context-use-brand';
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from '@tanstack/react-router';
 import { KnowledgeWorkspaceProvider } from '../components/knowledge/knowledge-workspace';
+import { WorkspaceHistory } from '../components/knowledge/workspace-history';
 import { Eyebrow } from '../components/layout/eyebrow';
 import { availableInWorkspace, desktop } from '../lib/desktop';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
@@ -69,7 +70,13 @@ function RouteComponent() {
       )}
       <div className={cn('min-h-0', profile ? 'overflow-clip' : 'overflow-y-auto')}>
         <KnowledgeWorkspaceProvider>
-          <Outlet />
+          {profile ? (
+            <WorkspaceHistory key={session?.user.id}>
+              <Outlet />
+            </WorkspaceHistory>
+          ) : (
+            <Outlet />
+          )}
         </KnowledgeWorkspaceProvider>
       </div>
     </div>
