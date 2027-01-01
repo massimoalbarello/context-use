@@ -124,7 +124,7 @@ export function PairingForm({ bridge, origin }: { bridge: DesktopBridge; origin?
         <>
           <p className="text-sm">
             In your browser, check that the pairing code is{' '}
-            <strong className="font-mono">{connect.data}</strong>, then approve this desktop.
+            <strong className="font-mono">{connect.data}</strong>, then approve this client.
           </p>
           <form.Field name="code">
             {(field) => (

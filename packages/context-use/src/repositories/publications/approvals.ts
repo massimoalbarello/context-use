@@ -1,11 +1,11 @@
 import { type TypedSQL, type TypedTransactionSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
+import { OWNER_AUTHORIZATION_LIFETIME_MS } from '#backend/lib/auth/owner-passkey-approval.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 import type { PublicationRequest, PublicationTransitionResult } from './repository.ts';
 import { executePublication } from './transitions.ts';
 
 const APPROVAL_LIFETIME_MS = 300_000;
-const AUTHORIZATION_LIFETIME_MS = 120_000;
 
 export interface PublicationApproval {
   id: string;
@@ -252,7 +252,7 @@ export class PublicationApprovalsRepository implements PublicationApprovalsRepos
       });
       if (result.state === 'changed' || result.state === 'unchanged') {
         const expiresAt = new Date(
-          new Date(input.now).getTime() + AUTHORIZATION_LIFETIME_MS,
+          new Date(input.now).getTime() + OWNER_AUTHORIZATION_LIFETIME_MS,
         ).toISOString();
         await db.GrantPublicationAuthorization`
           insert into "publication_authorization"
