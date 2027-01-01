@@ -20,7 +20,7 @@ export const apiKeysQueryOptions = queryOptions({
   },
 });
 
-export async function createApiKey(input: Pick<ApiSync, 'name' | 'syncKind'>) {
+export async function createApiKey(input: { name: string }) {
   const { data, error } = await apiKeys.post({ ...input, changeMessage: 'Created an API key' });
   if (error) {
     throw new Error(apiErrorMessage(error));

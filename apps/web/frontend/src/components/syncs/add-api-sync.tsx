@@ -4,39 +4,34 @@ import { ArrowRight, CodeXml } from 'lucide-react';
 import { useState } from 'react';
 import { applicationOrigin } from '../../lib/application-origin';
 import { useCreateApiKey } from '../../lib/hooks/use-api-keys';
-import type { ApiSync } from '../../queries/api-keys';
 import { Badge } from '../ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
-import { appleDevice, shortcutOrigin } from './assets-shortcut';
+import { appleDevice, ShortcutCredential, shortcutOrigin } from './assets-shortcut';
 import { CreateSyncForm } from './create-sync-form';
 import { SyncCredential } from './sync-credential';
 
 const choices = {
-  'assets-shortcut': {
+  shortcut: {
     title: 'Context Use Assets',
     icon: ContextUseLogo,
     description:
       'Share photos, screenshots and files from your iPhone, iPad or Mac. Add a title and an optional description.',
     method: 'Apple Shortcuts',
+    credential: ShortcutCredential,
   },
-  api: {
+  custom: {
     title: 'Custom sync',
     icon: CodeXml,
     description:
       'Send records and assets to Context Use from your own scripts, apps and automations.',
     method: 'API key',
+    credential: SyncCredential,
   },
 };
 
-export function AddApiSync({
-  syncKind,
-  onDone,
-}: {
-  syncKind: ApiSync['syncKind'];
-  onDone: () => void;
-}) {
+export function AddApiSync({ setup, onDone }: { setup: keyof typeof choices; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const { title, icon: Icon, description, method } = choices[syncKind];
+  const { title, icon: Icon, description, method } = choices[setup];
   return (
     <>
       <button
@@ -61,7 +56,7 @@ export function AddApiSync({
       </button>
       {open && (
         <Setup
-          syncKind={syncKind}
+          setup={setup}
           onCancel={() => setOpen(false)}
           onDone={() => {
             setOpen(false);
@@ -74,17 +69,18 @@ export function AddApiSync({
 }
 
 function Setup({
-  syncKind,
+  setup,
   onCancel,
   onDone,
 }: {
-  syncKind: ApiSync['syncKind'];
+  setup: keyof typeof choices;
   onCancel: () => void;
   onDone: () => void;
 }) {
   const create = useCreateApiKey();
   const origin = applicationOrigin();
-  const shortcut = syncKind === 'assets-shortcut';
+  const { title, credential: Credential } = choices[setup];
+  const shortcut = setup === 'shortcut';
   const { local, supported } = shortcutOrigin(origin);
   return (
     <Dialog
@@ -102,7 +98,7 @@ function Setup({
     >
       <DialogContent>
         <DialogTitle className="[overflow-wrap:anywhere]">
-          {create.data ? `Set up ${create.data.key.name}` : choices[syncKind].title}
+          {create.data ? `Set up ${create.data.key.name}` : title}
         </DialogTitle>
         {shortcut && !supported ? (
           <>
@@ -112,7 +108,7 @@ function Setup({
             </Button>
           </>
         ) : create.data ? (
-          <SyncCredential sync={create.data.key} apiKey={create.data.apiKey} onDone={onDone} />
+          <Credential apiKey={create.data.apiKey} onDone={onDone} />
         ) : (
           <>
             <p className="text-muted-foreground text-sm leading-relaxed">
@@ -130,7 +126,7 @@ function Setup({
               defaultName={shortcut ? `${appleDevice() ?? 'Apple Shortcuts'} · Assets` : ''}
               pending={create.isPending}
               error={create.error}
-              onSubmit={(name) => create.mutate({ name, syncKind })}
+              onSubmit={(name) => create.mutate({ name })}
               onCancel={onCancel}
             />
           </>

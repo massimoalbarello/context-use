@@ -88,7 +88,6 @@ test('API key issuance stores only its hash and revocation removes authorization
       expect(created.key).toEqual({
         readableId: expect.stringMatching(/^engineering-activity-[a-f0-9]{24}$/),
         name: 'Engineering activity',
-        syncKind: 'api',
         createdAt: NOW,
         revokedAt: null,
       });
@@ -142,7 +141,7 @@ test('API key issuance stores only its hash and revocation removes authorization
   });
 });
 
-test('rotating a shortcut replaces only its secret and cannot restore a revoked sync', async () => {
+test('rotating an API key preserves sync identity and cannot restore a revoked sync', async () => {
   await withAuthTestDatabase({
     run: async (database) => {
       await database`
@@ -162,10 +161,7 @@ test('rotating a shortcut replaces only its secret and cannot restore a revoked 
             body: JSON.stringify({ ...body, changeMessage: 'Set up sharing' }),
           }),
         );
-      const created = await (
-        await post({ path: '', body: { name: 'Photos', syncKind: 'assets-shortcut' } })
-      ).json();
-      expect(created.key.syncKind).toBe('assets-shortcut');
+      const created = await (await post({ path: '', body: { name: 'Photos' } })).json();
       const readableId = created.key.readableId;
       const principal = await service.authenticate({ apiKey: created.apiKey });
       expect(principal).toBeTruthy();

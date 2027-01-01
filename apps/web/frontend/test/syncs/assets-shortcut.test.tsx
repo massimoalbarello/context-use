@@ -25,12 +25,13 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
         const request = new Request(...args);
         expect(request.method).toBe('POST');
         expect(new URL(request.url).pathname).toBe('/api/api-keys');
-        const { name, syncKind } = await request.json();
-        expect(syncKind).toBe('assets-shortcut');
+        const body = await request.json();
+        expect(body).toEqual({ name: 'Travel photos', changeMessage: expect.any(String) });
+        const { name } = body;
         names.push(name);
         return Response.json(
           {
-            key: { name, syncKind, readableId: 'test', createdAt: new Date(), revokedAt: null },
+            key: { name, readableId: 'test', createdAt: new Date(), revokedAt: null },
             apiKey,
           },
           { status: 201 },
@@ -41,7 +42,7 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
   );
   const router = createRouter({
     routeTree: createRootRoute({
-      component: () => <AddApiSync syncKind="assets-shortcut" onDone={() => {}} />,
+      component: () => <AddApiSync setup="shortcut" onDone={() => {}} />,
     }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
@@ -90,14 +91,14 @@ test('clipboard denial allows a manual copy without issuing another key', async 
   const user = userEvent.setup({ document });
   const clipboard = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
   try {
-    const view = render(<ShortcutInstall setup="private value" onDone={() => {}} />);
+    const view = render(<ShortcutInstall apiKey="private value" />);
     expect(view.getByRole('link', { name: 'Download shortcut' }).getAttribute('href')).toBe(
       '/shortcuts/context-use.shortcut',
     );
     expect(view.queryByLabelText('Setup value')).toBeNull();
     await user.click(view.getByRole('button', { name: 'Copy setup value' }));
     expect(((await view.findByLabelText('Setup value')) as HTMLInputElement).value).toBe(
-      'private value',
+      JSON.stringify({ origin: location.origin, apiKey: 'private value' }),
     );
   } finally {
     clipboard.mockRestore();

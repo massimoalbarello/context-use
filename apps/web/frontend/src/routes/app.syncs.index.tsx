@@ -1,4 +1,3 @@
-import { ContextUseLogo } from '@repo/ui/context-use-logo';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, CodeXml } from 'lucide-react';
@@ -56,8 +55,6 @@ function SyncsIndex() {
 }
 
 function ApiSyncPreview({ sync }: { sync: ApiSync }) {
-  const shortcut = sync.syncKind === 'assets-shortcut';
-  const Icon = shortcut ? ContextUseLogo : CodeXml;
   const date = sync.revokedAt ?? sync.createdAt;
   return (
     <Link
@@ -67,7 +64,7 @@ function ApiSyncPreview({ sync }: { sync: ApiSync }) {
       className="flex min-w-0 flex-col gap-4 rounded-xl border p-6 transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:outline-ring"
     >
       <div className="flex items-center gap-3">
-        <Icon className="size-5 shrink-0" aria-hidden="true" />
+        <CodeXml className="size-5 shrink-0" aria-hidden="true" />
         <h2 className="flex-1 font-semibold text-lg [overflow-wrap:anywhere]">{sync.name}</h2>
         <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </div>

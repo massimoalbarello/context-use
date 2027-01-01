@@ -23,8 +23,8 @@ function AddSync() {
       </header>
       <SyncQueryState query={query} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <AddApiSync syncKind="assets-shortcut" onDone={done} />
-        <AddApiSync syncKind="api" onDone={done} />
+        <AddApiSync setup="shortcut" onDone={done} />
+        <AddApiSync setup="custom" onDone={done} />
         {query.data
           ?.filter((provider) => provider.account.status === 'disconnected')
           .map((provider) => (

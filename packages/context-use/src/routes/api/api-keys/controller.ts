@@ -48,11 +48,7 @@ export function createApiKeysController({
     .post(
       '/api-keys',
       async ({ body, user, status }) => {
-        const result = await apiKeysService.create({
-          actorId: user.id,
-          name: body.name,
-          syncKind: body.syncKind,
-        });
+        const result = await apiKeysService.create({ actorId: user.id, name: body.name });
         if (result.state === 'forbidden') {
           return status(StatusMap.Forbidden, { error: 'Forbidden' });
         }

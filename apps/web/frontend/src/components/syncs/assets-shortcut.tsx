@@ -2,6 +2,7 @@ import { Button, buttonVariants } from '@repo/ui/button';
 import { Check, Copy, Download } from 'lucide-react';
 import { useState } from 'react';
 import appIcon from '../../assets/apple-touch-icon.png';
+import { applicationOrigin } from '../../lib/application-origin';
 import { Input } from '../ui/input';
 
 export function shortcutOrigin(origin: string) {
@@ -24,7 +25,19 @@ export function appleDevice() {
   return undefined;
 }
 
-export function ShortcutInstall({ setup, onDone }: { setup: string; onDone: () => void }) {
+export function ShortcutCredential({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
+  return (
+    <>
+      <ShortcutInstall apiKey={apiKey} />
+      <Button variant="ghost" className="ml-auto" onClick={onDone}>
+        Done
+      </Button>
+    </>
+  );
+}
+
+export function ShortcutInstall({ apiKey }: { apiKey: string }) {
+  const setup = JSON.stringify({ origin: applicationOrigin(), apiKey });
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   async function copySetup() {
@@ -91,9 +104,6 @@ export function ShortcutInstall({ setup, onDone }: { setup: string; onDone: () =
           Download Context Use icon
         </a>
       </div>
-      <Button variant="ghost" className="ml-auto" onClick={onDone}>
-        Done
-      </Button>
     </div>
   );
 }

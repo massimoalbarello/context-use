@@ -16,7 +16,6 @@ export interface IListApiKeysResult {
     readableId: string;
     name: string;
     createdAt: string;
-    syncKind: "api" | "assets-shortcut";
     revokedAt: string | null;
 }
 

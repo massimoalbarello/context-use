@@ -2,7 +2,6 @@ import { Button } from '@repo/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { ApiSyncBadges } from '../components/syncs/api-sync-badges';
-import { shortcutOrigin } from '../components/syncs/assets-shortcut';
 import { SyncQueryState } from '../components/syncs/query-state';
 import { SyncCredential } from '../components/syncs/sync-credential';
 import {
@@ -15,7 +14,6 @@ import {
   AlertDialogTrigger,
 } from '../components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
-import { applicationOrigin } from '../lib/application-origin';
 import { useRevokeApiKey, useRotateApiKey } from '../lib/hooks/use-api-keys';
 import { type ApiSync, apiKeysQueryOptions } from '../queries/api-keys';
 
@@ -66,8 +64,6 @@ function ApiSyncActions({ sync }: { sync: ApiSync }) {
   const rotate = useRotateApiKey();
   const revoke = useRevokeApiKey();
   const pending = rotate.isPending || revoke.isPending;
-  const shortcut = sync.syncKind === 'assets-shortcut';
-  const canReplace = !shortcut || shortcutOrigin(applicationOrigin()).supported;
   return (
     <section className="grid max-w-xl gap-4">
       <h2 className="font-semibold text-xl">API key</h2>
@@ -75,16 +71,11 @@ function ApiSyncActions({ sync }: { sync: ApiSync }) {
         This key can create and update records and upload assets. If you’ve lost it, replace it to
         get a new one.
       </p>
-      {!canReplace && (
-        <p className="text-sm">
-          Open this dashboard at its HTTPS domain to replace the shortcut key.
-        </p>
-      )}
       <div className="flex flex-wrap gap-2">
         <AlertDialog>
           <AlertDialogTrigger
             render={
-              <Button disabled={pending || !canReplace} variant="outline">
+              <Button disabled={pending} variant="outline">
                 {rotate.isPending ? 'Replacing…' : 'Replace API key'}
               </Button>
             }
@@ -92,11 +83,8 @@ function ApiSyncActions({ sync }: { sync: ApiSync }) {
           <AlertDialogContent>
             <AlertDialogTitle>Replace this API key?</AlertDialogTitle>
             <AlertDialogDescription>
-              The current key will stop working immediately.{' '}
-              {shortcut
-                ? 'Set up the shortcut again with the new setup value.'
-                : 'Update every app or script using this key.'}{' '}
-              The sync name and history will stay the same.
+              The current key will stop working immediately. Update every app, script or shortcut
+              that uses it. The sync name and history will stay the same.
             </AlertDialogDescription>
             <AlertDialogFooter>
               <AlertDialogClose render={<Button variant="outline">Cancel</Button>} />
@@ -167,7 +155,7 @@ function ApiSyncActions({ sync }: { sync: ApiSync }) {
         >
           <DialogContent>
             <DialogTitle className="[overflow-wrap:anywhere]">Set up {sync.name}</DialogTitle>
-            <SyncCredential sync={sync} apiKey={rotate.data.apiKey} onDone={rotate.reset} />
+            <SyncCredential apiKey={rotate.data.apiKey} onDone={rotate.reset} />
           </DialogContent>
         </Dialog>
       )}

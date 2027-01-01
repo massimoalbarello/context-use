@@ -1,23 +1,10 @@
 import { Button } from '@repo/ui/button';
 import { applicationOrigin } from '../../lib/application-origin';
-import type { ApiSync } from '../../queries/api-keys';
 import { CopyableValue } from '../copyable-value';
 import { ShortcutInstall, shortcutOrigin } from './assets-shortcut';
 
-export function SyncCredential({
-  sync,
-  apiKey,
-  onDone,
-}: {
-  sync: ApiSync;
-  apiKey: string;
-  onDone: () => void;
-}) {
+export function SyncCredential({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
   const origin = applicationOrigin();
-  const shortcut = <ShortcutInstall setup={JSON.stringify({ origin, apiKey })} onDone={onDone} />;
-  if (sync.syncKind === 'assets-shortcut') {
-    return shortcut;
-  }
   return (
     <div className="grid min-w-0 gap-5">
       <p className="text-muted-foreground text-sm">
@@ -29,7 +16,9 @@ export function SyncCredential({
       {shortcutOrigin(origin).supported && (
         <details>
           <summary className="cursor-pointer text-sm">Using Apple Shortcuts?</summary>
-          <div className="pt-4">{shortcut}</div>
+          <div className="pt-4">
+            <ShortcutInstall apiKey={apiKey} />
+          </div>
         </details>
       )}
       <Button className="justify-self-end" onClick={onDone}>

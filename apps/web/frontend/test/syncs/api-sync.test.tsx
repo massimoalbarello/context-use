@@ -68,10 +68,9 @@ test('Syncs separates setup from authorized sources and manages one-time credent
           case 'GET /api/api-keys':
             return Response.json({ items });
           case 'POST /api/api-keys': {
-            const { name, syncKind } = await request.json();
+            const { name } = await request.json();
             const key = {
               name,
-              syncKind,
               readableId: 'custom',
               createdAt: TODAY.toISOString(),
               revokedAt: null,
@@ -118,7 +117,7 @@ test('Syncs separates setup from authorized sources and manages one-time credent
     expect(value('Record endpoint')).toBe(`${location.origin}/api/records`);
     expect(value('Asset endpoint')).toBe(`${location.origin}/api/assets`);
     expect(value('API key')).toBe('original-secret');
-    expect(items[0]).toMatchObject({ name: 'Engineering activity', syncKind: 'api' });
+    expect(items[0]?.name).toBe('Engineering activity');
     await user.click(screen.getByRole('button', { name: 'Copy API key' }));
     await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('original-secret'));
     await user.click(screen.getByRole('button', { name: 'I saved the key' }));
@@ -130,6 +129,12 @@ test('Syncs separates setup from authorized sources and manages one-time credent
     await user.click(await screen.findByRole('button', { name: 'Replace key' }));
     await screen.findByLabelText('API key');
     expect(value('API key')).toBe('replacement-secret');
+    await user.click(screen.getByText('Using Apple Shortcuts?'));
+    await user.click(screen.getByRole('button', { name: 'Copy setup value' }));
+    expect(JSON.parse(await navigator.clipboard.readText())).toEqual({
+      origin: location.origin,
+      apiKey: 'replacement-secret',
+    });
     await user.click(screen.getByRole('button', { name: 'I saved the key' }));
     await user.click(screen.getByRole('button', { name: 'Revoke access' }));
     await user.click(await screen.findByRole('button', { name: 'Revoke API key' }));

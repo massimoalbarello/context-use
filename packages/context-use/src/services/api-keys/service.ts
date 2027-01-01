@@ -1,5 +1,5 @@
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
-import { type ApiSync, isUuidV7, normalizeApiKeyName } from '#backend/models/api-keys/model.ts';
+import { isUuidV7, normalizeApiKeyName } from '#backend/models/api-keys/model.ts';
 import { readableIdFrom, readableIdWithSuffix } from '#backend/models/readable-ids/model.ts';
 import type { ApiKeysRepositoryContract } from '#backend/repositories/api-keys/repository.ts';
 
@@ -33,15 +33,7 @@ export class ApiKeysService {
     return actorId === OWNER_USER_ID;
   }
 
-  async create({
-    actorId,
-    name: rawName,
-    syncKind = 'api',
-  }: {
-    actorId: string;
-    name: string;
-    syncKind?: ApiSync['syncKind'];
-  }) {
+  async create({ actorId, name: rawName }: { actorId: string; name: string }) {
     if (!this.isOwner(actorId)) {
       return { state: 'forbidden' as const };
     }
@@ -64,7 +56,6 @@ export class ApiKeysService {
           suffix: sha256(id).slice(0, READABLE_ID_SUFFIX_LENGTH),
         }),
         name,
-        syncKind,
         apiKeySha256: sha256(apiKey),
         createdAt: this.now().toISOString(),
       });

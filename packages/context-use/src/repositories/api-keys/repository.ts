@@ -14,7 +14,6 @@ export interface ApiKeysRepositoryContract {
     ownerId: string;
     readableId: string;
     name: string;
-    syncKind: ApiSync['syncKind'];
     apiKeySha256: string;
     createdAt: string;
   }): Promise<CreateApiKeyResult>;
@@ -36,7 +35,6 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
     ownerId: string;
     readableId: string;
     name: string;
-    syncKind: ApiSync['syncKind'];
     apiKeySha256: string;
     createdAt: string;
   }): Promise<CreateApiKeyResult> {
@@ -53,9 +51,9 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
 
       const inserted = await tx.CreateApiKey`
         insert or ignore into "api_key"
-          ("id", "owner_id", "readable_id", "name", "sync_kind", "api_key_sha256", "created_at")
+          ("id", "owner_id", "readable_id", "name", "api_key_sha256", "created_at")
         values
-          (${input.id}, ${input.ownerId}, ${input.readableId}, ${input.name}, ${input.syncKind},
+          (${input.id}, ${input.ownerId}, ${input.readableId}, ${input.name},
            ${input.apiKeySha256}, ${input.createdAt})
         returning "id"
       `;
@@ -67,7 +65,6 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
         key: {
           readableId: input.readableId,
           name: input.name,
-          syncKind: input.syncKind,
           createdAt: input.createdAt,
           revokedAt: null,
         },
@@ -78,9 +75,8 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
   async list({ ownerId }: { ownerId: string }): Promise<ApiSync[]> {
     return await this.sql.ListApiKeys`
       /* @notNull readableId name createdAt */
-      /* @type syncKind 'api' | 'assets-shortcut' */
       select "readable_id" as "readableId", "name", "created_at" as "createdAt",
-        "sync_kind" as "syncKind", "revoked_at" as "revokedAt"
+        "revoked_at" as "revokedAt"
       from "api_key"
       where "owner_id" = ${ownerId}
       order by ("revoked_at" is null) desc, "created_at" desc, "readable_id"
