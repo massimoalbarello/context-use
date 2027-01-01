@@ -20,6 +20,7 @@ export const clientSessionsPlugin = {
   id: clients.id,
   endpoints: {
     listConnectedClients: clients.endpoints.listConnectedClients,
+    renameClient: clients.endpoints.renameClient,
     disconnectClient: clients.endpoints.disconnectClient,
     electronTransferUser: clients.endpoints.electronTransferUser,
   },

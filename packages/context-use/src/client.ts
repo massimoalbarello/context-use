@@ -30,6 +30,7 @@ export {
   isEmbeddableAssetMedia,
   isVideoAssetMedia,
 } from '#backend/models/assets/presentation.ts';
+export { MAX_CLIENT_NAME_LENGTH } from '#backend/models/client-name.ts';
 export {
   type Collection,
   CollectionKey,
@@ -70,7 +71,6 @@ export {
   parseTemporalCoverage,
   type TemporalCalendarDate,
 } from '#backend/models/knowledge-pages/temporal-coverage.ts';
-export { MAX_MCP_CLIENT_NAME_LENGTH } from '#backend/models/mcp-client-authorizations/model.ts';
 export { publicResourcePath } from '#backend/models/public-resources/paths.ts';
 export {
   PUBLICATION_VISIBILITIES,

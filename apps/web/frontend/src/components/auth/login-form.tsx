@@ -1,6 +1,9 @@
 import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
+import { defaultClientName } from '../../lib/client-name';
+import { submitThenChangeValidation } from '../../lib/form-validation';
 import { useLoginForm } from '../../lib/hooks/use-login-form';
+import { ClientNameField, validateClientName } from '../client-name-form';
 import { Field, FieldError, FieldGroup, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 
@@ -18,8 +21,13 @@ export function LoginForm({
     redirectTo,
   });
   const form = useForm({
-    defaultValues: { setupCode: '' },
-    onSubmit: ({ value }) => submit(setupCodeRequired ? value.setupCode.trim() : undefined),
+    defaultValues: { setupCode: '', clientName: defaultClientName(navigator.userAgent) },
+    validationLogic: submitThenChangeValidation,
+    onSubmit: ({ value }) =>
+      submit({
+        clientName: value.clientName.trim(),
+        setupCode: setupCodeRequired ? value.setupCode.trim() : undefined,
+      }),
   });
   const passkeysSupported =
     window.isSecureContext && typeof window.PublicKeyCredential !== 'undefined';
@@ -32,6 +40,15 @@ export function LoginForm({
         void form.handleSubmit();
       }}
     >
+      <form.Field name="clientName" validators={{ onDynamic: validateClientName }}>
+        {(field) => (
+          <ClientNameField
+            field={field}
+            pending={pending}
+            description="This browser will appear under this name in Settings → Cloud."
+          />
+        )}
+      </form.Field>
       {setupCodeRequired && (
         <form.Field name="setupCode">
           {(field) => (

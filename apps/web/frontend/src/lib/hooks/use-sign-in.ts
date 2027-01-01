@@ -1,15 +1,17 @@
 import { type UseMutationResult, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { sessionQueryOptions } from '../../queries/session';
 import { authClient } from '../auth';
+import { clientNameHeaders } from '../client-name';
 import { passkeyErrorMessage } from '../passkey-error';
 
-export function useSignIn(): UseMutationResult<void, Error, void> {
+export function useSignIn(): UseMutationResult<void, Error, string> {
   const queryClient = useQueryClient();
-  const router = useRouter();
 
   return useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.signIn.passkey();
+    mutationFn: async (name) => {
+      const { error } = await authClient.signIn.passkey({
+        fetchOptions: { headers: clientNameHeaders(name) },
+      });
       if (error) {
         throw new Error(
           passkeyErrorMessage({ error, fallback: 'Could not sign in with your passkey.' }),
@@ -18,7 +20,7 @@ export function useSignIn(): UseMutationResult<void, Error, void> {
     },
     onSuccess: async () => {
       queryClient.clear();
-      await router.invalidate();
+      await queryClient.fetchQuery(sessionQueryOptions);
     },
   });
 }

@@ -158,7 +158,7 @@ async function begin({ event, value }) {
   return state.slice(0, matchLength);
 }
 
-async function confirm({ event, code }) {
+async function confirm({ event, code, name }) {
   trusted(event);
   if (!pairing) {
     throw new Error('Start a new connection.');
@@ -170,7 +170,11 @@ async function confirm({ event, code }) {
     method: 'POST',
     redirect: 'error',
     credentials: 'include',
-    headers: { origin, 'content-type': 'application/json' },
+    headers: {
+      origin,
+      'content-type': 'application/json',
+      'x-context-client-name': encodeURIComponent(name),
+    },
     body: JSON.stringify({ token: code.trim(), state, code_verifier: verifier }),
   });
   if (!response.ok) {
@@ -350,8 +354,8 @@ async function ready({ message, connection }) {
     return begin({ event, value });
   });
   ipc.handle('desktop:confirm', (...args) => {
-    const [event, code] = args;
-    return confirm({ event, code });
+    const [event, { code, name }] = args;
+    return confirm({ event, code, name });
   });
   await main.loadURL(origin + (connection ? '/app/settings/clients' : '/app'));
 }

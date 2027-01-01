@@ -1,4 +1,5 @@
 import { electron } from '@better-auth/electron';
+import type { BetterAuthPlugin } from 'better-auth';
 import {
   APIError,
   createAuthEndpoint,
@@ -6,11 +7,21 @@ import {
   getAuthoritativeSessionFromCtx,
 } from 'better-auth/api';
 import {
+  clientNameSchema,
   connectSchema,
   consumePasskeyChangeApproval,
   disconnectSchema,
+  renameSchema,
   requireOwnerSession,
 } from './passkey-changes.ts';
+
+function connectionName(encoded: string) {
+  try {
+    return clientNameSchema.parse(decodeURIComponent(encoded));
+  } catch {
+    throw new APIError('BAD_REQUEST', { message: 'Invalid client name.' });
+  }
+}
 
 export function clientSessions() {
   // Register only explicit pairing and exchange. The Electron sign-in hooks can
@@ -18,6 +29,30 @@ export function clientSessions() {
   const { electronToken, electronTransferUser } = electron().endpoints;
   return {
     id: 'client-sessions',
+    schema: {
+      session: { fields: { clientName: { type: 'string', required: false, input: false } } },
+    },
+    init() {
+      return {
+        options: {
+          databaseHooks: {
+            session: {
+              create: {
+                before(...args) {
+                  const [session, ctx] = args;
+                  const encoded = ctx?.headers?.get('x-context-client-name');
+                  return Promise.resolve(
+                    encoded == null
+                      ? undefined
+                      : { data: { ...session, clientName: connectionName(encoded) } },
+                  );
+                },
+              },
+            },
+          },
+        },
+      };
+    },
     hooks: {
       before: [
         {
@@ -46,14 +81,46 @@ export function clientSessions() {
           onlyActiveSessions: true,
         });
         return ctx.json(
-          sessions.map(({ id, userAgent, createdAt }) => ({
-            id,
-            userAgent: userAgent ?? null,
-            createdAt,
-            current: id === session.id,
+          sessions.map((client) => ({
+            id: client.id,
+            name:
+              'clientName' in client && typeof client.clientName === 'string'
+                ? client.clientName
+                : null,
+            userAgent: client.userAgent ?? null,
+            createdAt: client.createdAt,
+            current: client.id === session.id,
           })),
         );
       }),
+      renameClient: createAuthEndpoint(
+        '/clients/rename',
+        {
+          method: 'POST',
+          body: renameSchema.omit({ action: true }),
+        },
+        async (ctx) => {
+          const ownerSession = requireOwnerSession(await getAuthoritativeSessionFromCtx(ctx));
+          await consumePasskeyChangeApproval({
+            ctx,
+            ownerSession,
+            change: { action: 'rename', ...ctx.body },
+          });
+          const changed = await ctx.context.adapter.updateMany({
+            model: 'session',
+            where: [
+              { field: 'userId', value: ownerSession.user.id },
+              { field: 'id', value: ctx.body.id },
+              { field: 'expiresAt', operator: 'gt', value: new Date() },
+            ],
+            update: { clientName: ctx.body.name },
+          });
+          if (changed !== 1) {
+            throw new APIError('NOT_FOUND', { message: 'Client not found.' });
+          }
+          return ctx.json({ success: true });
+        },
+      ),
       disconnectClient: createAuthEndpoint(
         '/clients/disconnect',
         {
@@ -82,5 +149,5 @@ export function clientSessions() {
         },
       ),
     },
-  };
+  } satisfies BetterAuthPlugin;
 }

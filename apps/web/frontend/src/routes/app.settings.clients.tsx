@@ -3,11 +3,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Monitor } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { ClientNameForm } from '../components/client-name-form';
 import { CopyableValue } from '../components/copyable-value';
+import { ResourceDetailActions } from '../components/knowledge/resource-detail-actions';
 import { ConnectionForm } from '../components/setup/connection-form';
 import { FieldError } from '../components/ui/field';
+import { defaultClientName } from '../lib/client-name';
 import { desktop } from '../lib/desktop';
-import { authorizeClient, clientsQuery, disconnect } from '../queries/connected-clients';
+import {
+  authorizeClient,
+  type ConnectedClient,
+  clientsQuery,
+  disconnect,
+  renameClient,
+} from '../queries/connected-clients';
 
 export const Route = createFileRoute('/app/settings/clients')({
   validateSearch: (search: Record<string, unknown>) => {
@@ -130,8 +139,8 @@ function ConnectedClients() {
       <h2 className="font-semibold text-xl">Connected clients</h2>
       <p className="text-muted-foreground text-sm">
         To connect a client, open Settings → Cloud in an empty workspace and enter the instance URL
-        above. Verifying your passkey lets you connect or disconnect clients for two minutes in this
-        browser.
+        above. Verifying your passkey lets you connect, rename, or disconnect clients for two
+        minutes in this browser.
       </p>
       <ClientList />
     </section>
@@ -168,36 +177,89 @@ function ClientList() {
     <>
       <div className="divide-y">
         {clients.data.map((client) => (
-          <div key={client.id} className="flex items-center gap-4 py-4">
-            <Monitor className="size-5 shrink-0" aria-hidden="true" />
-            <div className="grid min-w-0 flex-1 gap-1">
-              <strong
-                className="truncate font-medium text-sm"
-                title={client.userAgent ?? undefined}
-              >
-                {client.userAgent?.includes('Electron/')
-                  ? 'Context Use client'
-                  : client.userAgent || 'Browser'}
-              </strong>
-              <span className="text-muted-foreground text-xs">
-                Connected {new Date(client.createdAt).toLocaleString()}
-              </span>
-            </div>
-            {client.current ? (
-              <span className="text-muted-foreground text-sm">This client</span>
-            ) : (
-              <Button
-                variant="outline"
-                disabled={revoke.isPending}
-                onClick={() => revoke.mutate(client.id)}
-              >
-                Disconnect
-              </Button>
-            )}
-          </div>
+          <ClientRow
+            key={client.id}
+            client={client}
+            disconnecting={revoke.isPending}
+            onDisconnect={() => revoke.mutate(client.id)}
+          />
         ))}
       </div>
       {revoke.error && <FieldError>{revoke.error.message}</FieldError>}
     </>
+  );
+}
+
+function ClientRow({
+  client,
+  disconnecting,
+  onDisconnect,
+}: {
+  client: ConnectedClient;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const cache = useQueryClient();
+  const rename = useMutation({
+    mutationFn: renameClient,
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: clientsQuery.queryKey });
+      setEditing(false);
+    },
+  });
+  const name = client.name ?? defaultClientName(client.userAgent);
+  return (
+    <div className="flex items-start gap-4 py-4 sm:items-center">
+      <Monitor className="size-5 shrink-0" aria-hidden="true" />
+      {editing ? (
+        <ClientNameForm
+          className="min-w-0 flex-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+          initialName={name}
+          pending={rename.isPending}
+          error={rename.error}
+          onSubmit={(name) => rename.mutate({ id: client.id, name })}
+        >
+          <ResourceDetailActions
+            mode="edit"
+            resource="client"
+            pending={rename.isPending}
+            onCancel={() => setEditing(false)}
+          />
+        </ClientNameForm>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="grid min-w-0 flex-1 gap-1">
+            <strong className="truncate font-medium text-sm" title={name}>
+              {name}
+            </strong>
+            <span className="text-muted-foreground text-xs">
+              {client.current && (
+                <>
+                  <span>This client</span> ·{' '}
+                </>
+              )}
+              Connected {new Date(client.createdAt).toLocaleString()}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ResourceDetailActions
+              mode="view"
+              resource="client"
+              onEdit={() => {
+                rename.reset();
+                setEditing(true);
+              }}
+            >
+              {!client.current && (
+                <Button variant="outline" size="lg" disabled={disconnecting} onClick={onDisconnect}>
+                  Disconnect
+                </Button>
+              )}
+            </ResourceDetailActions>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

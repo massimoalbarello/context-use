@@ -2,7 +2,10 @@ import { Button } from '@repo/ui/button';
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowUpRight } from 'lucide-react';
+import { desktopClientName } from '../../lib/client-name';
 import type { DesktopBridge } from '../../lib/desktop';
+import { submitThenChangeValidation } from '../../lib/form-validation';
+import { ClientNameField, validateClientName } from '../client-name-form';
 import { CopyableValue } from '../copyable-value';
 import { Field, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
@@ -85,12 +88,15 @@ function ExistingInstance({ bridge }: { bridge: DesktopBridge }) {
 
 export function PairingForm({ bridge, origin }: { bridge: DesktopBridge; origin?: string }) {
   const connect = useMutation({ mutationFn: (address: string) => bridge.connect(address) });
-  const confirm = useMutation({ mutationFn: (code: string) => bridge.confirm(code) });
+  const confirm = useMutation({
+    mutationFn: (input: Parameters<DesktopBridge['confirm']>[0]) => bridge.confirm(input),
+  });
   const form = useForm({
-    defaultValues: { origin: origin ?? '', code: '' },
+    defaultValues: { origin: origin ?? '', code: '', clientName: desktopClientName },
+    validationLogic: submitThenChangeValidation,
     onSubmit: ({ value }) => {
       if (connect.data) {
-        confirm.mutate(value.code);
+        confirm.mutate({ code: value.code, name: value.clientName.trim() });
       } else {
         connect.mutate(value.origin.trim());
       }
@@ -119,6 +125,9 @@ export function PairingForm({ bridge, origin }: { bridge: DesktopBridge; origin?
             />
           </Field>
         )}
+      </form.Field>
+      <form.Field name="clientName" validators={{ onDynamic: validateClientName }}>
+        {(field) => <ClientNameField field={field} pending={confirm.isPending} />}
       </form.Field>
       {connect.data && (
         <>

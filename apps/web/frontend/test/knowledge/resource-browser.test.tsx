@@ -175,7 +175,7 @@ async function renderResourceBrowser({
   });
   client.setQueryData(sessionQueryOptions.queryKey, session);
   client.setQueryData(clientsQuery.queryKey, [
-    { id: session.session.id, createdAt: timestamp, current: true, userAgent: null },
+    { id: session.session.id, createdAt: timestamp, current: true, name: null, userAgent: null },
   ]);
   const profile: KnowledgeProfile = { selfEntity: entity };
   client.setQueryData(profileQueryOptions.queryKey, profile);

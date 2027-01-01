@@ -14,11 +14,13 @@ export function cookies(response: Response) {
 export async function register({
   host,
   setupCode,
+  clientName,
   expected = OK,
   device = testPasskey(cloudUrl.hostname),
 }: {
   host: ContextUse;
   setupCode?: string;
+  clientName?: string;
   expected?: number;
   device?: ReturnType<typeof testPasskey>;
 }) {
@@ -32,6 +34,7 @@ export async function register({
       headers: {
         origin: cloudUrl.origin,
         cookie: cookies(options),
+        ...(clientName ? { 'x-context-client-name': encodeURIComponent(clientName) } : {}),
         ...(setupCode ? { 'x-context-setup-code': setupCode } : {}),
         'content-type': 'application/json',
       },

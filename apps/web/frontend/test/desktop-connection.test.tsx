@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,7 @@ import type { DesktopBridge } from '../src/lib/desktop';
 test('reconnecting offers browser approval for the saved instance without setup or deployment', async () => {
   const client = new QueryClient();
   const user = userEvent.setup();
+  const confirm = mock(() => Promise.resolve());
   const origin = 'https://cloud.example.org';
   const bridge: DesktopBridge = {
     pending: { state: 'reconnecting', origin },
@@ -17,7 +18,7 @@ test('reconnecting offers browser approval for the saved instance without setup 
       expect(address).toBe(origin);
       return Promise.resolve('ABCD1234');
     },
-    confirm: () => Promise.reject(),
+    confirm,
   };
   try {
     render(
@@ -28,9 +29,17 @@ test('reconnecting offers browser approval for the saved instance without setup 
     expect(screen.getByLabelText('Instance URL')).toMatchObject({ readOnly: true, value: origin });
     expect(screen.queryByRole('button', { name: /deploy/i })).toBeNull();
     expect(screen.queryByText(/setup code/i)).toBeNull();
+    const name = screen.getByRole('textbox', { name: 'Client name' });
+    expect(name).toMatchObject({ value: 'Context Use Desktop' });
+    await user.clear(name);
+    await user.type(name, '  Work laptop  ');
     await user.click(screen.getByRole('button', { name: 'Connect in browser' }));
     expect(await screen.findByText('ABCD1234')).toBeTruthy();
-    expect(screen.getByLabelText('One-time code')).toBeTruthy();
+    await user.type(screen.getByLabelText('One-time code'), 'transfer-code');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(confirm).toHaveBeenCalledWith({ code: 'transfer-code', name: 'Work laptop' }),
+    );
   } finally {
     cleanup();
     client.clear();

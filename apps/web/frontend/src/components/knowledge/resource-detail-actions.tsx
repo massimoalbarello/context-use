@@ -1,7 +1,7 @@
 import { Button } from '@repo/ui/button';
 import type { MouseEventHandler, ReactNode } from 'react';
 
-type ResourceName = 'entity' | 'page' | 'asset' | 'OAuth app' | 'passkey';
+type ResourceName = 'entity' | 'page' | 'asset' | 'OAuth app' | 'passkey' | 'client';
 
 type ResourceDetailActionsProps = { resource: ResourceName } & (
   | {
@@ -45,7 +45,9 @@ export function ResourceDetailActions(props: ResourceDetailActionsProps) {
     <>
       {props.publicationActions}
       <Button size="lg" type="button" disabled={props.editDisabled} onClick={props.onEdit}>
-        {props.resource === 'passkey' ? 'Rename' : `Edit ${props.resource}`}
+        {props.resource === 'passkey' || props.resource === 'client'
+          ? 'Rename'
+          : `Edit ${props.resource}`}
       </Button>
       {props.children}
     </>

@@ -4,5 +4,5 @@ contextBridge.exposeInMainWorld('contextDesktop', {
   deploy: () => ipcRenderer.invoke('desktop:deploy'),
   isEmpty: () => ipcRenderer.invoke('desktop:empty'),
   connect: (origin) => ipcRenderer.invoke('desktop:connect', origin),
-  confirm: (code) => ipcRenderer.invoke('desktop:confirm', code),
+  confirm: (input) => ipcRenderer.invoke('desktop:confirm', input),
 });

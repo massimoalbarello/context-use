@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSqliteDatabase } from '#backend/db/client.ts';
 import { createContextUse } from '#backend/main.ts';
+import { MAX_CLIENT_NAME_LENGTH } from '#backend/models/client-name.ts';
 import { cloudUrl, cookies, register } from './support/hosted-owner.ts';
 import { authPages } from './support/locations.ts';
 import { testPasskey } from './support/test-passkey.ts';
@@ -45,7 +46,7 @@ test('an older owner session can list clients and approve client changes without
   const database = await createSqliteDatabase({ dataFolder: dataDirectory });
   resources.defer(() => database.close());
   const device = testPasskey(cloudUrl.hostname);
-  const browser = await register({ host: cloud, device });
+  const browser = await register({ host: cloud, device, clientName: 'Phone' });
   const old = '2020-01-01T00:00:00.000Z';
   await database`update "auth_session" set "createdAt" = ${old}`;
   const bytes = 32;
@@ -61,17 +62,20 @@ test('an older owner session can list clients and approve client changes without
     cookie,
     body,
     grant,
+    clientName,
   }: {
     path: string;
     cookie?: string;
     body: object;
     grant?: string;
+    clientName?: string;
   }) =>
     cloud.app.fetch(
       new Request(new URL(`/api/auth/${path}`, cloudUrl), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
+          ...(clientName ? { 'x-context-client-name': encodeURIComponent(clientName) } : {}),
           ...(grant ? { 'x-passkey-approval': grant } : {}),
           ...(cookie ? { origin: cloudUrl.origin, cookie } : {}),
         },
@@ -90,6 +94,7 @@ test('an older owner session can list clients and approve client changes without
     id: expect.any(String),
     createdAt: old,
     current: true,
+    name: 'Phone',
     userAgent: expect.anything(),
   });
   const path = `electron/transfer-user?${query}`;
@@ -131,7 +136,11 @@ test('an older owner session can list clients and approve client changes without
   expect(approval.status).toBe(OK);
   const { electron_authorization_code: token } = await approval.json();
   const exchange = () =>
-    post({ path: 'electron/token', body: { token, state, code_verifier: verifier } });
+    post({
+      path: 'electron/token',
+      clientName: '  Café 💻  ',
+      body: { token, state, code_verifier: verifier },
+    });
   const desktop = await exchange();
   expect(desktop.status).toBe(OK);
   const cookie = cookies(desktop);
@@ -143,6 +152,21 @@ test('an older owner session can list clients and approve client changes without
   const sessions = await (await get('clients/list')).json();
   expect(sessions).toHaveLength(2);
   const [{ id }] = sessions.filter((client: { current: boolean }) => !client.current);
+  expect(sessions).toContainEqual(expect.objectContaining({ id, name: 'Café 💻' }));
+  const rename = ({ name, grant }: { name: string; grant?: string }) =>
+    post({ path: 'clients/rename', body: { id, name }, cookie: browser, grant });
+  expect((await rename({ name: '   ' })).status).toBe(BAD_REQUEST);
+  expect((await rename({ name: 'x'.repeat(MAX_CLIENT_NAME_LENGTH + 1) })).status).toBe(BAD_REQUEST);
+  expect((await rename({ name: 'Studio' })).status).toBe(FORBIDDEN);
+  const renameRequest = { action: 'rename', id, name: 'Studio' };
+  const { token: renameGrant } = await begin({ cookie: browser, body: renameRequest });
+  expect((await rename({ name: 'Other', grant: renameGrant })).status).toBe(FORBIDDEN);
+  expect(await (await get('clients/list')).json()).toEqual(sessions);
+  expect((await rename({ name: '  Studio  ', grant: renameGrant })).status).toBe(OK);
+  expect((await rename({ name: 'Studio', grant: renameGrant })).status).toBe(FORBIDDEN);
+  expect(await (await get('clients/list')).json()).toContainEqual(
+    expect.objectContaining({ id, name: 'Studio' }),
+  );
   const target = { action: 'disconnect', id };
   const { token: revoke } = await begin({ cookie: browser, body: target });
   expect(revoke).toBeString();
@@ -174,6 +198,8 @@ test('an older owner session can list clients and approve client changes without
   expect((await pages(cookie)).status).toBe(OK);
   expect((await disconnect({ cookie: browser, grant: revoke })).status).toBe(OK);
   expect((await disconnect({ cookie: browser, grant: revoke })).status).toBe(FORBIDDEN);
+  const stale = await begin({ cookie: browser, body: renameRequest });
+  expect((await rename({ name: 'Studio', grant: stale.token })).status).toBe(NOT_FOUND);
   expect(await (await get('clients/list')).json()).toEqual([current]);
   const [authorization] =
     await database`select "id", "expiresAt" from "auth_verification" where "identifier" like 'client-authorization:%'`;
