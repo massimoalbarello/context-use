@@ -1,7 +1,10 @@
+import { buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
+import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { Link } from '@tanstack/react-router';
-import { FileInput, FileText, History, Image, RefreshCw, Table2, Users } from 'lucide-react';
-import { Fragment } from 'react';
+import { Cloud, FileInput, FileText, History, Image, RefreshCw, Table2, Users } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
+import { availableInWorkspace } from '../../lib/desktop';
 import { isNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { KnowledgeSidebarFooter, KnowledgeSidebarHeader } from './knowledge-sidebar-chrome';
@@ -17,6 +20,30 @@ const destinations = [
   { to: '/app/records', label: 'Records', icon: FileInput },
 ] as const;
 
+const row = 'flex items-center gap-3 rounded-xl px-3 py-3 font-medium text-muted-foreground';
+
+function LocalSyncs({ children }: { children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger className={cn(row, 'opacity-60 hover:bg-accent aria-expanded:bg-muted')}>
+        {children}
+        <Cloud className="ml-auto size-4" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent
+        side="right"
+        align="start"
+        aria-label="Syncs"
+        className="grid w-72 gap-3 p-4 text-sm"
+      >
+        <p>Create your own Context Use cloud instance to sync data from your connected accounts.</p>
+        <Link to="/app/settings/clients" className={buttonVariants({ variant: 'outline' })}>
+          Open Cloud settings
+        </Link>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function KnowledgeSidebar({ profile }: { profile: KnowledgeProfile }) {
   const { collapsed, toggleSidebar } = useKnowledgeWorkspace();
   return (
@@ -27,28 +54,46 @@ export function KnowledgeSidebar({ profile }: { profile: KnowledgeProfile }) {
       <KnowledgeSidebarHeader />
       <div className={cn('flex min-h-0 flex-1 flex-col', collapsed && 'hidden')}>
         <nav aria-label="Workspace" className="grid gap-1 px-3 py-2">
-          {destinations.map(({ to, label, icon: Icon }) => (
-            <Fragment key={to}>
-              <Link
-                to={to}
-                search={{}}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 font-medium text-muted-foreground hover:bg-accent hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-sm"
-                activeProps={{
-                  'aria-current': 'page',
-                }}
-                activeOptions={{ includeSearch: false }}
-                onClick={() => {
-                  if (isNarrowWorkspace()) {
-                    toggleSidebar();
-                  }
-                }}
-              >
+          {destinations.map(({ to, label, icon: Icon }) => {
+            const available = availableInWorkspace(to);
+            if (!available && to !== '/app/syncs') {
+              return null;
+            }
+            const content = (
+              <>
                 <Icon className="size-5" aria-hidden="true" />
                 {label}
-              </Link>
-              {to === '/app/syncs' && <hr className="mx-3 my-2 border-border" />}
-            </Fragment>
-          ))}
+              </>
+            );
+            return (
+              <Fragment key={to}>
+                {available ? (
+                  <Link
+                    to={to}
+                    search={{}}
+                    className={cn(
+                      row,
+                      'hover:bg-accent hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-sm',
+                    )}
+                    activeProps={{
+                      'aria-current': 'page',
+                    }}
+                    activeOptions={{ includeSearch: false }}
+                    onClick={() => {
+                      if (isNarrowWorkspace()) {
+                        toggleSidebar();
+                      }
+                    }}
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <LocalSyncs>{content}</LocalSyncs>
+                )}
+                {to === '/app/syncs' && <hr className="mx-3 my-2 border-primary/30 opacity-50" />}
+              </Fragment>
+            );
+          })}
         </nav>
         <div className="flex-1" />
         <KnowledgeSidebarFooter profile={profile} />

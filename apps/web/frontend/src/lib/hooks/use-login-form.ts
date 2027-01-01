@@ -24,7 +24,7 @@ export function useLoginForm({
 
   const submit = (setupCode?: string) => {
     const onSuccess = async () => {
-      await navigate({ href: redirectTo });
+      await navigate({ href: redirectTo, replace: true });
     };
 
     if (isSigningUp) {

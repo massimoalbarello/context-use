@@ -3,6 +3,7 @@ import {
   type PublicationVisibility,
 } from '@context-use/context-use/client';
 import { useId } from 'react';
+import { desktop } from '../../lib/desktop';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
 const LABELS: Record<PublicationVisibility, string> = {
@@ -19,6 +20,9 @@ export function PublicationVisibilityFilter({
   onChange: (value: PublicationVisibility | undefined) => void;
 }) {
   const labelId = useId();
+  if (desktop) {
+    return null;
+  }
   return (
     <div className="grid gap-2">
       <p id={labelId} className="font-medium text-xs">

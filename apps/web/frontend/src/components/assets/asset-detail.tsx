@@ -4,6 +4,7 @@ import { cn } from '@repo/ui/class-names';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { assetTypeLabel, formatAssetSize, isEmbeddableAsset } from '../../lib/asset-presentation';
+import { desktop } from '../../lib/desktop';
 import { useArchiveAsset } from '../../lib/hooks/use-archive-asset';
 import { useAsset } from '../../lib/hooks/use-assets';
 import { usePublicationApproval } from '../../lib/hooks/use-publication-approval';
@@ -335,7 +336,7 @@ function AssetDetailContent({ asset, onArchived }: { asset: Asset; onArchived: (
 
       <AssetPublicationReview approval={approval} />
 
-      {isImage ? (
+      {isImage && !desktop ? (
         <AssetFaces asset={asset}>
           {({ preview, processAction }) => (
             <AssetPreview asset={asset} processAction={processAction}>

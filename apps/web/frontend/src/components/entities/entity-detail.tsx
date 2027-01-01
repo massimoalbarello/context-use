@@ -3,6 +3,7 @@ import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { type UseQueryResult, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { desktop } from '../../lib/desktop';
 import { useArchiveEntity } from '../../lib/hooks/use-archive-entity';
 import { useEntity } from '../../lib/hooks/use-entity';
 import { usePublicationApproval } from '../../lib/hooks/use-publication-approval';
@@ -176,7 +177,9 @@ function EntityDetailContent({ entity, onArchived }: { entity: Entity; onArchive
           query={mentions}
           renderPage={(page) => <KnowledgePageLink page={page} presentation="card" />}
         />
-        {entity.entityType === 'person' && <PersonImages readableId={entity.readableId} />}
+        {!desktop && entity.entityType === 'person' && (
+          <PersonImages readableId={entity.readableId} />
+        )}
       </div>
     </DetailShell>
   );
@@ -288,7 +291,7 @@ function EntityEditing({
         )}
       </EntityIdentityEditor>
       {imageEditing &&
-        (publication.isSuccess ? (
+        (desktop || publication.isSuccess ? (
           <EntityImageEditor
             key={isPublic ? 'public' : 'private'}
             entity={entity}
