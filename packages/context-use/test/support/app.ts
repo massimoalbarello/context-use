@@ -30,6 +30,7 @@ export const unusedApiKeysService: ApiKeyAuthenticationContract & ApiKeysService
   authenticate: unexpectedCall,
   create: unexpectedCall,
   list: unexpectedCall,
+  rotate: unexpectedCall,
   revoke: unexpectedCall,
 };
 

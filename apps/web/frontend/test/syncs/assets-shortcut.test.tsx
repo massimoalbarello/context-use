@@ -9,7 +9,8 @@ import {
 } from '@tanstack/react-router';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AssetsShortcut, ShortcutInstall } from '../../src/components/syncs/assets-shortcut';
+import { AddApiSync } from '../../src/components/syncs/add-api-sync';
+import { ShortcutInstall } from '../../src/components/syncs/assets-shortcut';
 
 afterEach(cleanup);
 
@@ -24,10 +25,15 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
         const request = new Request(...args);
         expect(request.method).toBe('POST');
         expect(new URL(request.url).pathname).toBe('/api/api-keys');
-        const { name } = await request.json();
+        const body = await request.json();
+        expect(body).toEqual({ name: 'Travel photos', changeMessage: expect.any(String) });
+        const { name } = body;
         names.push(name);
         return Response.json(
-          { key: { name, readableId: 'test', createdAt: new Date(), revokedAt: null }, apiKey },
+          {
+            key: { name, readableId: 'test', createdAt: new Date(), revokedAt: null },
+            apiKey,
+          },
           { status: 201 },
         );
       },
@@ -35,7 +41,9 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
     ),
   );
   const router = createRouter({
-    routeTree: createRootRoute({ component: AssetsShortcut }),
+    routeTree: createRootRoute({
+      component: () => <AddApiSync setup="shortcut" onDone={() => {}} />,
+    }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   try {
@@ -46,12 +54,12 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
       </QueryClientProvider>,
     );
     await user.click(await view.findByRole('button', { name: /Context Use Assets/ }));
-    const input = await view.findByLabelText('Key name');
+    const input = await view.findByLabelText('Sync name');
     expect((input as HTMLInputElement).value).toContain('Assets');
     await user.clear(input);
     await user.type(input, 'Travel photos');
     expect(names).toEqual([]);
-    await user.click(view.getByRole('button', { name: 'Create API key' }));
+    await user.click(view.getByRole('button', { name: 'Create sync' }));
     await user.click(await view.findByRole('button', { name: 'Copy setup value' }));
     expect(names).toEqual(['Travel photos']);
     expect(JSON.parse(await navigator.clipboard.readText())).toEqual({
@@ -68,7 +76,7 @@ test('setup creates a dedicated key on demand, copies one value and keeps the do
     await user.click(view.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
     await user.click(view.getByRole('button', { name: /Context Use Assets/ }));
-    expect(((await view.findByLabelText('Key name')) as HTMLInputElement).value).toContain(
+    expect(((await view.findByLabelText('Sync name')) as HTMLInputElement).value).toContain(
       'Assets',
     );
     expect(view.queryByRole('link', { name: 'Download shortcut' })).toBeNull();
@@ -83,14 +91,14 @@ test('clipboard denial allows a manual copy without issuing another key', async 
   const user = userEvent.setup({ document });
   const clipboard = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
   try {
-    const view = render(<ShortcutInstall setup="private value" onDone={() => {}} />);
+    const view = render(<ShortcutInstall apiKey="private value" />);
     expect(view.getByRole('link', { name: 'Download shortcut' }).getAttribute('href')).toBe(
       '/shortcuts/context-use.shortcut',
     );
     expect(view.queryByLabelText('Setup value')).toBeNull();
     await user.click(view.getByRole('button', { name: 'Copy setup value' }));
     expect(((await view.findByLabelText('Setup value')) as HTMLInputElement).value).toBe(
-      'private value',
+      JSON.stringify({ origin: location.origin, apiKey: 'private value' }),
     );
   } finally {
     clipboard.mockRestore();

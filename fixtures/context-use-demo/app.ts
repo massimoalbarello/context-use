@@ -54,7 +54,6 @@ function isWorkspacePath(path: string): boolean {
     path === '/app/syncs' ||
     /^\/app\/syncs\/[a-z][a-z0-9-]{0,63}$/.test(path) ||
     path === '/app/settings' ||
-    path === '/app/settings/api-keys' ||
     path === '/app/settings/faces' ||
     /^\/app\/(?:entities|pages|assets|records)(?:\/[a-z0-9][a-z0-9-]*)?$/.test(path)
   );

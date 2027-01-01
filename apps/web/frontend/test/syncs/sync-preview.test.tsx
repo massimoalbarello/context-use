@@ -7,7 +7,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { cleanup, render, within } from '@testing-library/react';
-import { SyncPreview } from '../../src/routes/app.syncs.index';
+import { SyncPreview } from '../../src/components/syncs/sync-preview';
 import { providerFixture } from './fixture';
 
 afterEach(cleanup);

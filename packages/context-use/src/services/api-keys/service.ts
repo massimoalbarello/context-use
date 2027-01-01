@@ -76,6 +76,22 @@ export class ApiKeysService {
     return { state: 'found' as const, keys: await this.keys.list({ ownerId: actorId }) };
   }
 
+  async rotate({ actorId, readableId }: { actorId: string; readableId: string }) {
+    if (!this.isOwner(actorId)) {
+      return { state: 'forbidden' as const };
+    }
+    const apiKey = this.createUuidV7();
+    if (!isUuidV7(apiKey)) {
+      throw new Error('API key must be a UUIDv7 value');
+    }
+    const rotated = await this.keys.rotate({
+      ownerId: actorId,
+      readableId,
+      apiKeySha256: sha256(apiKey),
+    });
+    return rotated ? { state: 'rotated' as const, apiKey } : { state: 'not_found' as const };
+  }
+
   async revoke({ actorId, readableId }: { actorId: string; readableId: string }) {
     if (!this.isOwner(actorId)) {
       return { state: 'forbidden' as const };
@@ -96,5 +112,5 @@ export class ApiKeysService {
   }
 }
 
-export type ApiKeysServiceContract = Pick<ApiKeysService, 'create' | 'list' | 'revoke'>;
+export type ApiKeysServiceContract = Pick<ApiKeysService, 'create' | 'list' | 'rotate' | 'revoke'>;
 export type ApiKeyAuthenticationContract = Pick<ApiKeysService, 'authenticate'>;

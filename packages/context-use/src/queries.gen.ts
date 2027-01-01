@@ -19,6 +19,11 @@ export interface IListApiKeysResult {
     revokedAt: string | null;
 }
 
+/** Result of query `RotateApiKey`. */
+export interface IRotateApiKeyResult {
+    id: string | null;
+}
+
 /** Result of query `RevokeApiKey`. */
 export interface IRevokeApiKeyResult {
     id: string | null;
@@ -1310,6 +1315,7 @@ export interface Queries {
     FindActiveApiKeyByName: IFindActiveApiKeyByNameResult;
     CreateApiKey: ICreateApiKeyResult;
     ListApiKeys: IListApiKeysResult;
+    RotateApiKey: IRotateApiKeyResult;
     RevokeApiKey: IRevokeApiKeyResult;
     AuthenticateApiKey: IAuthenticateApiKeyResult;
     CreateAsset: ICreateAssetResult;

@@ -62,9 +62,26 @@ export function CollectionListArea({
   );
 }
 
-type Creation =
-  | { createTo: '/app/entities/new' | '/app/pages/new' | '/app/assets/new'; createLabel: string }
-  | { createTo?: never; createLabel?: never };
+type CreateResource = {
+  createTo: '/app/entities/new' | '/app/pages/new' | '/app/assets/new' | '/app/syncs/new';
+  createLabel: string;
+};
+
+export function CreateResourceLink({ createTo, createLabel }: CreateResource) {
+  return (
+    <Link
+      className={cn(buttonVariants({ size: 'default' }), 'shrink-0')}
+      to={createTo}
+      aria-label={createLabel}
+    >
+      <Plus aria-hidden="true" />
+      <span className="hidden sm:inline">{createLabel}</span>
+      <span className="sr-only sm:hidden">{createLabel}</span>
+    </Link>
+  );
+}
+
+type Creation = CreateResource | { createTo?: never; createLabel?: never };
 export function CollectionWorkspace({
   collection,
   title,
@@ -147,17 +164,7 @@ export function CollectionWorkspace({
             toolbar={
               <CollectionToolbar title={title} search={search}>
                 {filters}
-                {createTo && (
-                  <Link
-                    className={cn(buttonVariants({ size: 'default' }), 'shrink-0')}
-                    to={createTo}
-                    aria-label={createLabel}
-                  >
-                    <Plus aria-hidden="true" />
-                    <span className="hidden sm:inline">{createLabel}</span>
-                    <span className="sr-only sm:hidden">{createLabel}</span>
-                  </Link>
-                )}
+                {createTo && <CreateResourceLink createTo={createTo} createLabel={createLabel} />}
               </CollectionToolbar>
             }
           >

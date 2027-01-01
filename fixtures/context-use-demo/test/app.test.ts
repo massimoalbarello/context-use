@@ -314,7 +314,7 @@ test(
           '/app/entities/new',
           '/app/assets/new',
           '/app/settings',
-          '/app/settings/api-keys',
+          '/app/syncs/new',
           '/app/settings/faces',
           '/test.js',
         ]) {

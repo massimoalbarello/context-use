@@ -8,6 +8,7 @@ import {
   apiKeyResponse,
   CreateApiKeyBodySchema,
   CreateApiKeyResponseSchema,
+  RotateApiKeyResponseSchema,
 } from '#backend/routes/api/api-keys/model.ts';
 import { changeMessagePlugin } from '#backend/routes/api/change-message.ts';
 import type { ApiKeysServiceContract } from '#backend/services/api-keys/service.ts';
@@ -52,10 +53,10 @@ export function createApiKeysController({
           return status(StatusMap.Forbidden, { error: 'Forbidden' });
         }
         if (result.state === 'invalid') {
-          return status(StatusMap['Bad Request'], { error: 'Invalid key name' });
+          return status(StatusMap['Bad Request'], { error: 'Invalid sync name' });
         }
         if (result.state === 'name_conflict') {
-          return status(StatusMap.Conflict, { error: 'An active key already uses this name' });
+          return status(StatusMap.Conflict, { error: 'An authorized sync already uses this name' });
         }
         return status(StatusMap.Created, {
           key: apiKeyResponse(result.key),
@@ -70,6 +71,28 @@ export function createApiKeysController({
           [StatusMap.Created]: CreateApiKeyResponseSchema,
           [StatusMap.Conflict]: ErrorResponseSchema,
         },
+      },
+    )
+    .post(
+      '/api-keys/:keyReadableId/rotate',
+      async ({ params, user, status }) => {
+        const result = await apiKeysService.rotate({
+          actorId: user.id,
+          readableId: params.keyReadableId,
+        });
+        if (result.state === 'forbidden') {
+          return status(StatusMap.Forbidden, { error: 'Forbidden' });
+        }
+        if (result.state === 'not_found') {
+          return status(StatusMap['Not Found'], { error: 'API key not found' });
+        }
+        return status(StatusMap.OK, { apiKey: result.apiKey });
+      },
+      {
+        changeMessage: true,
+        detail: { tags: ['API keys'], summary: 'Replace an API key for the same sync' },
+        params: ApiKeyParamsSchema,
+        response: { [StatusMap.OK]: RotateApiKeyResponseSchema },
       },
     )
     .put(

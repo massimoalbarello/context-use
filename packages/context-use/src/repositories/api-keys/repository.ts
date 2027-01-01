@@ -1,10 +1,10 @@
 import { type TypedSQL, withTypes } from '@ilbertt/bun-sqlgen';
 import type { SQL } from 'bun';
-import type { ApiKey, ApiKeyPrincipal } from '#backend/models/api-keys/model.ts';
+import type { ApiKeyPrincipal, ApiSync } from '#backend/models/api-keys/model.ts';
 import type { Queries } from '#backend/queries.gen.ts';
 
 export type CreateApiKeyResult =
-  | { state: 'created'; key: ApiKey }
+  | { state: 'created'; key: ApiSync }
   | { state: 'name_conflict' }
   | { state: 'identity_conflict' };
 
@@ -17,7 +17,8 @@ export interface ApiKeysRepositoryContract {
     apiKeySha256: string;
     createdAt: string;
   }): Promise<CreateApiKeyResult>;
-  list(input: { ownerId: string }): Promise<ApiKey[]>;
+  list(input: { ownerId: string }): Promise<ApiSync[]>;
+  rotate(input: { ownerId: string; readableId: string; apiKeySha256: string }): Promise<boolean>;
   revoke(input: { ownerId: string; readableId: string; revokedAt: string }): Promise<boolean>;
   authenticateApiKeyFingerprint(input: { apiKeySha256: string }): Promise<ApiKeyPrincipal | null>;
 }
@@ -71,7 +72,7 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
     });
   }
 
-  async list({ ownerId }: { ownerId: string }): Promise<ApiKey[]> {
+  async list({ ownerId }: { ownerId: string }): Promise<ApiSync[]> {
     return await this.sql.ListApiKeys`
       /* @notNull readableId name createdAt */
       select "readable_id" as "readableId", "name", "created_at" as "createdAt",
@@ -80,6 +81,24 @@ export class ApiKeysRepository implements ApiKeysRepositoryContract {
       where "owner_id" = ${ownerId}
       order by ("revoked_at" is null) desc, "created_at" desc, "readable_id"
     `;
+  }
+
+  async rotate({
+    ownerId,
+    readableId,
+    apiKeySha256,
+  }: {
+    ownerId: string;
+    readableId: string;
+    apiKeySha256: string;
+  }): Promise<boolean> {
+    const rows = await this.sql.RotateApiKey`
+      update "api_key"
+      set "api_key_sha256" = ${apiKeySha256}
+      where "owner_id" = ${ownerId} and "readable_id" = ${readableId} and "revoked_at" is null
+      returning "id"
+    `;
+    return rows.length > 0;
   }
 
   async revoke({

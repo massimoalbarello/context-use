@@ -10,8 +10,8 @@ import { routeTree } from './routeTree.gen';
 import './styles.css';
 import './components/layout/liquid-glass.css';
 
-function createApplicationRouter() {
-  const queryClient = new QueryClient(
+function createQueryClient() {
+  return new QueryClient(
     desktop
       ? {
           defaultOptions: {
@@ -21,7 +21,9 @@ function createApplicationRouter() {
         }
       : undefined,
   );
+}
 
+function createApplicationRouter(queryClient: QueryClient) {
   return createRouter({
     routeTree,
     context: { queryClient },
@@ -44,9 +46,8 @@ function DesktopTheme() {
   return null;
 }
 
-export function mountDashboard() {
-  const router = createApplicationRouter();
-  const queryClient = router.options.context!.queryClient;
+export function mountDashboard(queryClient = createQueryClient()) {
+  const router = createApplicationRouter(queryClient);
   const rootElement = document.getElementById('app')!;
 
   if (!rootElement.innerHTML) {
