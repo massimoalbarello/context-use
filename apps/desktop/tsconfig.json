@@ -1,5 +1,5 @@
 {
   "extends": "@repo/typescript-config/base.json",
   "compilerOptions": { "lib": ["ESNext", "DOM", "DOM.Iterable"] },
-  "include": ["host.ts", "test", "*.mjs"]
+  "include": ["*.ts", "test", "*.mjs"]
 }

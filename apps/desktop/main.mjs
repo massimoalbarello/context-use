@@ -200,10 +200,10 @@ async function approve({ code, url }) {
 }
 
 async function desktop(connection) {
-  const host = spawn('bun', ['host.ts', directory], {
-    cwd: import.meta.dirname,
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
+  const stdio = ['pipe', 'pipe', 'inherit'];
+  const host = app.isPackaged
+    ? spawn(join(process.resourcesPath, 'context-use-host'), [directory], { cwd: directory, stdio })
+    : spawn('bun', ['host.ts', directory], { cwd: import.meta.dirname, stdio });
   child = host;
   host.on('error', fatal);
   host.on('exit', () => {

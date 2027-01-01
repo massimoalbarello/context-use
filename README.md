@@ -4,6 +4,10 @@
 
   <img src=".github/assets/context-use-logo.gif" alt="Context Use logo illuminated by orbiting warm light" width="720" height="405" />
 
+**Download Context Use Desktop**
+
+[Mac (Apple silicon)](https://github.com/massimoalbarello/context-use/releases/download/desktop-latest/Context-Use-macOS-arm64.zip) · [Mac (Intel)](https://github.com/massimoalbarello/context-use/releases/download/desktop-latest/Context-Use-macOS-x64.zip)
+
 [**View the Steve Jobs demo**](https://demo.context-use.com)
 
 [![Deploy your own](.github/assets/deploy-your-own.svg)](https://app.nibrun.com/deploy?name=context-use&binary=https%3A%2F%2Fgithub.com%2Fmassimoalbarello%2Fcontext-use%2Freleases%2Fdownload%2Fnibrun-latest%2Fcontext-use&port=3000&minimal)

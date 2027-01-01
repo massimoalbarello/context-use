@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "bun --filter @repo/web build:client && bun launch.mjs",
+    "start": "bun run package --launch",
+    "package": "bun --filter @repo/web build:client && bun package.ts",
     "test": "bun test ./test",
     "check:types": "bun run --bun tsc -b"
   },
@@ -14,8 +15,10 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "electron": "45.8.3",
+    "@electron/packager": "20.3.1",
     "@repo/typescript-config": "workspace:*",
+    "electron": "45.8.3",
+    "playwright": "^1.63.0",
     "typescript": "catalog:"
   }
 }
