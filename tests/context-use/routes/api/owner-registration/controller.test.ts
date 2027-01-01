@@ -35,11 +35,6 @@ import {
 } from '../../../../../packages/context-use/test/support/mcp.ts';
 import { createApp } from '../../../support/instance.ts';
 
-const AUTH_MIGRATION = new URL(
-  '../../../../../packages/context-use/src/db/migrations/0000_better_auth_schema.sql',
-  import.meta.url,
-);
-
 function unexpectedCall(): never {
   throw new Error('Unexpected dependency call');
 }
@@ -97,10 +92,7 @@ test('owner registration API exposes only complete registration states', async (
   const database = await createSqliteDatabase({ dataFolder });
 
   try {
-    await runMigrations({
-      db: database,
-      migrations: new Map([['0000_better_auth_schema.sql', Bun.file(AUTH_MIGRATION)]]),
-    });
+    await runMigrations({ db: database });
     const app = createApp({
       publicOwnerId: 'owner-a',
       publicSiteService: unusedPublicSiteService,

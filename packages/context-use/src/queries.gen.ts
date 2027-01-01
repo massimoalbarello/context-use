@@ -928,6 +928,7 @@ export interface IRenameActiveMcpClientAuthorizationResult {
 export interface IReadOwnerRegistrationStateResult {
     ownerExists: number;
     passkeyExists: number;
+    pendingClaim: number;
 }
 
 /** Result of query `FindPublicHomepageId`. */

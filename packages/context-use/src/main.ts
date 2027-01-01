@@ -1,8 +1,19 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  referencedFiles,
+  sanitizeSnapshot,
+  sealSnapshot,
+} from '#backend/repositories/local/snapshot.ts';
 import {
   assertHostedStore,
   openLocalOwner,
+  workspaceEmpty,
 } from '#backend/repositories/owner-registration/local.ts';
 import { localTransport } from '#backend/routes/local.ts';
+import { writeWorkspaceZip } from '#backend/services/local/archive.ts';
+import { workspaceFiles } from '#backend/services/local/files.ts';
 import type { PublicSiteOptions } from './routes/public/discovery-controller.ts';
 
 export { API_PATH } from './lib/api-path.ts';
@@ -13,7 +24,12 @@ export { publicNotFound } from './routes/public/response.ts';
 
 import type { AnyElysia } from 'elysia';
 import { createHeadlessApp } from '#backend/app.ts';
-import { createSqliteDatabase, createSqliteReader } from '#backend/db/client.ts';
+import {
+  copyDatabase,
+  createSqliteDatabase,
+  createSqliteReader,
+  DATABASE_FILE_NAME,
+} from '#backend/db/client.ts';
 import { runMigrations } from '#backend/db/migrate.ts';
 import type { customFaceRecognition } from '#backend/face-recognition/main.ts';
 import { loadAuthSecret } from '#backend/lib/auth/auth-secret.ts';
@@ -119,6 +135,7 @@ type LocalWorkspaceOptions = Pick<
 >;
 type LocalWorkspace = ReturnType<typeof localTransport> & {
   workspaceId: string;
+  isEmpty(): Promise<boolean>;
   close(): Promise<void>;
 };
 
@@ -166,10 +183,19 @@ async function openWorkspace({
     resources.defer(() => database.close());
     await runMigrations({ db: database });
 
-    if (host === 'hosted') {
-      await assertHostedStore(database);
-    }
     const storage = createLocalStorage({ dataFolder: dataDirectory });
+    const imported =
+      host === 'hosted'
+        ? await assertHostedStore({ db: database, setupHash: options.ownerSetupHash })
+        : null;
+    if (imported?.pending) {
+      for await (const _file of workspaceFiles({
+        storage,
+        rows: await referencedFiles(database),
+      })) {
+        // Verify every reference before the first owner can claim the deployed workspace.
+      }
+    }
     const retrievalDatabase = createSqliteReader({ dataFolder: dataDirectory });
     resources.defer(() => retrievalDatabase.close());
     const retrievalRepository = new HypermediaRetrievalRepository({
@@ -273,6 +299,7 @@ async function openWorkspace({
       resources.defer(local.close);
       return {
         workspaceId,
+        isEmpty: () => workspaceEmpty(retrievalDatabase),
         close,
         ...localTransport({
           ...services,
@@ -286,12 +313,20 @@ async function openWorkspace({
     const apiKeysService = new ApiKeysService({
       keys: new ApiKeysRepository(database),
     });
+    const registration = new OwnerRegistrationRepository(database);
     const ownerRegistrationService = new OwnerRegistrationService({
-      registration: new OwnerRegistrationRepository(database),
+      registration,
+      workspaceDigest: imported?.digest,
       setupCodeRequired: options.ownerSetupHash !== undefined,
     });
     const auth = createOwnerAuth(
-      createAuth({ ...authInput, ownerSetupHash: options.ownerSetupHash }),
+      createAuth({
+        ...authInput,
+        ownerSetupHash: options.ownerSetupHash,
+        pendingClaim: imported?.pending
+          ? async () => !!(await registration.state()).pendingClaim
+          : undefined,
+      }),
     );
     const publicResourcesService = new PublicResourcesService({
       resources: new PublicResourcesRepository(database),
@@ -342,5 +377,43 @@ async function openWorkspace({
   } catch (error) {
     await resources.disposeAsync();
     throw error;
+  }
+}
+
+// The local host drains requests and closes the workspace before taking this snapshot.
+export async function createLocalArchive({
+  dataDirectory,
+  setupHash,
+  path,
+}: {
+  dataDirectory: string;
+  setupHash: string;
+  path: string;
+}) {
+  const scratch = await mkdtemp(join(tmpdir(), 'context-use-'));
+  try {
+    const copy = join(scratch, DATABASE_FILE_NAME);
+    copyDatabase({ dataFolder: dataDirectory, copy });
+    const db = await createSqliteDatabase({ dataFolder: scratch, create: false });
+    try {
+      const workspaceId = await sanitizeSnapshot({ db, setupHash });
+      const hash = new Bun.CryptoHasher('sha256');
+      hash.update(setupHash);
+      for await (const chunk of Bun.file(copy).stream()) {
+        hash.update(chunk);
+      }
+      const digest = hash.digest('hex');
+      await sealSnapshot({ db, workspaceId, setupHash, digest });
+      const files = workspaceFiles({
+        storage: createLocalStorage({ dataFolder: dataDirectory }),
+        rows: await referencedFiles(db),
+      });
+      await writeWorkspaceZip({ path, database: Bun.file(copy), name: DATABASE_FILE_NAME, files });
+      return digest;
+    } finally {
+      await db.close();
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
   }
 }

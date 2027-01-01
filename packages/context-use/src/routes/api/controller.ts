@@ -122,7 +122,7 @@ export function createApiController(
   return new Elysia({ prefix: API_PATH })
     .use(createWorkspaceController(input))
     .use(createAuthController({ auth }))
-    .use(createOwnerRegistrationController({ ownerRegistrationService }))
+    .use(createOwnerRegistrationController({ auth, ownerRegistrationService }))
     .use(createPublicSiteController({ auth, publicSiteService }))
     .use(createPublicationsController({ auth, publicationApprovalService }))
     .use(createPagePublicationPreviewController({ auth, ...pagePreview }))
