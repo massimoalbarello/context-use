@@ -1,0 +1,23 @@
+{
+  "name": "@repo/agent",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "4.0.145",
+    "@context-use/context-use": "workspace:*",
+    "ai": "7.1.23",
+    "jose": "6",
+    "zod": "^4.4.3"
+  },
+  "scripts": {
+    "check:types": "bun run --bun tsc -b",
+    "test": "bun test ./test"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
