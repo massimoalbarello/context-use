@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createContextUse } from '#backend/main.ts';
-import { cloudUrl, cookies, register } from './support/desktop.ts';
+import { cloudUrl, cookies, register } from './support/hosted-owner.ts';
 import { authPages } from './support/locations.ts';
 
 const OK = 200;

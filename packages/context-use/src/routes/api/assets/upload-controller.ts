@@ -20,7 +20,7 @@ export function createAssetUploadController({
   assetsService,
 }: {
   auth: Auth;
-  apiKeysService: ApiKeyAuthenticationContract;
+  apiKeysService: ApiKeyAuthenticationContract | null;
   assetsService: AssetsServiceContract;
 }) {
   return new Elysia()
@@ -30,7 +30,7 @@ export function createAssetUploadController({
         const { user } = await requireSession({ auth, request });
         return { uploader: { ownerId: user.id, clientName: null } };
       }
-      const principal = await authenticateApiKey({ request, apiKeysService });
+      const principal = apiKeysService && (await authenticateApiKey({ request, apiKeysService }));
       if (!principal) {
         throw new UnauthorizedError();
       }
