@@ -112,7 +112,7 @@ test(
         '/app/entities/new',
         '/app/assets/new',
         '/app/settings',
-        '/app/settings/api-keys',
+        '/app/syncs/new',
       ]) {
         assert.match(await (await request({ path })).text(), /Read-only demo/);
       }

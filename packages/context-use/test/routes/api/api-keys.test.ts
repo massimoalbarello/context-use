@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Elysia, StatusMap } from 'elysia';
 import type { Auth } from '#backend/lib/auth/better-auth.ts';
 import { OWNER_SYNTHETIC_EMAIL, OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
-import { isUuidV7 } from '#backend/models/api-keys/model.ts';
+import { type ApiSync, isUuidV7 } from '#backend/models/api-keys/model.ts';
 import { ApiKeysRepository } from '#backend/repositories/api-keys/repository.ts';
 import { createApiKeysController } from '#backend/routes/api/api-keys/controller.ts';
 import { ApiKeysService } from '#backend/services/api-keys/service.ts';
@@ -81,13 +81,14 @@ test('API key issuance stores only its hash and revocation removes authorization
       expect(createResponse.status).toBe(StatusMap.Created);
       const created = (await createResponse.json()) as {
         apiKey: string;
-        key: { readableId: string; name: string; createdAt: string; revokedAt: null };
+        key: ApiSync;
       };
       expect(created.apiKey).toBe(API_KEY);
       expect(isUuidV7(created.apiKey)).toBe(true);
       expect(created.key).toEqual({
         readableId: expect.stringMatching(/^engineering-activity-[a-f0-9]{24}$/),
         name: 'Engineering activity',
+        syncKind: 'api',
         createdAt: NOW,
         revokedAt: null,
       });
@@ -137,6 +138,52 @@ test('API key issuance stores only its hash and revocation removes authorization
       expect(await revokedListResponse.json()).toEqual({
         items: [{ ...created.key, revokedAt: NOW }],
       });
+    },
+  });
+});
+
+test('rotating a shortcut replaces only its secret and cannot restore a revoked sync', async () => {
+  await withAuthTestDatabase({
+    run: async (database) => {
+      await database`
+        insert into "auth_user"
+          ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
+        values (${OWNER_USER_ID}, 'Owner', ${OWNER_SYNTHETIC_EMAIL}, 1, ${NOW}, ${NOW})
+      `;
+      const service = new ApiKeysService({ keys: new ApiKeysRepository(database) });
+      const app = new Elysia({ prefix: '/api' }).use(
+        createApiKeysController({ auth: ownerAuth(), apiKeysService: service }),
+      );
+      const post = ({ path, body }: { path: string; body?: object }) =>
+        app.handle(
+          new Request(`http://localhost/api/api-keys${path}`, {
+            method: 'POST',
+            headers: { origin: 'http://localhost', 'content-type': 'application/json' },
+            body: JSON.stringify({ ...body, changeMessage: 'Set up sharing' }),
+          }),
+        );
+      const created = await (
+        await post({ path: '', body: { name: 'Photos', syncKind: 'assets-shortcut' } })
+      ).json();
+      expect(created.key.syncKind).toBe('assets-shortcut');
+      const readableId = created.key.readableId;
+      const principal = await service.authenticate({ apiKey: created.apiKey });
+      expect(principal).toBeTruthy();
+      expect(await service.rotate({ actorId: 'other', readableId })).toEqual({
+        state: 'forbidden',
+      });
+      expect(await service.authenticate({ apiKey: created.apiKey })).toEqual(principal);
+      const path = `/${readableId}/rotate`;
+      const response = await post({ path });
+      expect(response.status).toBe(StatusMap.OK);
+      const { apiKey } = await response.json();
+      expect(await service.authenticate({ apiKey: created.apiKey })).toBeNull();
+      expect(await service.authenticate({ apiKey })).toEqual(principal);
+      const list = await app.handle(new Request('http://localhost/api/api-keys'));
+      expect(await list.json()).toEqual({ items: [created.key] });
+      await service.revoke({ actorId: OWNER_USER_ID, readableId });
+      expect((await post({ path })).status).toBe(StatusMap['Not Found']);
+      expect(await service.authenticate({ apiKey })).toBeNull();
     },
   });
 });

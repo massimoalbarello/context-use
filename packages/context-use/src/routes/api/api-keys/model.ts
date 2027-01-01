@@ -1,10 +1,17 @@
 import { t } from 'elysia';
 import type { OpenAPIV3 } from 'openapi-types';
-import type { ApiKey } from '#backend/models/api-keys/model.ts';
-import { MAX_API_KEY_NAME_LENGTH, UUID_V7_PATTERN } from '#backend/models/api-keys/model.ts';
+import type { ApiSync } from '#backend/models/api-keys/model.ts';
+import {
+  API_SYNC_KINDS,
+  MAX_API_KEY_NAME_LENGTH,
+  UUID_V7_PATTERN,
+} from '#backend/models/api-keys/model.ts';
 import { ReadableIdSchema } from '#backend/routes/api/model.ts';
 
+const SyncKindSchema = t.UnionEnum(API_SYNC_KINDS);
+
 export const ApiKeySchema = t.Object({
+  syncKind: SyncKindSchema,
   readableId: ReadableIdSchema,
   name: t.String({ minLength: 1, maxLength: MAX_API_KEY_NAME_LENGTH }),
   createdAt: t.String(),
@@ -14,20 +21,26 @@ export const ApiKeySchema = t.Object({
 export const ApiKeyListSchema = t.Object({ items: t.Array(ApiKeySchema) });
 
 export const CreateApiKeyBodySchema = t.Object({
+  syncKind: t.Optional(SyncKindSchema),
   name: t.String({ minLength: 1, maxLength: MAX_API_KEY_NAME_LENGTH }),
+});
+
+export const RotateApiKeyResponseSchema = t.Object({
+  apiKey: t.String({ pattern: UUID_V7_PATTERN.source }),
 });
 
 export const CreateApiKeyResponseSchema = t.Object({
   key: ApiKeySchema,
-  apiKey: t.String({ pattern: UUID_V7_PATTERN.source }),
+  ...RotateApiKeyResponseSchema.properties,
 });
 
 export const ApiKeyParamsSchema = t.Object({ keyReadableId: ReadableIdSchema });
 
-export function apiKeyResponse(key: ApiKey) {
+export function apiKeyResponse(key: ApiSync) {
   return {
     readableId: key.readableId,
     name: key.name,
+    syncKind: key.syncKind,
     createdAt: key.createdAt,
     revokedAt: key.revokedAt,
   };

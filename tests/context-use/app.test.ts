@@ -147,6 +147,7 @@ test('createApp uses supplied dependencies without production bootstrap', async 
           : null,
       create: unexpectedCall,
       list: unexpectedCall,
+      rotate: unexpectedCall,
       revoke: unexpectedCall,
     },
     ownerRegistrationService,
@@ -386,7 +387,7 @@ async function expectPublicRouteBoundary(app: ReturnType<typeof createApp>) {
       '/app/assets',
       '/app/entities',
       '/app/pages/example',
-      '/app/settings/api-keys',
+      '/app/syncs/new',
       '/app/mcp/authorize',
       '/public/assets/74075bf0-08db-4c1a-878a-97a1e2bbc405/preview',
     ]) {

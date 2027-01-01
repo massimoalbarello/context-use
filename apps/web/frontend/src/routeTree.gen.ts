@@ -35,7 +35,6 @@ import { Route as AppPagesIdRouteImport } from './routes/app.pages.$id'
 import { Route as AppPagesNewRouteImport } from './routes/app.pages.new'
 import { Route as AppRecordsIndexRouteImport } from './routes/app.records.index'
 import { Route as AppRecordsIdRouteImport } from './routes/app.records.$id'
-import { Route as AppSettingsApiKeysRouteImport } from './routes/app.settings.api-keys'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/app.settings.appearance'
 import { Route as AppSettingsClientsRouteImport } from './routes/app.settings.clients'
 import { Route as AppSettingsFacesRouteImport } from './routes/app.settings.faces'
@@ -45,6 +44,8 @@ import { Route as AppSettingsPluginsRouteImport } from './routes/app.settings.pl
 import { Route as AppSettingsPublicSiteRouteImport } from './routes/app.settings.public-site'
 import { Route as AppSyncsIndexRouteImport } from './routes/app.syncs.index'
 import { Route as AppSyncsProviderIdRouteImport } from './routes/app.syncs.$providerId'
+import { Route as AppSyncsNewRouteImport } from './routes/app.syncs.new'
+import { Route as AppSyncsApiSyncIdRouteImport } from './routes/app.syncs.api.$syncId'
 import { Route as PublicAssetsPublicIdPreviewRouteImport } from './routes/public.assets.$publicId.preview'
 
 const AppRoute = AppRouteImport.update({
@@ -177,11 +178,6 @@ const AppRecordsIdRoute = AppRecordsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppRecordsRoute,
 } as any)
-const AppSettingsApiKeysRoute = AppSettingsApiKeysRouteImport.update({
-  id: '/api-keys',
-  path: '/api-keys',
-  getParentRoute: () => AppSettingsRoute,
-} as any)
 const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -227,6 +223,16 @@ const AppSyncsProviderIdRoute = AppSyncsProviderIdRouteImport.update({
   path: '/$providerId',
   getParentRoute: () => AppSyncsRoute,
 } as any)
+const AppSyncsNewRoute = AppSyncsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppSyncsRoute,
+} as any)
+const AppSyncsApiSyncIdRoute = AppSyncsApiSyncIdRouteImport.update({
+  id: '/api/$syncId',
+  path: '/api/$syncId',
+  getParentRoute: () => AppSyncsRoute,
+} as any)
 const PublicAssetsPublicIdPreviewRoute =
   PublicAssetsPublicIdPreviewRouteImport.update({
     id: '/public/assets/$publicId/preview',
@@ -256,7 +262,6 @@ export interface FileRoutesByFullPath {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
-  '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -265,12 +270,14 @@ export interface FileRoutesByFullPath {
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
+  '/app/syncs/new': typeof AppSyncsNewRoute
   '/app/assets/': typeof AppAssetsIndexRoute
   '/app/collections/': typeof AppCollectionsIndexRoute
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
   '/app/syncs/': typeof AppSyncsIndexRoute
+  '/app/syncs/api/$syncId': typeof AppSyncsApiSyncIdRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -288,7 +295,6 @@ export interface FileRoutesByTo {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
-  '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -297,12 +303,14 @@ export interface FileRoutesByTo {
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
+  '/app/syncs/new': typeof AppSyncsNewRoute
   '/app/assets': typeof AppAssetsIndexRoute
   '/app/collections': typeof AppCollectionsIndexRoute
   '/app/entities': typeof AppEntitiesIndexRoute
   '/app/pages': typeof AppPagesIndexRoute
   '/app/records': typeof AppRecordsIndexRoute
   '/app/syncs': typeof AppSyncsIndexRoute
+  '/app/syncs/api/$syncId': typeof AppSyncsApiSyncIdRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
 export interface FileRoutesById {
@@ -328,7 +336,6 @@ export interface FileRoutesById {
   '/app/pages/$id': typeof AppPagesIdRoute
   '/app/pages/new': typeof AppPagesNewRoute
   '/app/records/$id': typeof AppRecordsIdRoute
-  '/app/settings/api-keys': typeof AppSettingsApiKeysRoute
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
@@ -337,12 +344,14 @@ export interface FileRoutesById {
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
   '/app/syncs/$providerId': typeof AppSyncsProviderIdRoute
+  '/app/syncs/new': typeof AppSyncsNewRoute
   '/app/assets/': typeof AppAssetsIndexRoute
   '/app/collections/': typeof AppCollectionsIndexRoute
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
   '/app/syncs/': typeof AppSyncsIndexRoute
+  '/app/syncs/api/$syncId': typeof AppSyncsApiSyncIdRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
 export interface FileRouteTypes {
@@ -369,7 +378,6 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
-    | '/app/settings/api-keys'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -378,12 +386,14 @@ export interface FileRouteTypes {
     | '/app/settings/plugins'
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
+    | '/app/syncs/new'
     | '/app/assets/'
     | '/app/collections/'
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
     | '/app/syncs/'
+    | '/app/syncs/api/$syncId'
     | '/public/assets/$publicId/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -401,7 +411,6 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
-    | '/app/settings/api-keys'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -410,12 +419,14 @@ export interface FileRouteTypes {
     | '/app/settings/plugins'
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
+    | '/app/syncs/new'
     | '/app/assets'
     | '/app/collections'
     | '/app/entities'
     | '/app/pages'
     | '/app/records'
     | '/app/syncs'
+    | '/app/syncs/api/$syncId'
     | '/public/assets/$publicId/preview'
   id:
     | '__root__'
@@ -440,7 +451,6 @@ export interface FileRouteTypes {
     | '/app/pages/$id'
     | '/app/pages/new'
     | '/app/records/$id'
-    | '/app/settings/api-keys'
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
@@ -449,12 +459,14 @@ export interface FileRouteTypes {
     | '/app/settings/plugins'
     | '/app/settings/public-site'
     | '/app/syncs/$providerId'
+    | '/app/syncs/new'
     | '/app/assets/'
     | '/app/collections/'
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
     | '/app/syncs/'
+    | '/app/syncs/api/$syncId'
     | '/public/assets/$publicId/preview'
   fileRoutesById: FileRoutesById
 }
@@ -647,13 +659,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecordsIdRouteImport
       parentRoute: typeof AppRecordsRoute
     }
-    '/app/settings/api-keys': {
-      id: '/app/settings/api-keys'
-      path: '/api-keys'
-      fullPath: '/app/settings/api-keys'
-      preLoaderRoute: typeof AppSettingsApiKeysRouteImport
-      parentRoute: typeof AppSettingsRoute
-    }
     '/app/settings/appearance': {
       id: '/app/settings/appearance'
       path: '/appearance'
@@ -715,6 +720,20 @@ declare module '@tanstack/react-router' {
       path: '/$providerId'
       fullPath: '/app/syncs/$providerId'
       preLoaderRoute: typeof AppSyncsProviderIdRouteImport
+      parentRoute: typeof AppSyncsRoute
+    }
+    '/app/syncs/new': {
+      id: '/app/syncs/new'
+      path: '/new'
+      fullPath: '/app/syncs/new'
+      preLoaderRoute: typeof AppSyncsNewRouteImport
+      parentRoute: typeof AppSyncsRoute
+    }
+    '/app/syncs/api/$syncId': {
+      id: '/app/syncs/api/$syncId'
+      path: '/api/$syncId'
+      fullPath: '/app/syncs/api/$syncId'
+      preLoaderRoute: typeof AppSyncsApiSyncIdRouteImport
       parentRoute: typeof AppSyncsRoute
     }
     '/public/assets/$publicId/preview': {
@@ -804,7 +823,6 @@ const AppRecordsRouteWithChildren = AppRecordsRoute._addFileChildren(
 )
 
 interface AppSettingsRouteChildren {
-  AppSettingsApiKeysRoute: typeof AppSettingsApiKeysRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsClientsRoute: typeof AppSettingsClientsRoute
   AppSettingsFacesRoute: typeof AppSettingsFacesRoute
@@ -815,7 +833,6 @@ interface AppSettingsRouteChildren {
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
-  AppSettingsApiKeysRoute: AppSettingsApiKeysRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsClientsRoute: AppSettingsClientsRoute,
   AppSettingsFacesRoute: AppSettingsFacesRoute,
@@ -831,12 +848,16 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 
 interface AppSyncsRouteChildren {
   AppSyncsProviderIdRoute: typeof AppSyncsProviderIdRoute
+  AppSyncsNewRoute: typeof AppSyncsNewRoute
   AppSyncsIndexRoute: typeof AppSyncsIndexRoute
+  AppSyncsApiSyncIdRoute: typeof AppSyncsApiSyncIdRoute
 }
 
 const AppSyncsRouteChildren: AppSyncsRouteChildren = {
   AppSyncsProviderIdRoute: AppSyncsProviderIdRoute,
+  AppSyncsNewRoute: AppSyncsNewRoute,
   AppSyncsIndexRoute: AppSyncsIndexRoute,
+  AppSyncsApiSyncIdRoute: AppSyncsApiSyncIdRoute,
 }
 
 const AppSyncsRouteWithChildren = AppSyncsRoute._addFileChildren(

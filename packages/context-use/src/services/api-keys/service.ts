@@ -1,5 +1,5 @@
 import { OWNER_USER_ID } from '#backend/lib/auth/owner-registration.ts';
-import { isUuidV7, normalizeApiKeyName } from '#backend/models/api-keys/model.ts';
+import { type ApiSync, isUuidV7, normalizeApiKeyName } from '#backend/models/api-keys/model.ts';
 import { readableIdFrom, readableIdWithSuffix } from '#backend/models/readable-ids/model.ts';
 import type { ApiKeysRepositoryContract } from '#backend/repositories/api-keys/repository.ts';
 
@@ -33,7 +33,15 @@ export class ApiKeysService {
     return actorId === OWNER_USER_ID;
   }
 
-  async create({ actorId, name: rawName }: { actorId: string; name: string }) {
+  async create({
+    actorId,
+    name: rawName,
+    syncKind = 'api',
+  }: {
+    actorId: string;
+    name: string;
+    syncKind?: ApiSync['syncKind'];
+  }) {
     if (!this.isOwner(actorId)) {
       return { state: 'forbidden' as const };
     }
@@ -56,6 +64,7 @@ export class ApiKeysService {
           suffix: sha256(id).slice(0, READABLE_ID_SUFFIX_LENGTH),
         }),
         name,
+        syncKind,
         apiKeySha256: sha256(apiKey),
         createdAt: this.now().toISOString(),
       });
@@ -74,6 +83,22 @@ export class ApiKeysService {
       return { state: 'forbidden' as const };
     }
     return { state: 'found' as const, keys: await this.keys.list({ ownerId: actorId }) };
+  }
+
+  async rotate({ actorId, readableId }: { actorId: string; readableId: string }) {
+    if (!this.isOwner(actorId)) {
+      return { state: 'forbidden' as const };
+    }
+    const apiKey = this.createUuidV7();
+    if (!isUuidV7(apiKey)) {
+      throw new Error('API key must be a UUIDv7 value');
+    }
+    const rotated = await this.keys.rotate({
+      ownerId: actorId,
+      readableId,
+      apiKeySha256: sha256(apiKey),
+    });
+    return rotated ? { state: 'rotated' as const, apiKey } : { state: 'not_found' as const };
   }
 
   async revoke({ actorId, readableId }: { actorId: string; readableId: string }) {
@@ -96,5 +121,5 @@ export class ApiKeysService {
   }
 }
 
-export type ApiKeysServiceContract = Pick<ApiKeysService, 'create' | 'list' | 'revoke'>;
+export type ApiKeysServiceContract = Pick<ApiKeysService, 'create' | 'list' | 'rotate' | 'revoke'>;
 export type ApiKeyAuthenticationContract = Pick<ApiKeysService, 'authenticate'>;

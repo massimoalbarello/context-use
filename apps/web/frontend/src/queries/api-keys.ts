@@ -5,8 +5,7 @@ import { apiErrorMessage } from '../lib/api-error';
 const apiKeys = api.api['api-keys'];
 
 export type ApiKeyList = NonNullable<Awaited<ReturnType<typeof apiKeys.get>>['data']>;
-export type ApiKey = ApiKeyList['items'][number];
-export type CreatedApiKey = NonNullable<Awaited<ReturnType<typeof apiKeys.post>>['data']>;
+export type ApiSync = ApiKeyList['items'][number];
 
 export const apiKeysQueryKey = ['api-keys'] as const;
 
@@ -21,8 +20,18 @@ export const apiKeysQueryOptions = queryOptions({
   },
 });
 
-export async function createApiKey(input: { name: string }) {
+export async function createApiKey(input: Pick<ApiSync, 'name' | 'syncKind'>) {
   const { data, error } = await apiKeys.post({ ...input, changeMessage: 'Created an API key' });
+  if (error) {
+    throw new Error(apiErrorMessage(error));
+  }
+  return data;
+}
+
+export async function rotateApiKey(input: { keyReadableId: string }) {
+  const { data, error } = await apiKeys(input).rotate.post({
+    changeMessage: 'Replaced a sync API key',
+  });
   if (error) {
     throw new Error(apiErrorMessage(error));
   }

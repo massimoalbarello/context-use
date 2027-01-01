@@ -3,7 +3,10 @@ export const MAX_API_KEY_NAME_LENGTH = 160;
 export const UUID_V7_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
-export type ApiKey = {
+export const API_SYNC_KINDS = ['api', 'assets-shortcut'] as const;
+
+export type ApiSync = {
+  syncKind: (typeof API_SYNC_KINDS)[number];
   readableId: string;
   name: string;
   createdAt: string;

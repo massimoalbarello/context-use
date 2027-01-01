@@ -86,7 +86,7 @@ test(
       for (const path of [
         '/app/pages',
         '/app/pages/example',
-        '/app/settings/api-keys',
+        '/app/syncs/new',
         '/app/mcp/authorize',
         '/app/settings/public-site',
         '/app/settings/unknown',

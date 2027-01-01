@@ -23,7 +23,6 @@ const settings = [
   { to: '/app/settings/passkeys', label: 'Passkeys', icon: KeyRound, local: false },
   { to: '/app/settings/mcp', label: 'MCP', icon: Bot, local: true },
   { to: '/app/settings/plugins', label: 'Plugins', icon: Plug, local: false },
-  { to: '/app/settings/api-keys', label: 'API keys', icon: KeyRound, local: false },
   { to: '/app/settings/faces', label: 'Face recognition', icon: ScanFace, local: false },
 ] as const;
 

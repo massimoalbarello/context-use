@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
+import { createFileRoute } from '@tanstack/react-router';
 import { ProviderDetail, type SyncProviderTab } from '../components/syncs/provider-detail';
 import { SyncQueryState } from '../components/syncs/query-state';
 import {
@@ -47,13 +46,6 @@ function SyncProviderRoute() {
   const provider = query.data?.find((item) => item.id === providerId);
   return (
     <div className="grid gap-7">
-      <Link
-        to="/app/syncs"
-        className="flex w-fit items-center gap-2 text-muted-foreground text-sm hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        All syncs
-      </Link>
       <SyncQueryState query={query} />
       {query.isSuccess && !provider && <p role="alert">This sync provider is not available.</p>}
       {provider && (

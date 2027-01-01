@@ -281,6 +281,7 @@ test('unauthenticated, API key and MCP bearer requests cannot read or begin or c
       id: Bun.randomUUIDv7(),
       ownerId: 'owner-a',
       readableId: 'ingestion',
+      syncKind: 'api',
       name: 'Ingestion',
       apiKeySha256: new Bun.CryptoHasher('sha256').update(apiKey).digest('hex'),
       createdAt: NOW,
