@@ -35,11 +35,11 @@ import { Route as AppPagesIdRouteImport } from './routes/app.pages.$id'
 import { Route as AppPagesNewRouteImport } from './routes/app.pages.new'
 import { Route as AppRecordsIndexRouteImport } from './routes/app.records.index'
 import { Route as AppRecordsIdRouteImport } from './routes/app.records.$id'
-import { Route as AppSettingsIndexRouteImport } from './routes/app.settings.index'
 import { Route as AppSettingsApiKeysRouteImport } from './routes/app.settings.api-keys'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/app.settings.appearance'
 import { Route as AppSettingsClientsRouteImport } from './routes/app.settings.clients'
 import { Route as AppSettingsFacesRouteImport } from './routes/app.settings.faces'
+import { Route as AppSettingsMcpRouteImport } from './routes/app.settings.mcp'
 import { Route as AppSettingsPasskeysRouteImport } from './routes/app.settings.passkeys'
 import { Route as AppSettingsPluginsRouteImport } from './routes/app.settings.plugins'
 import { Route as AppSettingsPublicSiteRouteImport } from './routes/app.settings.public-site'
@@ -177,11 +177,6 @@ const AppRecordsIdRoute = AppRecordsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppRecordsRoute,
 } as any)
-const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppSettingsRoute,
-} as any)
 const AppSettingsApiKeysRoute = AppSettingsApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
@@ -200,6 +195,11 @@ const AppSettingsClientsRoute = AppSettingsClientsRouteImport.update({
 const AppSettingsFacesRoute = AppSettingsFacesRouteImport.update({
   id: '/faces',
   path: '/faces',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsMcpRoute = AppSettingsMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsPasskeysRoute = AppSettingsPasskeysRouteImport.update({
@@ -260,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
+  '/app/settings/mcp': typeof AppSettingsMcpRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
@@ -269,13 +270,13 @@ export interface FileRoutesByFullPath {
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
-  '/app/settings/': typeof AppSettingsIndexRoute
   '/app/syncs/': typeof AppSyncsIndexRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
 export interface FileRoutesByTo {
   '/app/history': typeof AppHistoryRoute
   '/app/login': typeof AppLoginRoute
+  '/app/settings': typeof AppSettingsRouteWithChildren
   '/app/setup': typeof AppSetupRoute
   '/app': typeof AppIndexRoute
   '/app/assets/$id': typeof AppAssetsIdRoute
@@ -291,6 +292,7 @@ export interface FileRoutesByTo {
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
+  '/app/settings/mcp': typeof AppSettingsMcpRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
@@ -300,7 +302,6 @@ export interface FileRoutesByTo {
   '/app/entities': typeof AppEntitiesIndexRoute
   '/app/pages': typeof AppPagesIndexRoute
   '/app/records': typeof AppRecordsIndexRoute
-  '/app/settings': typeof AppSettingsIndexRoute
   '/app/syncs': typeof AppSyncsIndexRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
@@ -331,6 +332,7 @@ export interface FileRoutesById {
   '/app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/app/settings/clients': typeof AppSettingsClientsRoute
   '/app/settings/faces': typeof AppSettingsFacesRoute
+  '/app/settings/mcp': typeof AppSettingsMcpRoute
   '/app/settings/passkeys': typeof AppSettingsPasskeysRoute
   '/app/settings/plugins': typeof AppSettingsPluginsRoute
   '/app/settings/public-site': typeof AppSettingsPublicSiteRoute
@@ -340,7 +342,6 @@ export interface FileRoutesById {
   '/app/entities/': typeof AppEntitiesIndexRoute
   '/app/pages/': typeof AppPagesIndexRoute
   '/app/records/': typeof AppRecordsIndexRoute
-  '/app/settings/': typeof AppSettingsIndexRoute
   '/app/syncs/': typeof AppSyncsIndexRoute
   '/public/assets/$publicId/preview': typeof PublicAssetsPublicIdPreviewRoute
 }
@@ -372,6 +373,7 @@ export interface FileRouteTypes {
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
+    | '/app/settings/mcp'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
     | '/app/settings/public-site'
@@ -381,13 +383,13 @@ export interface FileRouteTypes {
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
-    | '/app/settings/'
     | '/app/syncs/'
     | '/public/assets/$publicId/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/app/history'
     | '/app/login'
+    | '/app/settings'
     | '/app/setup'
     | '/app'
     | '/app/assets/$id'
@@ -403,6 +405,7 @@ export interface FileRouteTypes {
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
+    | '/app/settings/mcp'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
     | '/app/settings/public-site'
@@ -412,7 +415,6 @@ export interface FileRouteTypes {
     | '/app/entities'
     | '/app/pages'
     | '/app/records'
-    | '/app/settings'
     | '/app/syncs'
     | '/public/assets/$publicId/preview'
   id:
@@ -442,6 +444,7 @@ export interface FileRouteTypes {
     | '/app/settings/appearance'
     | '/app/settings/clients'
     | '/app/settings/faces'
+    | '/app/settings/mcp'
     | '/app/settings/passkeys'
     | '/app/settings/plugins'
     | '/app/settings/public-site'
@@ -451,7 +454,6 @@ export interface FileRouteTypes {
     | '/app/entities/'
     | '/app/pages/'
     | '/app/records/'
-    | '/app/settings/'
     | '/app/syncs/'
     | '/public/assets/$publicId/preview'
   fileRoutesById: FileRoutesById
@@ -645,13 +647,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecordsIdRouteImport
       parentRoute: typeof AppRecordsRoute
     }
-    '/app/settings/': {
-      id: '/app/settings/'
-      path: '/'
-      fullPath: '/app/settings/'
-      preLoaderRoute: typeof AppSettingsIndexRouteImport
-      parentRoute: typeof AppSettingsRoute
-    }
     '/app/settings/api-keys': {
       id: '/app/settings/api-keys'
       path: '/api-keys'
@@ -678,6 +673,13 @@ declare module '@tanstack/react-router' {
       path: '/faces'
       fullPath: '/app/settings/faces'
       preLoaderRoute: typeof AppSettingsFacesRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/app/settings/mcp': {
+      id: '/app/settings/mcp'
+      path: '/mcp'
+      fullPath: '/app/settings/mcp'
+      preLoaderRoute: typeof AppSettingsMcpRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/app/settings/passkeys': {
@@ -806,10 +808,10 @@ interface AppSettingsRouteChildren {
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsClientsRoute: typeof AppSettingsClientsRoute
   AppSettingsFacesRoute: typeof AppSettingsFacesRoute
+  AppSettingsMcpRoute: typeof AppSettingsMcpRoute
   AppSettingsPasskeysRoute: typeof AppSettingsPasskeysRoute
   AppSettingsPluginsRoute: typeof AppSettingsPluginsRoute
   AppSettingsPublicSiteRoute: typeof AppSettingsPublicSiteRoute
-  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
@@ -817,10 +819,10 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsClientsRoute: AppSettingsClientsRoute,
   AppSettingsFacesRoute: AppSettingsFacesRoute,
+  AppSettingsMcpRoute: AppSettingsMcpRoute,
   AppSettingsPasskeysRoute: AppSettingsPasskeysRoute,
   AppSettingsPluginsRoute: AppSettingsPluginsRoute,
   AppSettingsPublicSiteRoute: AppSettingsPublicSiteRoute,
-  AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 
 const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(

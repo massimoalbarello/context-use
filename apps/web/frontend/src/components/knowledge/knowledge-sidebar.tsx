@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { Cloud, FileInput, FileText, History, Image, RefreshCw, Table2, Users } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { availableInWorkspace } from '../../lib/desktop';
-import { isNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
+import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { KnowledgeSidebarFooter, KnowledgeSidebarHeader } from './knowledge-sidebar-chrome';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
@@ -22,7 +22,7 @@ const destinations = [
 
 const row = 'flex items-center gap-3 rounded-xl px-3 py-3 font-medium text-muted-foreground';
 
-function LocalSyncs({ children }: { children: ReactNode }) {
+function LocalSyncs({ children, onNavigate }: { children: ReactNode; onNavigate?: () => void }) {
   return (
     <Popover>
       <PopoverTrigger className={cn(row, 'opacity-60 hover:bg-accent aria-expanded:bg-muted')}>
@@ -36,7 +36,11 @@ function LocalSyncs({ children }: { children: ReactNode }) {
         className="grid w-72 gap-3 p-4 text-sm"
       >
         <p>Create your own Context Use cloud instance to sync data from your connected accounts.</p>
-        <Link to="/app/settings/clients" className={buttonVariants({ variant: 'outline' })}>
+        <Link
+          onClick={onNavigate}
+          to="/app/settings/clients"
+          className={buttonVariants({ variant: 'outline' })}
+        >
           Open Cloud settings
         </Link>
       </PopoverContent>
@@ -45,59 +49,64 @@ function LocalSyncs({ children }: { children: ReactNode }) {
 }
 
 export function KnowledgeSidebar({ profile }: { profile: KnowledgeProfile }) {
-  const { collapsed, toggleSidebar } = useKnowledgeWorkspace();
+  const { collapsed } = useKnowledgeWorkspace();
   return (
     <aside
       className={cn('flex min-h-0 flex-col overflow-hidden', collapsed && 'z-40 overflow-visible')}
       data-collapsed={collapsed}
     >
       <KnowledgeSidebarHeader />
-      <div className={cn('flex min-h-0 flex-1 flex-col', collapsed && 'hidden')}>
-        <nav aria-label="Workspace" className="grid gap-1 px-3 py-2">
-          {destinations.map(({ to, label, icon: Icon }) => {
-            const available = availableInWorkspace(to);
-            if (!available && to !== '/app/syncs') {
-              return null;
-            }
-            const content = (
-              <>
-                <Icon className="size-5" aria-hidden="true" />
-                {label}
-              </>
-            );
-            return (
-              <Fragment key={to}>
-                {available ? (
-                  <Link
-                    to={to}
-                    search={{}}
-                    className={cn(
-                      row,
-                      'hover:bg-accent hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-sm',
-                    )}
-                    activeProps={{
-                      'aria-current': 'page',
-                    }}
-                    activeOptions={{ includeSearch: false }}
-                    onClick={() => {
-                      if (isNarrowWorkspace()) {
-                        toggleSidebar();
-                      }
-                    }}
-                  >
-                    {content}
-                  </Link>
-                ) : (
-                  <LocalSyncs>{content}</LocalSyncs>
-                )}
-                {to === '/app/syncs' && <hr className="mx-3 my-2 border-primary/30 opacity-50" />}
-              </Fragment>
-            );
-          })}
-        </nav>
-        <div className="flex-1" />
-        <KnowledgeSidebarFooter profile={profile} />
-      </div>
+      {!collapsed && <KnowledgeMenu profile={profile} />}
     </aside>
+  );
+}
+
+export function KnowledgeMenu({ profile }: { profile: KnowledgeProfile }) {
+  const narrow = useNarrowWorkspace();
+  const { collapsed, toggleSidebar } = useKnowledgeWorkspace();
+  const onNavigate = narrow && !collapsed ? toggleSidebar : undefined;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      <nav aria-label="Workspace" className="grid shrink-0 gap-1 px-3 py-2">
+        {destinations.map(({ to, label, icon: Icon }) => {
+          const available = availableInWorkspace(to);
+          if (!available && to !== '/app/syncs') {
+            return null;
+          }
+          const content = (
+            <>
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+            </>
+          );
+          return (
+            <Fragment key={to}>
+              {available ? (
+                <Link
+                  to={to}
+                  search={{}}
+                  className={cn(
+                    row,
+                    'hover:bg-accent hover:text-foreground data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-sm',
+                  )}
+                  activeProps={{
+                    'aria-current': 'page',
+                  }}
+                  activeOptions={{ includeSearch: false }}
+                  onClick={onNavigate}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <LocalSyncs onNavigate={onNavigate}>{content}</LocalSyncs>
+              )}
+              {to === '/app/syncs' && <hr className="mx-3 my-2 border-primary/30 opacity-50" />}
+            </Fragment>
+          );
+        })}
+      </nav>
+      <div className="flex-1" />
+      <KnowledgeSidebarFooter profile={profile} onNavigate={onNavigate} />
+    </div>
   );
 }

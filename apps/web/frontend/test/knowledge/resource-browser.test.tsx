@@ -5,7 +5,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import type { Session } from '../../src/lib/auth';
 import type { Asset } from '../../src/queries/assets';
+import { clientsQuery } from '../../src/queries/connected-clients';
 import type { EntityDetail } from '../../src/queries/entities';
+import type { McpClientList } from '../../src/queries/mcp-clients';
 import type { KnowledgePage } from '../../src/queries/pages';
 import { type KnowledgeProfile, profileQueryOptions } from '../../src/queries/profile';
 import type { ContextRecord } from '../../src/queries/records';
@@ -172,6 +174,7 @@ async function renderResourceBrowser({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   client.setQueryData(sessionQueryOptions.queryKey, session);
+  client.setQueryData(clientsQuery.queryKey, [session.session]);
   const profile: KnowledgeProfile = { selfEntity: entity };
   client.setQueryData(profileQueryOptions.queryKey, profile);
   const requests: URL[] = [];
@@ -223,6 +226,10 @@ async function renderResourceBrowser({
       );
     }
     const responses: Record<string, unknown> = {
+      '/api/mcp/clients': {
+        items: [],
+        serverUrl: 'https://example.com/mcp',
+      } satisfies McpClientList,
       '/api/hypermedia/search': searchResponse(url),
       '/api/collections': {
         items: [{ ...collection, memberCount: 5 }],
@@ -478,6 +485,59 @@ function mockNarrowWorkspace() {
     dispatchEvent: () => true,
   }));
 }
+
+test('mobile workspace switches between the menu and one full-screen section', async () => {
+  const matchMedia = mockNarrowWorkspace();
+  const app = await renderResourceBrowser({ path: '/app' });
+  try {
+    const user = userEvent.setup();
+    const workspace = () => screen.queryByRole('navigation', { name: 'Workspace' });
+    expect(workspace()).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: 'Pages' }));
+    const search = await screen.findByRole('searchbox', { name: 'Search pages' });
+    expect(workspace()).toBeNull();
+    await user.type(search, 'draft');
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(screen.getByDisplayValue('draft')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await user.click(screen.getByRole('link', { name: 'Entities' }));
+    expect(await screen.findByRole('searchbox', { name: 'Search entities' })).toBeTruthy();
+    expect(workspace()).toBeNull();
+  } finally {
+    app.dispose();
+    matchMedia.mockRestore();
+  }
+});
+
+test('mobile settings opens a menu and lets owners switch sections or return to the workspace menu', async () => {
+  const matchMedia = mockNarrowWorkspace();
+  const app = await renderResourceBrowser();
+  try {
+    const user = userEvent.setup();
+    const follow = async (name: string) => user.click(await screen.findByRole('link', { name }));
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    await follow('Settings');
+    for (const name of ['MCP', 'Cloud', 'Appearance']) {
+      expect(await screen.findByRole('navigation', { name: 'Settings' })).toBeTruthy();
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      await follow(name);
+      expect(await screen.findByRole('heading', { name })).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
+      await follow('Settings');
+    }
+    await follow('Menu');
+    await follow('Pages');
+    expect(await screen.findByRole('searchbox', { name: 'Search pages' })).toBeTruthy();
+  } finally {
+    app.dispose();
+    matchMedia.mockRestore();
+  }
+});
 
 test('narrow screens open expanded detail directly and restore browsing on return', async () => {
   const matchMedia = mockNarrowWorkspace();
@@ -817,6 +877,7 @@ for (const collection of ['pages', 'entities', 'assets'] as const) {
       expect(app.router.state.location.search).toMatchObject({ q: 'launch', resourceId: 'launch' });
       expect(app.router.state.location.href).not.toContain('visibility');
       await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
       await user.click(
         within(screen.getByRole('navigation', { name: 'Workspace' })).getByRole('link', {
           name: 'Records',
