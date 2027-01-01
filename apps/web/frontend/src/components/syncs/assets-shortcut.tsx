@@ -30,6 +30,7 @@ export function AssetsShortcut() {
   return (
     <>
       <button
+        data-slot="card"
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}

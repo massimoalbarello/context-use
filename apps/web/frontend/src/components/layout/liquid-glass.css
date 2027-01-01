@@ -1,0 +1,101 @@
+/* Electron blurs the desktop once behind the window. Only the workspace reveals it. */
+@media (prefers-reduced-transparency: no-preference) and (
+    prefers-contrast: no-preference
+  ) {
+  [data-slot="glass-accessibility-note"] {
+    display: none;
+  }
+
+  [data-liquid-glass] body:has([data-slot="workspace"]) {
+    background: transparent;
+  }
+
+  [data-liquid-glass] [data-slot="workspace"] {
+    --glass-tint: 28%;
+    --glass-highlight: #ffffffa6;
+    --glass-selection: #ffffff80;
+    --glass-surface: #ffffff47;
+    --muted-foreground: color-mix(in srgb, var(--foreground) 78%, transparent);
+    --border: color-mix(in srgb, var(--foreground) 16%, transparent);
+    --muted: color-mix(in srgb, var(--foreground) 8%, transparent);
+    --secondary: color-mix(in srgb, var(--foreground) 14%, transparent);
+    background:
+      linear-gradient(145deg, #ffffff10, transparent 44%),
+      color-mix(in srgb, var(--background) var(--glass-tint), transparent);
+  }
+
+  [data-liquid-glass].dark [data-slot="workspace"] {
+    --glass-tint: 10%;
+    --glass-highlight: #ffffff38;
+    --glass-selection: #ffffff1f;
+    --glass-surface: #ffffff09;
+  }
+
+  [data-liquid-glass] [data-slot="workspace"] > section {
+    background: transparent;
+  }
+
+  [data-liquid-glass] [data-slot="workspace-pane"] {
+    background: color-mix(in srgb, var(--card) 30%, transparent);
+    box-shadow:
+      0 0 0 1px var(--glass-highlight),
+      0 4px 18px #0000000d;
+  }
+
+  [data-liquid-glass]
+    [data-slot="workspace-pane"]:has([data-slot="page-detail"]) {
+    background-color: color-mix(in srgb, var(--card) 55%, transparent);
+  }
+
+  /* Keep the list in place but let only the desktop show through the preview. */
+  [data-liquid-glass] :has(+ [data-slot="resource-preview"]) {
+    mask-image: linear-gradient(
+      to left,
+      transparent calc(var(--preview-width) + 0.75rem),
+      black calc(var(--preview-width) + 4rem)
+    );
+  }
+
+  [data-liquid-glass] [data-route-selected="true"],
+  [data-liquid-glass] [data-slot="resource-preview"] {
+    background:
+      linear-gradient(155deg, #ffffff0f, transparent 55%),
+      color-mix(in srgb, var(--card) 40%, transparent);
+  }
+
+  [data-liquid-glass] [data-slot="resource-preview"] {
+    box-shadow:
+      inset 0 1px var(--glass-highlight),
+      0 8px 24px #0000001a;
+  }
+
+  [data-liquid-glass] [data-slot="workspace"] [data-slot="card"] {
+    background-color: var(--glass-surface);
+    background-image: linear-gradient(155deg, #ffffff0f, transparent);
+    box-shadow:
+      inset 0 1px var(--glass-highlight),
+      0 3px 14px #0000000a;
+  }
+
+  [data-liquid-glass] :where([data-slot="resource-list"] > li > :hover),
+  [data-liquid-glass]
+    [data-slot="workspace"]
+    :is(a, button)[data-slot="card"]:hover,
+  [data-liquid-glass] [data-slot="workspace"] > aside nav :is(a, button):hover {
+    background-color: var(--muted);
+  }
+
+  [data-liquid-glass]
+    [data-slot="workspace"]
+    > aside
+    nav
+    a[data-status="active"] {
+    border-radius: 999px;
+    background:
+      linear-gradient(160deg, #ffffff1a, transparent), var(--glass-selection);
+    box-shadow:
+      inset 0 1px var(--glass-highlight),
+      inset 0 0 0 1px #ffffff1f,
+      0 3px 8px #00000014;
+  }
+}

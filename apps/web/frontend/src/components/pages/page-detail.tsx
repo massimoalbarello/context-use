@@ -304,7 +304,11 @@ function KnowledgePageDetailContent({
   );
 
   return (
-    <DetailShell className={editing ? 'gap-4' : 'gap-0'} data-editing={editing}>
+    <DetailShell
+      data-slot="page-detail"
+      className={editing ? 'gap-4' : 'gap-0'}
+      data-editing={editing}
+    >
       {editing ? (
         <KnowledgePageForm
           markdownInput={(input) => <KnowledgePageMarkdownInput {...input} />}

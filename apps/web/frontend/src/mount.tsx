@@ -3,10 +3,12 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { desktop } from './lib/desktop';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/geist-mono';
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider, useTheme } from 'next-themes';
+import { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { routeTree } from './routeTree.gen';
 import './styles.css';
+import './components/layout/liquid-glass.css';
 
 function createApplicationRouter() {
   const queryClient = new QueryClient(
@@ -34,6 +36,14 @@ declare module '@tanstack/react-router' {
   }
 }
 
+function DesktopTheme() {
+  const { theme = 'system' } = useTheme();
+  useEffect(() => {
+    window.contextAppearance?.setTheme(theme);
+  }, [theme]);
+  return null;
+}
+
 export function mountDashboard() {
   const router = createApplicationRouter();
   const queryClient = router.options.context!.queryClient;
@@ -43,6 +53,7 @@ export function mountDashboard() {
     const root = ReactDOM.createRoot(rootElement);
     root.render(
       <ThemeProvider attribute="class" defaultTheme="system" storageKey="context-use-theme">
+        {window.contextAppearance && <DesktopTheme />}
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
         </QueryClientProvider>

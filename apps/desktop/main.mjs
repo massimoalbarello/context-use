@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { app, BrowserWindow, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme, session, shell } from 'electron';
 import { checkPairingTarget, cloudOrigin, loadConnection } from './connection.mjs';
 import { signInToNibrun } from './login.mjs';
 import metadata from './package.json' with { type: 'json' };
@@ -12,6 +14,8 @@ if (!app.requestSingleInstanceLock()) {
   app.exit();
 }
 const directory = app.getPath('userData');
+const glassPreference = join(directory, 'liquid-glass');
+const glassMaterial = 'fullscreen-ui';
 const icon = join(import.meta.dirname, 'icon.png');
 let child;
 let local;
@@ -43,23 +47,73 @@ const windowStyles = `
   }
 `;
 
-function createWindow({ origin, preferences, callback }) {
+function createWindow({ origin, partition, callback, getPending }) {
+  const supportsGlass = process.platform === 'darwin' && !callback;
+  let glass = supportsGlass && existsSync(glassPreference);
   const window = new BrowserWindow({
     width: 1220,
     height: 835,
     minWidth: 680,
     minHeight: 520,
     icon,
+    backgroundColor: supportsGlass ? '#00000000' : undefined,
+    vibrancy: glass ? glassMaterial : undefined,
+    visualEffectState: supportsGlass ? 'active' : undefined,
     titleBarStyle: 'hidden',
     titleBarOverlay: process.platform !== 'darwin',
     autoHideMenuBar: true,
     webPreferences: {
-      ...preferences,
+      session: partition,
+      preload: getPending || supportsGlass ? join(import.meta.dirname, 'preload.cjs') : undefined,
       nodeIntegration: false,
       sandbox: true,
       contextIsolation: true,
     },
   });
+  const isWorkspace = (event) =>
+    !callback &&
+    event.senderFrame === window.webContents.mainFrame &&
+    URL.parse(event.senderFrame.url)?.origin === origin;
+  window.webContents.ipc.on('desktop:window', (event) => {
+    if (!isWorkspace(event)) {
+      event.returnValue = null;
+      return;
+    }
+    event.returnValue = {
+      local: getPending && window === main ? { pending: getPending() } : undefined,
+      glass: supportsGlass ? glass : undefined,
+    };
+  });
+  if (supportsGlass) {
+    let theme = 'system';
+    window.webContents.ipc.on('desktop:theme', (...args) => {
+      const [event, value] = args;
+      if (!isWorkspace(event) || !['light', 'dark', 'system'].includes(value)) {
+        return;
+      }
+      theme = value;
+      if (glass) {
+        nativeTheme.themeSource = theme;
+      }
+    });
+    window.webContents.ipc.handle('desktop:glass', async (...args) => {
+      const [event, enabled] = args;
+      if (!isWorkspace(event) || typeof enabled !== 'boolean') {
+        throw new Error('Unexpected request');
+      }
+      if (enabled === glass) {
+        return;
+      }
+      if (enabled) {
+        await writeFile(glassPreference, '');
+      } else {
+        await rm(glassPreference, { force: true });
+      }
+      glass = enabled;
+      nativeTheme.themeSource = glass ? theme : 'system';
+      window.setVibrancy(glass ? glassMaterial : null);
+    });
+  }
   window.webContents.on('dom-ready', () => {
     window.webContents.insertCSS(windowStyles).catch((error) => {
       if (!window.isDestroyed()) {
@@ -92,7 +146,6 @@ function createWindow({ origin, preferences, callback }) {
     contents === main?.webContents &&
     details.isMainFrame &&
     URL.parse(details.requestingUrl)?.origin === origin;
-  const partition = window.webContents.session;
   // biome-ignore lint/complexity/useMaxParams: Electron permission callback
   partition.setPermissionCheckHandler((contents, permission, _origin, details) =>
     allowed({ contents, permission, details }),
@@ -104,7 +157,7 @@ function createWindow({ origin, preferences, callback }) {
   return window;
 }
 async function cloud(origin) {
-  const window = createWindow({ origin, preferences: { session: originSession(origin) } });
+  const window = createWindow({ origin, partition: originSession(origin) });
   await window.loadURL(`${origin}/app`);
   for (const previous of BrowserWindow.getAllWindows()) {
     if (previous.webContents.session === local?.session) {
@@ -285,7 +338,7 @@ async function authorize(message) {
   }
   const consent = createWindow({
     origin: local.origin,
-    preferences: { session: local.session },
+    partition: local.session,
     callback: target,
   });
   await consent.loadURL(url.href);
@@ -302,17 +355,23 @@ async function ready({ message, connection }) {
     }
     done({ requestHeaders: details.requestHeaders });
   });
+  let failure;
+  function getPending() {
+    if (!connection) {
+      return null;
+    }
+    if (connection.state === 'connected') {
+      return { state: 'reconnecting', origin: connection.origin };
+    }
+    if (connection.state === 'pairing') {
+      return { state: 'pairing', origin: connection.origin, setupCode: connection.setupCode };
+    }
+    return { state: 'deploying', error: failure };
+  }
   const previous = main;
-  main = createWindow({
-    origin,
-    preferences: {
-      session: partition,
-      preload: join(import.meta.dirname, 'preload.cjs'),
-    },
-  });
+  main = createWindow({ origin, partition, getPending });
   previous?.close();
   const ipc = main.webContents.ipc;
-  let failure;
   ipc.handle('desktop:deploy', async (event) => {
     trusted(event);
     if (connection && connection.state !== 'deploying') {
@@ -329,21 +388,6 @@ async function ready({ message, connection }) {
     }
     connection = await loadConnection(directory);
     await main.loadURL(`${origin}/app/settings/clients`);
-  });
-  ipc.on('desktop:pending', (event) => {
-    if (event.senderFrame !== main?.webContents.mainFrame || !connection) {
-      event.returnValue = null;
-    } else if (connection.state === 'connected') {
-      event.returnValue = { state: 'reconnecting', origin: connection.origin };
-    } else if (connection.state === 'pairing') {
-      event.returnValue = {
-        state: 'pairing',
-        origin: connection.origin,
-        setupCode: connection.setupCode,
-      };
-    } else {
-      event.returnValue = { state: 'deploying', error: failure };
-    }
   });
   ipc.handle('desktop:empty', async (event) => {
     trusted(event);

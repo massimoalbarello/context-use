@@ -13,6 +13,11 @@ export interface DesktopBridge {
 declare global {
   interface Window {
     contextDesktop?: DesktopBridge;
+    contextAppearance?: {
+      setTheme(theme: string): void;
+      isLiquidGlass(): boolean;
+      setLiquidGlass(enabled: boolean): Promise<void>;
+    };
   }
 }
 
