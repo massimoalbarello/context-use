@@ -22,6 +22,8 @@ try {
     await page.getByRole('button', { name: 'Create my profile' }).click();
     await page.getByRole('searchbox', { name: 'Search pages' }).waitFor();
     await page.getByRole('button', { name: 'Open sidebar' }).click();
+    await page.getByRole('link', { name: 'Agent', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue with ChatGPT' }).waitFor();
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('link', { name: 'Appearance' }).click();
     const solid = page.getByRole('button', { name: 'Solid', pressed: true });

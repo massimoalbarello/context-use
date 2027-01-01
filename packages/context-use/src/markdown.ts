@@ -8,4 +8,5 @@ export {
   remarkEmailSignatures,
 } from '#backend/models/markdown/email-signature.ts';
 export { normalizeKnowledgeHeadingId } from '#backend/models/markdown/headings.ts';
+export { markdownLinks } from '#backend/models/markdown/links.ts';
 export { remarkTables } from '#backend/models/markdown/tables.ts';

@@ -9,9 +9,19 @@ import {
   useChildMatches,
   useRouterState,
 } from '@tanstack/react-router';
-import { ArrowLeft, Bot, Cloud, Globe, KeyRound, Paintbrush, Plug, ScanFace } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bot,
+  BotMessageSquare,
+  Cloud,
+  Globe,
+  KeyRound,
+  Paintbrush,
+  Plug,
+  ScanFace,
+} from 'lucide-react';
 import { WorkspaceSplitLayout } from '../components/layout/workspace-split-layout';
-import { desktop } from '../lib/desktop';
+import { desktop, hasDesktopAgent } from '../lib/desktop';
 import { useNarrowWorkspace } from '../lib/hooks/use-narrow-workspace';
 import { MAIN_KNOWLEDGE_PATH } from '../lib/knowledge-navigation';
 
@@ -21,6 +31,7 @@ const settings = [
   { to: cloudPath, label: 'Cloud', icon: Cloud, local: true },
   { to: '/app/settings/public-site', label: 'Public site', icon: Globe, local: false },
   { to: '/app/settings/passkeys', label: 'Passkeys', icon: KeyRound, local: false },
+  { to: '/app/settings/agent', label: 'Agent', icon: BotMessageSquare, local: true },
   { to: '/app/settings/mcp', label: 'MCP', icon: Bot, local: true },
   { to: '/app/settings/plugins', label: 'Plugins', icon: Plug, local: false },
   { to: '/app/settings/faces', label: 'Face recognition', icon: ScanFace, local: false },
@@ -95,6 +106,9 @@ function SettingsMenu({ narrow }: { narrow: boolean }) {
       </div>
       <nav aria-label="Settings" className="grid gap-1 text-muted-foreground">
         {settings.map(({ to, label, icon: Icon, local }) => {
+          if (to === '/app/settings/agent' && !hasDesktopAgent()) {
+            return null;
+          }
           if (desktop && !local) {
             return (
               <Button
