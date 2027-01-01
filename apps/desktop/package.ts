@@ -80,6 +80,9 @@ if (!folder) {
 }
 
 const bundle = join(folder, `${productName}.app`);
+for (const notice of ['LICENSE', 'LICENSES.chromium.html']) {
+  await copyFile(join(folder, notice), join(bundle, 'Contents/Resources', notice));
+}
 await $`codesign --force --deep --sign - ${bundle}`;
 await $`codesign --verify --deep --strict ${bundle}`;
 const executable = join(bundle, 'Contents/MacOS', productName);
@@ -88,5 +91,5 @@ if (launch) {
 } else {
   await $`node verify-package.mjs ${executable}`;
   const archive = join(output, `Context-Use-macOS-${process.arch}.zip`);
-  await $`ditto -c -k --sequesterRsrc ${folder} ${archive}`;
+  await $`ditto -c -k --sequesterRsrc --keepParent ${bundle} ${archive}`;
 }
