@@ -4,7 +4,7 @@ import { ClientList } from '../components/mcp/client-list';
 import { McpServerUrl } from '../components/mcp/mcp-server-url';
 import { mcpClientsQueryOptions } from '../queries/mcp-clients';
 
-export const Route = createFileRoute('/app/settings/')({
+export const Route = createFileRoute('/app/settings/mcp')({
   loader: ({ context }) => context.queryClient.ensureQueryData(mcpClientsQueryOptions),
   component: McpSettingsRoute,
 });

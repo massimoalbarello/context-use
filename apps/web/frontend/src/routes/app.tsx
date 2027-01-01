@@ -101,7 +101,7 @@ function NotFoundRoute() {
           {profile ? (
             <Link
               className={buttonVariants({ size: 'lg', className: 'mt-7' })}
-              to={MAIN_KNOWLEDGE_PATH}
+              to="/app/pages"
               replace
             >
               Back to Pages

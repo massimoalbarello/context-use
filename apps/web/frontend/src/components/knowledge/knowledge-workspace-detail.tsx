@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react';
+import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
+import { useKnowledgeWorkspace } from './knowledge-workspace';
 
 export function KnowledgeWorkspaceDetail({ children }: { children: ReactNode }) {
+  const narrow = useNarrowWorkspace();
+  const { collapsed } = useKnowledgeWorkspace();
   return (
-    <section className="flex min-h-0 min-w-0 flex-col overflow-clip overscroll-none p-2 md:p-3">
-      <div className="flex min-h-0 flex-1 flex-col overflow-clip rounded-2xl bg-card">
+    <section
+      hidden={narrow && !collapsed}
+      className="flex min-h-0 min-w-0 flex-col overflow-clip overscroll-none md:p-3"
+    >
+      <div className="flex min-h-0 flex-1 flex-col overflow-clip bg-card md:rounded-2xl">
         {children}
       </div>
     </section>

@@ -17,7 +17,7 @@ export function KnowledgeSidebarHeader() {
       className={cn(
         'flex shrink-0 items-center justify-between gap-3',
         collapsed
-          ? 'absolute top-6.5 left-6 items-center justify-center md:top-7.5 md:left-7'
+          ? 'absolute top-4.5 left-3 items-center justify-center sm:left-5 md:top-7.5 md:left-7'
           : 'px-3 pt-6.5 pb-4.5 md:pt-7.5',
       )}
     >
@@ -37,11 +37,18 @@ export function KnowledgeSidebarHeader() {
   );
 }
 
-export function KnowledgeSidebarFooter({ profile }: { profile: KnowledgeProfile }) {
+export function KnowledgeSidebarFooter({
+  profile,
+  onNavigate,
+}: {
+  profile: KnowledgeProfile;
+  onNavigate?: () => void;
+}) {
   return (
     <footer className="flex shrink-0 items-center gap-2 px-3 py-3">
       <Link
         className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 hover:bg-card"
+        onClick={onNavigate}
         to="/app/entities/$id"
         params={{ id: profile.selfEntity.readableId }}
       >
@@ -53,6 +60,7 @@ export function KnowledgeSidebarFooter({ profile }: { profile: KnowledgeProfile 
       </Link>
       <Link
         className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+        onClick={onNavigate}
         to="/app/settings"
         aria-label="Settings"
         title="Settings"
