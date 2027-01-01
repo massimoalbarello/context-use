@@ -69,7 +69,9 @@
       0 8px 24px #0000001a;
   }
 
-  [data-liquid-glass] [data-slot="workspace"] [data-slot="card"] {
+  [data-liquid-glass]
+    [data-slot="workspace"]
+    :is([data-slot="card"], [data-slot="agent-composer"]) {
     background-color: var(--glass-surface);
     background-image: linear-gradient(155deg, #ffffff0f, transparent);
     box-shadow:
