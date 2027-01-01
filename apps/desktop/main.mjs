@@ -1,0 +1,357 @@
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { app, BrowserWindow, dialog, session, shell } from 'electron';
+import { checkPairingTarget, cloudOrigin, loadConnection } from './connection.mjs';
+import { signInToNibrun } from './login.mjs';
+import metadata from './package.json' with { type: 'json' };
+
+app.setName(metadata.productName);
+if (!app.requestSingleInstanceLock()) {
+  app.exit();
+}
+const directory = app.getPath('userData');
+const icon = join(import.meta.dirname, 'icon.png');
+let child;
+let local;
+let pairing;
+let sequence = 0;
+const requests = new Map();
+function askHost(command) {
+  const id = ++sequence;
+  const { promise, resolve, reject } = Promise.withResolvers();
+  requests.set(id, { resolve, reject });
+  child.stdin.write(`${JSON.stringify({ ...command, id })}\n`);
+  return promise;
+}
+let main;
+let quitting = false;
+const originSession = (origin) =>
+  session.fromPartition(`persist:cloud-${createHash('sha256').update(origin).digest('hex')}`);
+
+// macOS places the traffic lights in the dashboard's existing top margin.
+// Other platforms report the space needed for their window controls.
+const windowStyles = `
+  #app > .h-dvh { padding-top: env(titlebar-area-height, 0px); }
+  #app::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(titlebar-area-height, 20px);
+    app-region: drag;
+  }
+`;
+
+function createWindow({ origin, preferences, callback }) {
+  const window = new BrowserWindow({
+    width: 1220,
+    height: 835,
+    minWidth: 680,
+    minHeight: 520,
+    icon,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: process.platform !== 'darwin',
+    autoHideMenuBar: true,
+    webPreferences: {
+      ...preferences,
+      nodeIntegration: false,
+      sandbox: true,
+      contextIsolation: true,
+    },
+  });
+  window.webContents.on('dom-ready', () => {
+    window.webContents.insertCSS(windowStyles).catch((error) => {
+      if (!window.isDestroyed()) {
+        console.error(error.message);
+      }
+    });
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (new URL(url).protocol === 'https:') {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+  const protect = (event) => {
+    const target = new URL(event.url);
+    if (target.origin === origin) {
+      return;
+    }
+    event.preventDefault();
+    if (callback && target.origin === callback.origin && target.pathname === callback.pathname) {
+      void shell.openExternal(target.href);
+      window.close();
+    }
+  };
+  window.webContents.on('will-navigate', protect);
+  window.webContents.on('will-redirect', protect);
+  // The agent consent window shares the local session with the dashboard.
+  const allowed = ({ contents, permission, details }) =>
+    permission === 'clipboard-sanitized-write' &&
+    contents === main?.webContents &&
+    details.isMainFrame &&
+    URL.parse(details.requestingUrl)?.origin === origin;
+  const partition = window.webContents.session;
+  // biome-ignore lint/complexity/useMaxParams: Electron permission callback
+  partition.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    allowed({ contents, permission, details }),
+  );
+  // biome-ignore lint/complexity/useMaxParams: Electron permission callback
+  partition.setPermissionRequestHandler((contents, permission, done, details) =>
+    done(allowed({ contents, permission, details })),
+  );
+  return window;
+}
+async function cloud(origin) {
+  const window = createWindow({ origin, preferences: { session: originSession(origin) } });
+  await window.loadURL(`${origin}/app`);
+  for (const previous of BrowserWindow.getAllWindows()) {
+    if (previous.webContents.session === local?.session) {
+      previous.close();
+    }
+  }
+  main = window;
+  child?.stdin.end();
+  child = undefined;
+  // Passkeys belong in the system browser, including after a session is revoked.
+  const reconnect = () => {
+    if (main !== window || child || quitting) {
+      return;
+    }
+    const url = new URL(window.webContents.getURL());
+    if (url.origin === origin && url.pathname === '/app/login') {
+      void desktop({ state: 'connected', origin }).catch(fatal);
+    }
+  };
+  window.webContents.on('did-navigate-in-page', reconnect);
+  window.webContents.on('did-navigate', reconnect);
+  reconnect();
+}
+function trusted(event) {
+  if (
+    event.senderFrame !== main?.webContents.mainFrame ||
+    new URL(event.senderFrame.url).origin !== local.origin
+  ) {
+    throw new Error('Unexpected request');
+  }
+}
+async function begin({ event, value }) {
+  trusted(event);
+  const origin = cloudOrigin(value);
+  const connection = await loadConnection(directory);
+  checkPairingTarget({ connection, origin });
+  if (!connection && !(await askHost({ type: 'empty' })).empty) {
+    throw new Error('Only an empty workspace can connect to an existing instance.');
+  }
+  const bytes = 32;
+  const matchLength = 8;
+  const verifier = randomBytes(bytes).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const state = randomBytes(bytes).toString('base64url');
+  pairing = { origin, verifier, state };
+  const page = new URL('/app/settings/clients', origin);
+  page.searchParams.set('challenge', challenge);
+  page.searchParams.set('state', state);
+  page.searchParams.set('requestedAt', String(Date.now()));
+  await shell.openExternal(page.href);
+  return state.slice(0, matchLength);
+}
+
+async function confirm({ event, code }) {
+  trusted(event);
+  if (!pairing) {
+    throw new Error('Start a new connection.');
+  }
+  const { origin, verifier, state } = pairing;
+  pairing = undefined;
+  const network = originSession(origin);
+  const response = await network.fetch(`${origin}/api/auth/electron/token`, {
+    method: 'POST',
+    redirect: 'error',
+    credentials: 'include',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ token: code.trim(), state, code_verifier: verifier }),
+  });
+  if (!response.ok) {
+    throw new Error('Invalid or expired code. Start the connection again.');
+  }
+  const cookies = await network.cookies.get({ url: origin });
+  const authCookie = cookies.find((cookie) => cookie.name === '__Secure-better-auth.session_token');
+  if (!authCookie) {
+    throw new Error('Could not establish a cloud session.');
+  }
+  await askHost({ type: 'pair', origin, cookie: `${authCookie.name}=${authCookie.value}` });
+  await cloud(origin);
+}
+
+async function approve({ code, url }) {
+  const choice = await dialog.showMessageBox(main, {
+    message: 'Move this workspace to the cloud?',
+    detail: `Confirm ${code} in your browser. Your private pages, revisions and files will be uploaded to your own Context Use cloud instance. Local editing will pause until setup finishes.`,
+    buttons: ['Cancel', 'Sign in with browser'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (choice.response !== 1) {
+    throw new Error('Deployment cancelled.');
+  }
+  await shell.openExternal(url);
+}
+
+async function desktop(connection) {
+  const host = spawn('bun', ['host.ts', directory], {
+    cwd: import.meta.dirname,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  child = host;
+  host.on('error', fatal);
+  host.on('exit', () => {
+    if (!quitting && child === host) {
+      fatal(
+        new Error(
+          local
+            ? 'Local workspace stopped.'
+            : 'Could not start the local workspace. Check port 38767.',
+        ),
+      );
+    }
+  });
+  for await (const line of createInterface({ input: host.stdout })) {
+    if (!line.startsWith('desktop:')) {
+      continue;
+    }
+    const message = JSON.parse(line.slice('desktop:'.length));
+    if (message.type === 'ready') {
+      await ready({ message, connection });
+    }
+    if (message.type === 'authorize' && local && !requests.size) {
+      void authorize(message).catch((error) => console.error(error.message));
+    }
+    const pending = requests.get(message.id);
+    if (pending) {
+      requests.delete(message.id);
+      if (message.error) {
+        pending.reject(new Error(message.error));
+      } else {
+        pending.resolve(message);
+      }
+    }
+  }
+}
+
+function fatal(error) {
+  if (quitting) {
+    return;
+  }
+  dialog.showErrorBox('Context Use', error.message);
+  app.quit();
+}
+app.on('second-instance', () => main?.focus());
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  quitting = true;
+  child?.stdin.end();
+  child = undefined;
+});
+app
+  .whenReady()
+  .then(async () => {
+    app.dock?.setIcon(icon);
+    const connection = await loadConnection(directory);
+    if (connection?.state === 'connected') {
+      return cloud(connection.origin);
+    }
+    return desktop(connection);
+  })
+  .catch(fatal);
+
+async function authorize(message) {
+  const url = new URL(message.url);
+  const redirect = url.searchParams.get('redirect_uri');
+  if (!redirect || url.origin !== local.origin) {
+    return;
+  }
+  const target = URL.parse(redirect);
+  if (
+    target?.protocol !== 'http:' ||
+    !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+  ) {
+    return;
+  }
+  const consent = createWindow({
+    origin: local.origin,
+    preferences: { session: local.session },
+    callback: target,
+  });
+  await consent.loadURL(url.href);
+}
+
+async function ready({ message, connection }) {
+  const { origin, secret } = message;
+  const partition = session.fromPartition('desktop');
+  local = { origin, session: partition };
+  // biome-ignore lint/complexity/useMaxParams: Electron request callback
+  partition.webRequest.onBeforeSendHeaders((details, done) => {
+    if (new URL(details.url).origin === origin) {
+      details.requestHeaders['x-context-desktop'] = secret;
+    }
+    done({ requestHeaders: details.requestHeaders });
+  });
+  const previous = main;
+  main = createWindow({
+    origin,
+    preferences: {
+      session: partition,
+      preload: join(import.meta.dirname, 'preload.cjs'),
+    },
+  });
+  previous?.close();
+  const ipc = main.webContents.ipc;
+  let failure;
+  ipc.handle('desktop:deploy', async (event) => {
+    trusted(event);
+    if (connection && connection.state !== 'deploying') {
+      throw new Error('Finish connecting to your cloud instance.');
+    }
+    const token = await signInToNibrun(approve);
+    try {
+      await askHost({ type: 'deploy', token });
+    } catch (error) {
+      if (connection || !(await loadConnection(directory))) {
+        throw error;
+      }
+      failure = error.message;
+    }
+    connection = await loadConnection(directory);
+    await main.loadURL(`${origin}/app/settings/clients`);
+  });
+  ipc.on('desktop:pending', (event) => {
+    if (event.senderFrame !== main?.webContents.mainFrame || !connection) {
+      event.returnValue = null;
+    } else if (connection.state === 'connected') {
+      event.returnValue = { state: 'reconnecting', origin: connection.origin };
+    } else if (connection.state === 'pairing') {
+      event.returnValue = {
+        state: 'pairing',
+        origin: connection.origin,
+        setupCode: connection.setupCode,
+      };
+    } else {
+      event.returnValue = { state: 'deploying', error: failure };
+    }
+  });
+  ipc.handle('desktop:empty', async (event) => {
+    trusted(event);
+    return (await askHost({ type: 'empty' })).empty;
+  });
+  ipc.handle('desktop:connect', (...args) => {
+    const [event, value] = args;
+    return begin({ event, value });
+  });
+  ipc.handle('desktop:confirm', (...args) => {
+    const [event, code] = args;
+    return confirm({ event, code });
+  });
+  await main.loadURL(origin + (connection ? '/app/settings/clients' : '/app'));
+}

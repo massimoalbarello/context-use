@@ -1,0 +1,21 @@
+{
+  "name": "@repo/desktop",
+  "productName": "Context Use",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun --filter @repo/web build:client && bun launch.mjs",
+    "test": "bun test ./test",
+    "check:types": "bun run --bun tsc -b"
+  },
+  "dependencies": {
+    "@context-use/context-use": "workspace:*",
+    "better-auth": "1.7.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "@repo/typescript-config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
