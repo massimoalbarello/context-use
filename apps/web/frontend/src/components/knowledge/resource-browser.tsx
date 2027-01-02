@@ -15,13 +15,7 @@ function focusExpandedResource(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-export function ExpandedResource({
-  children,
-  onBack,
-}: {
-  children: ReactNode;
-  onBack: () => void;
-}) {
+export function ExpandedResource({ children }: { children: ReactNode }) {
   return (
     <section
       className="absolute inset-0 flex min-h-0 flex-col overflow-clip"
@@ -29,7 +23,7 @@ export function ExpandedResource({
       tabIndex={-1}
       ref={focusExpandedResource}
     >
-      <KnowledgeWorkspaceHeader onFallback={onBack} />
+      <KnowledgeWorkspaceHeader />
       <ResourceScrollArea>{children}</ResourceScrollArea>
     </section>
   );
@@ -91,18 +85,6 @@ export function ResourceBrowser({
       }),
     );
   }
-  function backToBrowsing() {
-    if (narrow) {
-      close();
-      return;
-    }
-    void navigate({
-      search: (previous) => ({ ...previous, expanded: undefined }),
-      replace: true,
-      hash: '',
-      resetScroll: false,
-    });
-  }
   function changeView({
     view,
     hash,
@@ -129,10 +111,7 @@ export function ResourceBrowser({
           </div>
           {selection &&
             (expanded ? (
-              <ExpandedResource
-                key={`${selection.kind}:${selection.readableId}`}
-                onBack={backToBrowsing}
-              >
+              <ExpandedResource key={`${selection.kind}:${selection.readableId}`}>
                 {selection.kind === 'entity' && (
                   <EntityDetail id={selection.readableId} onArchived={close} />
                 )}

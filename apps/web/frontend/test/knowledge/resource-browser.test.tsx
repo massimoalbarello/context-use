@@ -1015,7 +1015,7 @@ test('mobile workspace switches between the menu and one full-screen section', a
   }
 });
 
-test('mobile settings opens a menu and lets owners switch sections or return to the workspace menu', async () => {
+test('mobile settings Back retraces sections, the settings menu and the originating tab', async () => {
   const matchMedia = mockNarrowWorkspace();
   const app = await renderResourceBrowser();
   try {
@@ -1029,10 +1029,9 @@ test('mobile settings opens a menu and lets owners switch sections or return to 
       await follow(name);
       expect(await screen.findByRole('heading', { name })).toBeTruthy();
       expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull();
-      await follow('Settings');
+      await user.click(screen.getByRole('button', { name: 'Back' }));
     }
-    await follow('Menu');
-    await follow('Pages');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('searchbox', { name: 'Search pages' })).toBeTruthy();
   } finally {
     app.dispose();
@@ -1166,20 +1165,23 @@ test('settings Back restores the previous section and then the originating tab',
   }
 });
 
-test('direct expanded links fall back to browsing without a Back loop', async () => {
-  const app = await renderResourceBrowser({
-    path: '/app/pages?resource=page&resourceId=launch&expanded=true',
+for (const path of [
+  '/app/pages?resource=page&resourceId=launch&expanded=true',
+  '/app/pages/launch',
+  '/app/collections/projects',
+  '/app/settings/appearance',
+]) {
+  test(`opening ${path} directly has no Back destination`, async () => {
+    const app = await renderResourceBrowser({ path });
+    try {
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
+      expect(screen.queryByRole('link', { name: /back/i })).toBeNull();
+    } finally {
+      app.dispose();
+    }
   });
-  const user = userEvent.setup();
-  try {
-    await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
-    await user.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByRole('complementary', { name: 'Knowledge page preview' });
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-  } finally {
-    app.dispose();
-  }
-});
+}
 
 test('preview links retain canonical URLs and modifier clicks without leaving the collection', async () => {
   const viewport = mockViewport();

@@ -18,7 +18,6 @@ export const Route = createFileRoute('/app/syncs')({
 });
 function SyncsLayout() {
   const { profile } = Route.useRouteContext();
-  const navigate = Route.useNavigate();
   const index = useRouterState({
     select: (state) => state.location.pathname.replace(/\/$/, '') === '/app/syncs',
   });
@@ -34,9 +33,7 @@ function SyncsLayout() {
             <CreateResourceLink createTo="/app/syncs/new" createLabel="Add a sync" />
           </CollectionToolbar>
         ) : (
-          <KnowledgeWorkspaceHeader
-            onFallback={() => void navigate({ to: '/app/syncs', replace: true })}
-          />
+          <KnowledgeWorkspaceHeader />
         )}
         <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 md:px-8">
           <div className="mx-auto w-full max-w-4xl">

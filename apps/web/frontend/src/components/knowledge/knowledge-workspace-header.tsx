@@ -6,19 +6,16 @@ import { WorkspaceBack } from './workspace-history';
 export function KnowledgeWorkspaceHeader({
   title,
   children,
-  onFallback,
+  overlay = false,
 }: {
   title?: string;
   children?: ReactNode;
-  onFallback?: () => void;
+  overlay?: boolean;
 }) {
   const { collapsed } = useKnowledgeWorkspace();
   return (
     <header
-      className={cn(
-        'shrink-0 px-3 py-4.5 sm:px-5 md:px-8',
-        title || onFallback ? 'border-b' : 'absolute z-10',
-      )}
+      className={cn('shrink-0 px-3 py-4.5 sm:px-5 md:px-8', overlay ? 'absolute z-10' : 'border-b')}
     >
       <div
         className={cn(
@@ -29,7 +26,7 @@ export function KnowledgeWorkspaceHeader({
         <div
           className={cn('flex shrink-0 items-center gap-2 max-[360px]:gap-1', collapsed && 'pl-14')}
         >
-          <WorkspaceBack onFallback={onFallback} />
+          <WorkspaceBack />
           {title && (
             <h1 className="whitespace-nowrap font-semibold text-lg tracking-tight max-[360px]:text-base sm:text-2xl">
               {title}

@@ -75,7 +75,7 @@ function AgentWorkspace() {
   }
   return (
     <div className="min-h-0 flex-1 [--preview-width:clamp(20rem,40%,56rem)]">
-      <ResourceBrowser from="/app/agent" toolbar={<KnowledgeWorkspaceHeader />}>
+      <ResourceBrowser from="/app/agent" toolbar={<KnowledgeWorkspaceHeader overlay />}>
         <div
           ref={chat}
           className={cn(

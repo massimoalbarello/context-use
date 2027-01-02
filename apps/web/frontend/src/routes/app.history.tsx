@@ -216,7 +216,7 @@ function HistoryRoute() {
     <KnowledgeWorkspace>
       <KnowledgeSidebar profile={profile} />
       <KnowledgeWorkspaceDetail>
-        <KnowledgeWorkspaceHeader />
+        <KnowledgeWorkspaceHeader overlay />
         <div
           className="min-h-0 flex-1 overflow-y-auto px-5 pt-20 pb-10 md:px-10"
           data-collection-scroll

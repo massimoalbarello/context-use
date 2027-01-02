@@ -10,7 +10,6 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import {
-  ArrowLeft,
   Bot,
   BotMessageSquare,
   Cloud,
@@ -70,13 +69,12 @@ function SettingsLayout() {
       {hasSection && (
         <section className="flex min-h-0 min-w-0 flex-col overflow-clip bg-card md:bg-transparent md:p-3">
           {narrow && (
-            <Link
-              className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'mt-3 ml-2 w-fit')}
-              to="/app/settings"
-            >
-              <ArrowLeft aria-hidden="true" />
-              Settings
-            </Link>
+            <div className="mt-3 ml-2 flex items-center gap-2">
+              <WorkspaceBack />
+              <Link className={buttonVariants({ variant: 'ghost', size: 'lg' })} to="/app/settings">
+                Settings
+              </Link>
+            </div>
           )}
           <div
             data-slot="workspace-pane"
@@ -96,17 +94,12 @@ function SettingsMenu({ narrow }: { narrow: boolean }) {
   return (
     <aside className="grid min-h-0 content-start gap-6 overflow-y-auto px-4 py-5 md:px-5 md:py-7">
       <div className="grid gap-5">
-        {narrow ? (
-          <Link
-            className={buttonVariants({ variant: 'ghost', className: 'w-fit' })}
-            to={MAIN_KNOWLEDGE_PATH}
-          >
-            <ArrowLeft aria-hidden="true" />
-            Menu
+        <div className="flex items-center gap-2">
+          <WorkspaceBack />
+          <Link className={buttonVariants({ variant: 'ghost' })} to={MAIN_KNOWLEDGE_PATH}>
+            {narrow ? 'Menu' : 'Workspace'}
           </Link>
-        ) : (
-          <WorkspaceBack onFallback={() => void navigate({ to: '/app/pages', replace: true })} />
-        )}
+        </div>
         <strong className="px-2 font-semibold text-xl tracking-tight">Settings</strong>
       </div>
       <nav aria-label="Settings" className="grid gap-1 text-muted-foreground">

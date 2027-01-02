@@ -29,19 +29,16 @@ export function WorkspaceHistory({ children }: { children: ReactNode }) {
   return <PreviousLocation value={paths.at(-2)}>{children}</PreviousLocation>;
 }
 
-export function WorkspaceBack({ onFallback }: { onFallback?: () => void }) {
+export function WorkspaceBack() {
   const previous = useContext(PreviousLocation);
   const { history } = useRouter();
-  if (!previous && !onFallback) {
+  if (!previous) {
     return null;
   }
 
+  const previousIndex = previous.state.__TSR_index;
   function goBack() {
-    if (!previous) {
-      onFallback?.();
-      return;
-    }
-    const delta = previous.state.__TSR_index - history.location.state.__TSR_index;
+    const delta = previousIndex - history.location.state.__TSR_index;
     if (delta < 0) {
       history.go(delta);
     }

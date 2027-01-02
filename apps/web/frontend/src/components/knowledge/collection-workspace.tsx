@@ -109,21 +109,7 @@ export function CollectionWorkspace({
       <KnowledgeWorkspaceDetail>
         {isDetailRoute ? (
           <>
-            <KnowledgeWorkspaceHeader
-              onFallback={() =>
-                void navigate({
-                  to: `/app/${collection}`,
-                  replace: true,
-                  search: (previous) => ({
-                    ...previous,
-                    resource: undefined,
-                    resourceId: undefined,
-                    expanded: undefined,
-                    view: undefined,
-                  }),
-                })
-              }
-            />
+            <KnowledgeWorkspaceHeader />
             <ResourceNavigation
               value={{
                 onSelect: (selection) => {

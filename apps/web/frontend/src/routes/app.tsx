@@ -108,10 +108,10 @@ function NotFoundRoute() {
           {profile ? (
             <Link
               className={buttonVariants({ size: 'lg', className: 'mt-7' })}
-              to="/app/pages"
+              to={MAIN_KNOWLEDGE_PATH}
               replace
             >
-              Back to Pages
+              Open workspace
             </Link>
           ) : (
             <Link className={buttonVariants({ size: 'lg', className: 'mt-7' })} to="/app/login">
