@@ -441,7 +441,6 @@ test('desktop reconnects the saved subscription without displaying the signed-ou
     expect(screen.queryByText(label)).toBeNull();
     expect(screen.queryByText('Use another account')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }));
-    expect(screen.getByText(/earlier messages for this workspace on this Mac/)).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Reconnect previous account' }));
     await waitFor(() => expect(selected).toEqual([0]));
     await user.keyboard('{Escape}');
@@ -575,7 +574,7 @@ test('loaded history stays visible as the latest page advances during a turn', a
   }
 });
 
-test('Agent replaces a live resource link with the inline link as Markdown streams in', async () => {
+async function renderAgentTurn() {
   window.contextLinkedDesktop = true;
   const state: AgentState = {
     account: 'Owner',
@@ -591,7 +590,7 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
       { role: 'assistant', text: '', addresses: [] },
     ],
   };
-  const address = 'context-use://page/launch';
+  const commands: string[] = [];
   let emit!: (event: AgentEvent) => void;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -605,19 +604,71 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
       if (new Headers(options?.headers).get('accept') === 'text/event-stream') {
         return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
       }
-      return Response.json(options?.method === 'POST' ? active : state);
+      if (options?.body instanceof FormData) {
+        const { action } = JSON.parse(String(options.body.get('command')));
+        commands.push(action);
+        if (action === 'stop') {
+          emit({ type: 'state', state });
+          return Response.json(state);
+        }
+        return Response.json(active);
+      }
+      return Response.json(state);
     },
   });
+  return {
+    active,
+    state,
+    commands,
+    emit,
+    router: app.router,
+    dispose() {
+      delete window.contextLinkedDesktop;
+      app.dispose();
+    },
+  };
+}
+
+test('Agent keeps the composer editable without sending a second request while busy', async () => {
+  const app = await renderAgentTurn();
   try {
     const user = userEvent.setup();
     const composer = await screen.findByRole('textbox', { name: 'Message Agent' });
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Recent chats' })).toBeNull();
+    await user.type(composer, 'Write the plan{Enter}');
+    const chat = within(screen.getByRole('log'));
+    expect((await chat.findByRole('status')).textContent).toBe('Thinking…');
+    await user.type(composer, 'Next request{Enter}');
+    expect(app.commands).toEqual(['send']);
+    app.emit({
+      type: 'progress',
+      status: 'Choose a file to upload',
+      upload: { id: crypto.randomUUID(), name: 'Note' },
+    });
+    expect(await chat.findByLabelText(/Choose a file to upload/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    await screen.findByRole('button', { name: 'Send message' });
+    expect(chat.queryByLabelText(/Choose a file to upload/)).toBeNull();
+    expect(screen.getByDisplayValue('Next request')).toBe(composer);
+  } finally {
+    app.dispose();
+  }
+});
+
+test('Agent replaces a live resource link with the inline link as Markdown streams in', async () => {
+  const app = await renderAgentTurn();
+  const { state, active, emit } = app;
+  const address = 'context-use://page/launch';
+  try {
+    const user = userEvent.setup();
+    const composer = await screen.findByRole('textbox', { name: 'Message Agent' });
     await user.type(composer, 'Write the plan{Enter}');
     await screen.findByRole('button', { name: 'Stop' });
+    const chat = within(screen.getByRole('log'));
+    await user.type(composer, 'Another idea');
     emit({ type: 'state', state: active });
     emit({ type: 'delta', text: 'Here is' });
-    expect(await screen.findByText('Here is')).toBeTruthy();
+    expect(await chat.findByText('Here is')).toBeTruthy();
+    expect(chat.queryByRole('status')).toBeNull();
     emit({ type: 'resource', address, changed: true });
     const preview = await screen.findByRole('link', { name: 'Launch' });
     expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
@@ -628,7 +679,6 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
     const ending =
       ' **your plan**.\n\n| Page | Story |\n|---|---|\n| [Launch plan](context-use://page/launch) | Next steps |';
     emit({ type: 'delta', text: ending });
-    const chat = within(screen.getByRole('log'));
     expect(await chat.findByRole('columnheader', { name: 'Story' })).toBeTruthy();
     expect(chat.getByText('your plan').tagName).toBe('STRONG');
     expect(chat.getAllByRole('link')).toHaveLength(1);
@@ -643,8 +693,8 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
         ],
       },
     });
-    const input = await screen.findByRole('textbox', { name: 'Message Agent' });
-    await user.type(input, 'Another idea');
+    await screen.findByRole('button', { name: 'Send message' });
+    expect(screen.getByDisplayValue('Another idea')).toBe(composer);
     await user.click(within(panel).getByRole('button', { name: 'Close preview' }));
     await user.click(chat.getByRole('link', { name: 'Launch plan' }));
     const reopened = await screen.findByRole('complementary', { name: 'Knowledge page preview' });
@@ -655,7 +705,6 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
     expect(await screen.findByDisplayValue('Another idea')).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Knowledge page preview' })).toBeTruthy();
   } finally {
-    delete window.contextLinkedDesktop;
     app.dispose();
   }
 });

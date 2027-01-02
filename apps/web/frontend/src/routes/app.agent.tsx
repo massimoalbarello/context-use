@@ -4,8 +4,8 @@ import { cn } from '@repo/ui/class-names';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { ArrowUp, Bot, Square } from 'lucide-react';
-import { type ReactNode, useRef } from 'react';
+import { ArrowUp, Bot, LoaderCircle, Square } from 'lucide-react';
+import { Fragment, useRef } from 'react';
 import {
   CollectionPreview,
   collectionPreviewSearch,
@@ -60,7 +60,6 @@ function AgentRoute() {
 }
 
 function AgentWorkspace() {
-  const { collapsed } = useKnowledgeWorkspace();
   const search = Route.useSearch();
   const { resource } = resourceSearch(search);
   const preview = resource ? undefined : search.preview;
@@ -78,14 +77,11 @@ function AgentWorkspace() {
         <div
           ref={chat}
           className={cn(
-            'flex h-full scroll-pb-52 flex-col-reverse overflow-y-auto overscroll-contain',
-            collapsed ? 'px-16' : 'px-5',
+            'flex h-full flex-col pb-6',
             (resource || preview) && 'md:mr-[calc(var(--preview-width)+0.75rem)]',
           )}
         >
-          <div className="mx-auto flex min-h-full w-full max-w-[43rem] shrink-0 flex-col pt-20">
-            <Agent />
-          </div>
+          <Agent />
         </div>
         {preview && (
           <CollectionPreview
@@ -101,6 +97,7 @@ function AgentWorkspace() {
 }
 
 function Agent() {
+  const { collapsed } = useKnowledgeWorkspace();
   const query = useAgent();
   const action = useAgentCommand();
   const state = query.data;
@@ -113,82 +110,45 @@ function Agent() {
       <p role="status">Loading Agent…</p>
     );
   }
-  return (
-    <AgentPanel
-      state={state}
-      action={action}
-      error={
-        query.interrupted
-          ? 'Reconnecting…'
-          : (action.error?.message ?? query.error?.message ?? state.error)
-      }
-    />
-  );
-}
-function AgentPanel({
-  state,
-  action,
-  error,
-}: {
-  state: AgentState;
-  action: AgentAction;
-  error?: string;
-}) {
-  const { status, upload, account, connectionId } = state;
-  const stop = (
-    <Button
-      variant="outline"
-      disabled={action.isPending}
-      onClick={() => action.mutate({ command: { action: 'stop' } })}
-    >
-      <Square />
-      Stop
-    </Button>
-  );
+  const { account, connectionId, status } = state;
+  const error = query.interrupted
+    ? 'Reconnecting…'
+    : (action.error?.message ?? query.error?.message ?? state.error);
+  const inset = collapsed ? 'px-16' : 'px-5';
   return (
     <>
-      <h1 className="font-semibold text-3xl tracking-tight">Agent</h1>
-      {account ? (
-        <Conversation state={state} />
-      ) : (
-        <Connect state={state} action={action} stop={stop} />
-      )}
-      <div className="sticky bottom-0 z-10 bg-card pb-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-card before:to-transparent">
-        {account &&
-          (upload ? (
-            <div className="flex items-center justify-between gap-3">
-              <label className="grid min-w-0 gap-2 text-sm">
-                <span className="truncate">Choose a file to upload as “{upload.name}”</span>
-                <input
-                  type="file"
-                  key={upload.id}
-                  disabled={action.isPending}
-                  className="min-w-0 file:mr-3 file:cursor-pointer file:rounded-full file:bg-primary file:px-4 file:py-2 file:text-primary-foreground"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) {
-                      action.mutate({ command: { action: 'upload', id: upload.id }, file });
-                    }
-                  }}
-                />
-              </label>
-              {stop}
-            </div>
-          ) : status ? (
-            <div className="flex items-center justify-between gap-3">
-              <span role="status" className="text-muted-foreground text-sm">
-                {status}
-              </span>
-              {stop}
-            </div>
-          ) : (
-            <Composer key={connectionId} connectionId={connectionId} action={action} />
-          ))}
-        {error && (
-          <p role="alert" className="mt-3 text-destructive text-sm">
-            {error}
-          </p>
+      <div
+        className={cn(
+          'flex flex-1 scroll-pb-6 flex-col-reverse overflow-y-auto overscroll-contain',
+          account && '[mask-image:linear-gradient(to_top,transparent,black_1.5rem)]',
+          inset,
         )}
+      >
+        <div className="mx-auto flex min-h-full w-full max-w-[43rem] shrink-0 flex-col pt-20">
+          <h1 className="font-semibold text-3xl tracking-tight">Agent</h1>
+          {account ? (
+            <Conversation state={state} action={action} />
+          ) : (
+            <Connect state={state} action={action} />
+          )}
+        </div>
+      </div>
+      <div className={inset}>
+        <div className="mx-auto max-w-[43rem]">
+          {error && (
+            <p role="alert" className="mb-3 text-destructive text-sm">
+              {error}
+            </p>
+          )}
+          {account && (
+            <Composer
+              key={connectionId}
+              connectionId={connectionId}
+              action={action}
+              running={Boolean(status)}
+            />
+          )}
+        </div>
       </div>
     </>
   );
@@ -196,15 +156,7 @@ function AgentPanel({
 
 type AgentAction = ReturnType<typeof useAgentCommand>;
 
-function Connect({
-  state,
-  action,
-  stop,
-}: {
-  state: AgentState;
-  action: AgentAction;
-  stop: ReactNode;
-}) {
+function Connect({ state, action }: { state: AgentState; action: AgentAction }) {
   const { status, accounts } = state;
   const busy = action.isPending;
   const signIn = (registration?: number) =>
@@ -213,14 +165,17 @@ function Connect({
     <section className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto text-center">
       <Bot className="size-9" strokeWidth={1.5} />
       <h2 className="font-semibold text-2xl tracking-tight">Connect your ChatGPT subscription</h2>
-      <p className="max-w-sm text-muted-foreground text-sm">
-        ChatGPT can use earlier messages for this workspace on this Mac, even if you switch accounts
-        or providers.
-      </p>
       {status ? (
         <>
           <p role="status">{status}</p>
-          {stop}
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => action.mutate({ command: { action: 'stop' } })}
+          >
+            <Square />
+            Stop
+          </Button>
         </>
       ) : accounts.length ? (
         <Popover>
@@ -247,14 +202,32 @@ function Connect({
   );
 }
 
-function Conversation({ state }: { state: AgentState }) {
+function TurnActivity({ state }: { state: AgentState }) {
+  const last = state.messages.at(-1);
+  if (!state.status || state.upload || (last?.role === 'assistant' && last.text)) {
+    return null;
+  }
+  return (
+    <span
+      role="status"
+      className="inline-flex min-w-0 items-center gap-2 text-muted-foreground text-sm"
+    >
+      <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
+      <span className="truncate">{state.status}</span>
+    </span>
+  );
+}
+
+function Conversation({ state, action }: { state: AgentState; action: AgentAction }) {
   const older = useOlderMessages(state);
   const previous =
     older.data?.pages
       .slice()
       .reverse()
       .flatMap((page) => page.messages) ?? [];
-  const messages = [...previous, ...state.messages];
+  const messages = [...previous, ...state.messages].filter((m) => m.text || m.addresses.length);
+  const { upload } = state;
+  const latestRequest = messages.findLast((message) => message.role === 'user');
   return (
     <div role="log" aria-label="Conversation" className="flex flex-1 flex-col justify-end">
       {messages.length ? (
@@ -270,22 +243,41 @@ function Conversation({ state }: { state: AgentState }) {
             </Button>
           )}
           {messages.map((m) => (
-            <div
-              key={m.id ?? 'streaming'}
-              className={cn(
-                'min-w-0 break-words text-sm leading-6',
-                m.role === 'user'
-                  ? 'ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5'
-                  : 'w-full',
-              )}
-            >
-              {m.role === 'assistant' ? (
-                <AgentReply text={m.text} addresses={m.addresses} />
-              ) : (
-                m.text
-              )}
-            </div>
+            <Fragment key={m.id ?? 'streaming'}>
+              <div
+                className={cn(
+                  'min-w-0 break-words text-sm leading-6',
+                  m.role === 'user'
+                    ? 'ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5'
+                    : 'w-full',
+                )}
+              >
+                {m.role === 'assistant' ? (
+                  <AgentReply text={m.text} addresses={m.addresses} />
+                ) : (
+                  m.text
+                )}
+              </div>
+              {m === latestRequest && <TurnActivity state={state} />}
+            </Fragment>
           ))}
+          {upload && (
+            <label className="grid min-w-0 gap-2 text-sm">
+              <span className="truncate">Choose a file to upload as “{upload.name}”</span>
+              <input
+                type="file"
+                key={upload.id}
+                disabled={action.isPending}
+                className="min-w-0 file:mr-3 file:cursor-pointer file:rounded-full file:bg-primary file:px-4 file:py-2 file:text-primary-foreground"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    action.mutate({ command: { action: 'upload', id: upload.id }, file });
+                  }
+                }}
+              />
+            </label>
+          )}
         </div>
       ) : (
         <div className="m-auto max-w-sm text-center">
@@ -300,24 +292,37 @@ function Conversation({ state }: { state: AgentState }) {
   );
 }
 
-function Composer({ action, connectionId }: { action: AgentAction; connectionId: string }) {
+function Composer({
+  action,
+  connectionId,
+  running,
+}: {
+  action: AgentAction;
+  connectionId: string;
+  running: boolean;
+}) {
   const form = useForm({
     defaultValues: { prompt: '' },
-    onSubmit: async ({ value, formApi }) => {
-      if (!value.prompt.trim() || action.isPending) {
+    onSubmit: ({ value, formApi }) => {
+      if (running || action.isPending || !value.prompt.trim()) {
         return;
       }
-      await action
-        .mutateAsync({ command: { action: 'send', connectionId, text: value.prompt } })
-        .then(
-          () => formApi.reset(),
-          () => undefined,
-        );
+      action.mutate(
+        { command: { action: 'send', connectionId, text: value.prompt } },
+        {
+          onSuccess() {
+            if (formApi.state.values.prompt === value.prompt) {
+              formApi.reset();
+            }
+          },
+        },
+      );
     },
   });
   return (
     <form
-      className="relative"
+      data-slot="agent-composer"
+      className="relative rounded-2xl bg-card"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -341,14 +346,15 @@ function Composer({ action, connectionId }: { action: AgentAction; connectionId:
               }}
             />
             <Button
-              type="submit"
+              type={running ? 'button' : 'submit'}
               shape="round"
               className="absolute right-3 bottom-3"
-              aria-label="Send message"
+              aria-label={running ? 'Stop' : 'Send message'}
               size="icon"
-              disabled={action.isPending || !field.state.value.trim()}
+              disabled={action.isPending || (!running && !field.state.value.trim())}
+              onClick={running ? () => action.mutate({ command: { action: 'stop' } }) : undefined}
             >
-              <ArrowUp />
+              {running ? <Square className="size-3 fill-current" /> : <ArrowUp />}
             </Button>
           </>
         )}
