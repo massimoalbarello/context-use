@@ -184,11 +184,11 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
         },
       });
     } catch (cause) {
-      provider.invalidateModel();
       if (cause instanceof ReconnectRequired) {
         latest = undefined;
         session.reconnect();
       } else if (!abort.signal.aborted) {
+        provider.invalidateAccess();
         error =
           'The agent couldn’t finish. Check your connection and ChatGPT usage. Review History before retrying.';
       }
@@ -312,6 +312,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
         events.finish(state);
         await workspace.closeTools?.();
       } finally {
+        provider.invalidateAccess();
         client.close();
       }
     },
