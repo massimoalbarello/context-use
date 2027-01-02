@@ -210,7 +210,7 @@ function cloudModel({
     await start;
     if (created) {
       await finish;
-      return stream({ type: 'message', id: 'msg' });
+      return stream({ type: 'message', id: 'msg', reasoningTokens: 7 });
     }
     created = true;
     const guide = await (await workspace.toolsForAgent(chatGPTIdentity.name))
@@ -218,6 +218,7 @@ function cloudModel({
       .execute({});
     return stream({
       type: 'function_call',
+      reasoningTokens: 12,
       name: 'create_knowledge_page',
       arguments: JSON.stringify({
         guide_version: (guide.structuredContent as Record<string, unknown>).guide_version,
@@ -390,11 +391,20 @@ test('paired Macs run independently with private conversations and shared authen
       finish.resolve();
     }
   }
+  expect(events).toContain('"title":"Create knowledge page"');
+  expect(events).toContain('"reasoningTokens":12');
+  expect(events).not.toContain('Saved in the cloud.');
   expect(events).toContain('"type":"resource"');
   expect(events).toContain('"type":"delta","text":"Done"');
   expect(events.indexOf('"type":"resource"')).toBeLessThan(events.indexOf('"type":"delta"'));
   const result = await read();
   expect(result.error).toBeUndefined();
+  expect(result.activity).toEqual({
+    tools: [{ id: 'call1', title: 'Create knowledge page' }],
+    callingTool: false,
+    reasoningTokens: 19,
+  });
+  expect((await second.read()).activity?.tools).toEqual([]);
   expect(prompts[0]).toContain('Remember the original outline');
   expect(prompts[0]).toContain('Outline saved');
   expect(prompts[0]).not.toContain('older-account');

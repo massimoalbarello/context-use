@@ -97,7 +97,7 @@ function update({
     return state;
   }
   if (event.type === 'progress') {
-    return { ...state, status: event.status, upload: event.upload };
+    return { ...state, status: event.status, activity: event.activity, upload: event.upload };
   }
   const last = state.messages.at(-1);
   if (!last || last.id !== undefined || last.role !== 'assistant') {

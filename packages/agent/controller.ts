@@ -5,6 +5,7 @@ import { conversationContext } from './context.ts';
 import { agentEvents } from './events.ts';
 import { callbackPath, ReconnectRequired } from './oauth.ts';
 import {
+  type AgentActivity,
   type AgentCommand,
   type AgentState,
   type ChatMessage,
@@ -95,6 +96,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
     finish: () => events.finish(state),
   });
   let status: string | undefined;
+  let latest: AgentActivity | undefined;
   let error: string | undefined;
   let output: ChatMessage | undefined;
   let run: Promise<void> | undefined;
@@ -107,7 +109,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
   }
   function activity(title: string) {
     status = title;
-    events.publish({ type: 'progress', status, upload: pending?.request });
+    events.publish({ type: 'progress', status, activity: latest, upload: pending?.request });
   }
   function state(): AgentState {
     const visible = session.account ? store.history() : undefined;
@@ -118,6 +120,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
       connectionId: session.connectionId,
       messages: [...(visible?.messages ?? []), ...(output ? [output] : [])],
       status: status ?? session.status,
+      activity: latest,
       error: error ?? session.error,
       upload: pending?.request,
     };
@@ -125,6 +128,8 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
   async function send({ owner, abort }: { owner: Account; abort: AbortController }) {
     const reply: ChatMessage = { role: 'assistant', text: '', addresses: [] };
     const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(turnTimeout)]);
+    const details: AgentActivity = { tools: [], callingTool: false, reasoningTokens: 0 };
+    latest = details;
     status = 'Connecting…';
     output = reply;
     try {
@@ -146,7 +151,17 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
         messages,
         publish: events.publish,
         reply,
-        activity,
+        activity(part) {
+          if ('title' in part) {
+            details.tools.push(part);
+            details.callingTool = true;
+            activity(part.title);
+          } else {
+            details.callingTool = false;
+            details.reasoningTokens += part.reasoningTokens;
+            activity('Thinking…');
+          }
+        },
         async chooseFile(request) {
           signal.throwIfAborted();
           if (pending) {
@@ -163,20 +178,22 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
             signal.removeEventListener('abort', cancel);
             pending = undefined;
             if (!signal.aborted) {
-              activity('Thinking…');
+              activity('Uploading…');
             }
           }
         },
       });
     } catch (cause) {
-      provider.invalidateModel();
       if (cause instanceof ReconnectRequired) {
+        latest = undefined;
         session.reconnect();
       } else if (!abort.signal.aborted) {
+        provider.invalidateAccess();
         error =
           'The agent couldn’t finish. Check your connection and ChatGPT usage. Review History before retrying.';
       }
     } finally {
+      details.callingTool = false;
       if (signal.aborted) {
         error = 'Stopped. Any saved changes are still in History.';
       }
@@ -212,6 +229,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
       return false;
     }
     if (action.action === 'disconnect') {
+      latest = undefined;
       return session.disconnect();
     }
     session.clearError();
@@ -294,6 +312,7 @@ async function runtime({ workspace, client, provider, origin, open }: Host & Age
         events.finish(state);
         await workspace.closeTools?.();
       } finally {
+        provider.invalidateAccess();
         client.close();
       }
     },

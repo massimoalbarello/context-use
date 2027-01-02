@@ -23,6 +23,12 @@ export type ChatMessage = {
   text: string;
   addresses: string[];
 };
+export type ToolCall = { id: string; title: string };
+export type AgentActivity = {
+  tools: ToolCall[];
+  callingTool: boolean;
+  reasoningTokens: number;
+};
 export type AgentState = {
   account?: string;
   accounts: { label: string; registration: number }[];
@@ -30,6 +36,7 @@ export type AgentState = {
   connectionId: string;
   messages: ChatMessage[];
   status?: string;
+  activity?: AgentActivity;
   upload?: FileRequest;
   error?: string;
 };
@@ -38,5 +45,5 @@ export type HistoryPage = Pick<AgentState, 'messages' | 'before'>;
 export type AgentEvent =
   | { type: 'state'; state: AgentState }
   | { type: 'delta'; text: string }
-  | { type: 'progress'; status: string; upload?: FileRequest }
+  | ({ type: 'progress'; status: string } & Pick<AgentState, 'activity' | 'upload'>)
   | { type: 'resource'; address: string; changed: boolean };
