@@ -10,7 +10,7 @@ import {
   type ToolSet,
 } from 'ai';
 import { z } from 'zod';
-import type { AgentEvent, ChatMessage, FileRequest } from './protocol.ts';
+import type { AgentEvent, ChatMessage, FileRequest, ToolCall } from './protocol.ts';
 
 type LocalTool = NonNullable<ReturnType<ReturnType<AgentWorkspace['toolsForAgent']>['get']>>;
 export type ModelTool = Pick<LocalTool, 'title' | 'description' | 'annotations' | 'execute'> & {
@@ -32,7 +32,7 @@ type Turn = {
   messages: ModelMessage[];
   publish: (event: AgentEvent) => void;
   chooseFile: (request: FileRequest) => Promise<File>;
-  activity: (title: string) => void;
+  activity: (part: ToolCall | { reasoningTokens: number }) => void;
   reply: ChatMessage;
 };
 
@@ -99,9 +99,7 @@ type Invocation = {
 async function executeTool(call: Invocation): Promise<ToolOutput> {
   const { turn, name, input, definition } = call;
   const { signal } = turn;
-  signal.throwIfAborted();
-  const { title, annotations } = definition;
-  turn.activity(title);
+  const { annotations } = definition;
   const file =
     name === 'create_asset_upload'
       ? await turn.chooseFile({
@@ -112,7 +110,6 @@ async function executeTool(call: Invocation): Promise<ToolOutput> {
   signal.throwIfAborted();
   const output = await toolOutput({ ...call, file });
   signal.throwIfAborted();
-  turn.activity('Thinking…');
   const { reply } = turn;
   if (
     (!annotations.readOnlyHint || name === 'show_resource') &&
@@ -170,7 +167,9 @@ function agentTools(turn: Turn) {
       inputSchema: definition.inputSchema,
       strict: false,
       providerOptions: turn.intelligence.toolOptions,
-      execute(input): Promise<ToolOutput> {
+      execute(...[input, { toolCallId }]): Promise<ToolOutput> {
+        turn.signal.throwIfAborted();
+        turn.activity({ id: toolCallId, title: definition.title });
         return executeTool({ turn, name, input, definition });
       },
       toModelOutput: ({ output }) => {
@@ -196,6 +195,9 @@ export async function runAgent(turn: Turn) {
     abortSignal: turn.signal,
   });
   for await (const event of result.fullStream) {
+    if (event.type === 'finish-step') {
+      turn.activity({ reasoningTokens: event.usage.outputTokenDetails.reasoningTokens ?? 0 });
+    }
     if (event.type === 'text-delta') {
       turn.reply.text += event.text;
       turn.publish({ type: 'delta', text: event.text });

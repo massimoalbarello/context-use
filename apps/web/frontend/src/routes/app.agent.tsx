@@ -1,10 +1,11 @@
+import { Collapsible } from '@base-ui/react/collapsible';
 import { type AgentState, maxPromptLength } from '@repo/agent/protocol';
 import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { Popover, PopoverContent, PopoverTrigger } from '@repo/ui/popover';
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { ArrowUp, Bot, LoaderCircle, Square } from 'lucide-react';
+import { ArrowUp, Bot, ChevronDown, LoaderCircle, Square } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import {
   CollectionPreview,
@@ -203,18 +204,50 @@ function Connect({ state, action }: { state: AgentState; action: AgentAction }) 
 }
 
 function TurnActivity({ state }: { state: AgentState }) {
+  const { status, activity, upload } = state;
+  const { tools = [], reasoningTokens = 0 } = activity ?? {};
   const last = state.messages.at(-1);
-  if (!state.status || state.upload || (last?.role === 'assistant' && last.text)) {
+  const showStatus =
+    status && !upload && (last?.role !== 'assistant' || !last.text || activity?.callingTool);
+  if (!showStatus && !tools.length && !reasoningTokens) {
     return null;
   }
   return (
-    <span
-      role="status"
-      className="inline-flex min-w-0 items-center gap-2 text-muted-foreground text-sm"
-    >
-      <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
-      <span className="truncate">{state.status}</span>
-    </span>
+    <Collapsible.Root className="min-w-0 text-muted-foreground text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {showStatus && (
+          <span role="status" className="inline-flex min-w-0 items-center gap-2">
+            <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
+            <span className="truncate">{status}</span>
+          </span>
+        )}
+        {tools.length > 0 && (
+          <Collapsible.Trigger
+            render={<Button variant="ghost" size="sm" />}
+            className="group -mx-2"
+          >
+            {tools.length} {tools.length === 1 ? 'tool call' : 'tool calls'}
+            <ChevronDown
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none"
+            />
+          </Collapsible.Trigger>
+        )}
+        {reasoningTokens > 0 && (
+          <span className="text-xs tabular-nums">
+            {reasoningTokens.toLocaleString()}{' '}
+            {reasoningTokens === 1 ? 'reasoning token' : 'reasoning tokens'}
+          </span>
+        )}
+      </div>
+      <Collapsible.Panel>
+        <ol className="mt-2 ml-2 list-inside list-decimal space-y-1 border-l pl-4 text-sm">
+          {tools.map(({ id, title }) => (
+            <li key={id}>{title}</li>
+          ))}
+        </ol>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 
