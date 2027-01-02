@@ -15,6 +15,7 @@ const sessionSchema = z.object({
   expires: z.number(),
 });
 type Session = z.infer<typeof sessionSchema>;
+type Access = Pick<Session, 'subject' | 'clientId' | 'expires' | 'access'> & { slug?: string };
 const minute = 60_000;
 export const chatGPTIdentity = { id: 'chatgpt', name: 'ChatGPT' } as const;
 
@@ -39,11 +40,16 @@ export function keychain(keychainId: string): Vault {
 }
 export function chatGPT(vault: Vault) {
   const keys = createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer));
-  let selected: (Pick<Session, 'subject' | 'clientId' | 'expires'> & { slug: string }) | undefined;
-  function invalidateModel() {
-    selected = undefined;
+  let cached: Access | undefined;
+  function invalidateAccess() {
+    cached = undefined;
+  }
+  function remember({ clientId, subject, expires, access }: Session): Access {
+    cached = { clientId, subject, expires, access };
+    return cached;
   }
   async function load() {
+    invalidateAccess();
     const saved = await vault.get();
     return saved ? sessionSchema.parse(JSON.parse(saved)) : null;
   }
@@ -58,7 +64,6 @@ export function chatGPT(vault: Vault) {
     subject: string;
     label?: string;
   }) {
-    invalidateModel();
     const session: Session = {
       clientId,
       subject,
@@ -68,16 +73,43 @@ export function chatGPT(vault: Vault) {
       expires: Date.now() + tokens.expires_in * second,
     };
     await vault.set(JSON.stringify(session));
-    return session;
+    return remember(session);
+  }
+  async function accessFor(account: Account) {
+    const matches = (session: Access) =>
+      session.clientId === account.clientId && session.subject === account.subject;
+    const minimumExpiry = Date.now() + minute;
+    if (cached && matches(cached) && cached.expires > minimumExpiry) {
+      return cached;
+    }
+    const session = await load();
+    if (!session || !matches(session)) {
+      throw new ReconnectRequired();
+    }
+    if (session.expires > minimumExpiry) {
+      return remember(session);
+    }
+    const tokens = await exchange({
+      grant_type: 'refresh_token',
+      client_id: session.clientId,
+      refresh_token: session.refresh,
+    }).catch(async (error: unknown) => {
+      if (error instanceof ReconnectRequired) {
+        await vault.delete();
+      }
+      throw error;
+    });
+    return save({ tokens, ...session });
   }
   return {
     identity: chatGPTIdentity,
-    invalidateModel,
+    invalidateAccess,
     async current(): Promise<Account | undefined> {
       const session = await load();
       if (!session) {
         return;
       }
+      remember(session);
       return {
         provider: chatGPTIdentity.id,
         clientId: session.clientId,
@@ -114,7 +146,6 @@ export function chatGPT(vault: Vault) {
       return account;
     },
     async disconnect() {
-      invalidateModel();
       const session = await load();
       if (!session) {
         return true;
@@ -137,38 +168,9 @@ export function chatGPT(vault: Vault) {
       }
     },
     async model({ account, signal }: { account: Account; signal: AbortSignal }) {
-      let session = await load();
-      if (
-        !session ||
-        session.clientId !== account.clientId ||
-        session.subject !== account.subject
-      ) {
-        throw new ReconnectRequired();
-      }
-      if (session.expires < Date.now() + minute) {
-        const tokens = await exchange({
-          grant_type: 'refresh_token',
-          client_id: session.clientId,
-          refresh_token: session.refresh,
-        }).catch(async (error: unknown) => {
-          if (error instanceof ReconnectRequired) {
-            await vault.delete();
-          }
-          throw error;
-        });
-        session = await save({ tokens, ...session });
-      }
-      const { clientId, subject, expires, access } = session;
-      if (
-        !selected ||
-        selected.clientId !== clientId ||
-        selected.subject !== subject ||
-        selected.expires !== expires
-      ) {
-        const slug = await discoverModel({ access, signal });
-        selected = { clientId, subject, expires, slug };
-      }
-      return chatGPTModel({ access, slug: selected.slug });
+      const session = await accessFor(account);
+      session.slug ??= await discoverModel({ access: session.access, signal });
+      return chatGPTModel({ access: session.access, slug: session.slug });
     },
   };
 }

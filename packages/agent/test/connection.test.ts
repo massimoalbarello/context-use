@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, mock, setSystemTime, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +6,7 @@ import { chatGPT, type Vault } from '../chatgpt.ts';
 import { openClient } from '../client.ts';
 import { authorization, ReconnectRequired } from '../oauth.ts';
 
+const hour = 3_600_000;
 const origin = 'http://127.0.0.1:38767';
 const account = { provider: 'chatgpt', subject: 'subject', clientId: 'client', label: 'Me' };
 
@@ -32,13 +33,15 @@ test('authorization binds the grant to the selected registration and browser att
   expect(first.grant(query)?.client_id).toBe('issued');
 });
 
-test('refresh keeps the subscription through outages and clears only a rejected grant', async () => {
-  using resources = new DisposableStack();
-  let value: string | null = null;
-  const vault: Vault = {
-    get() {
-      return Promise.resolve(value);
-    },
+function savedSession(expires: number) {
+  let value: string | null = JSON.stringify({
+    ...account,
+    access: 'first',
+    refresh: 'test',
+    expires,
+  });
+  return {
+    get: mock(() => Promise.resolve(value)),
     set(next) {
       value = next;
       return Promise.resolve();
@@ -47,8 +50,52 @@ test('refresh keeps the subscription through outages and clears only a rejected 
       value = null;
       return Promise.resolve();
     },
-  };
-  await vault.set(JSON.stringify({ ...account, access: 'expired', refresh: 'test', expires: 0 }));
+  } satisfies Vault;
+}
+
+test('turns reuse the access token until renewal and discard it on disconnect', async () => {
+  using resources = new DisposableStack();
+  const expires = Date.now() + hour;
+  const vault = savedSession(expires);
+  const provider = chatGPT(vault);
+  const model = () => provider.model({ account, signal: new AbortController().signal });
+  const catalog = (slug: string) => Response.json({ models: [{ slug, visibility: 'list' }] });
+  const transport = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected request'));
+  resources.defer(() => transport.mockRestore());
+  resources.defer(() => setSystemTime());
+  transport.mockResolvedValueOnce(catalog('original'));
+  expect(await provider.current()).toEqual(account);
+  expect((await model()).model.modelId).toBe('original');
+  expect((await model()).model.modelId).toBe('original');
+  expect(vault.get).toHaveBeenCalledTimes(1);
+
+  const thirtySeconds = 30_000;
+  setSystemTime(expires - thirtySeconds);
+  transport.mockResolvedValueOnce(
+    Response.json({
+      access_token: 'second',
+      refresh_token: 'rotated',
+      expires_in: 3600,
+      scope: 'chatgpt.tokens.use.direct',
+    }),
+  );
+  transport.mockResolvedValueOnce(catalog('renewed'));
+  expect((await model()).model.modelId).toBe('renewed');
+  expect((await model()).model.modelId).toBe('renewed');
+  expect(vault.get).toHaveBeenCalledTimes(2);
+  expect(transport).toHaveBeenLastCalledWith(
+    expect.stringContaining('/models'),
+    expect.objectContaining({ headers: { authorization: 'Bearer second' } }),
+  );
+  transport.mockResolvedValueOnce(new Response());
+  await provider.disconnect();
+  expect(String(transport.mock.calls.at(-1)?.[1]?.body)).toContain('token=rotated');
+  await expect(model()).rejects.toThrow(ReconnectRequired);
+});
+
+test('refresh keeps the subscription through outages and clears only a rejected grant', async () => {
+  using resources = new DisposableStack();
+  const vault = savedSession(0);
   const provider = chatGPT(vault);
   const model = () => provider.model({ account, signal: new AbortController().signal });
   const transport = spyOn(globalThis, 'fetch');
@@ -98,7 +145,6 @@ test('model discovery belongs to the current session and retries after a failure
   using resources = new DisposableStack();
   const transport = spyOn(globalThis, 'fetch');
   resources.defer(() => transport.mockRestore());
-  const hour = 3600_000;
   const expires = Date.now() + hour;
   let session = { ...account, access: 'test', refresh: 'refresh', expires };
   const provider = chatGPT({
@@ -116,6 +162,6 @@ test('model discovery belongs to the current session and retries after a failure
   expect((await model()).model.modelId).toBe('model-2');
   session = { ...session, subject: 'another' };
   expect((await model()).model.modelId).toBe('model-3');
-  provider.invalidateModel();
+  provider.invalidateAccess();
   expect((await model()).model.modelId).toBe('model-4');
 });
