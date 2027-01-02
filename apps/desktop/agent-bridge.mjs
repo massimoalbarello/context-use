@@ -24,7 +24,7 @@ export function installAgentBridge({ partition, origin, local }) {
     if (
       url.host !== 'desktop' ||
       url.pathname !== '/api/agent' ||
-      (request.headers.get('origin') ?? URL.parse(request.referrer)?.origin) !== origin
+      request.initiatorOrigin !== origin
     ) {
       return new Response(null, { status: 403 });
     }
