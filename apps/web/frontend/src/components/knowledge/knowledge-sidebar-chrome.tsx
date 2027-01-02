@@ -2,15 +2,13 @@ import { Button, buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { ContextUseBrand } from '@repo/ui/context-use-brand';
 import { createLink, Link } from '@tanstack/react-router';
-import { ArrowLeft, Menu, Settings } from 'lucide-react';
+import { Menu, Settings } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { desktop } from '../../lib/desktop';
-import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { SignOutButton } from '../auth/sign-out-button';
 import { EntityAvatar } from '../entities/entity-link';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
-import { useWorkspaceBack } from './workspace-history';
 
 // The route still belongs to the source tab while a linked resource fills the workspace.
 export const DestinationLink = createLink(function Destination({
@@ -29,8 +27,6 @@ export const DestinationLink = createLink(function Destination({
 
 export function KnowledgeSidebarHeader() {
   const { collapsed, toggleSidebar } = useKnowledgeWorkspace();
-  const back = useWorkspaceBack();
-  const narrow = useNarrowWorkspace();
 
   return (
     <div
@@ -42,24 +38,6 @@ export function KnowledgeSidebarHeader() {
       )}
     >
       <ContextUseBrand className={cn(collapsed && 'hidden')} />
-      {!collapsed && back && (
-        <Button
-          className="ml-auto shrink-0"
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Go back"
-          title="Go back"
-          onClick={() => {
-            if (narrow) {
-              toggleSidebar();
-            }
-            back.goBack();
-          }}
-        >
-          <ArrowLeft aria-hidden="true" />
-        </Button>
-      )}
       <Button
         className="size-10 shrink-0 [&_svg]:size-5"
         type="button"

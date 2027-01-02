@@ -19,6 +19,7 @@ import {
   useKnowledgeWorkspace,
 } from '../components/knowledge/knowledge-workspace';
 import { KnowledgeWorkspaceDetail } from '../components/knowledge/knowledge-workspace-detail';
+import { KnowledgeWorkspaceHeader } from '../components/knowledge/knowledge-workspace-header';
 import { ResourceBrowser } from '../components/knowledge/resource-browser';
 import { Textarea } from '../components/ui/textarea';
 import { hasDesktopAgent } from '../lib/desktop';
@@ -74,7 +75,7 @@ function AgentWorkspace() {
   }
   return (
     <div className="min-h-0 flex-1 [--preview-width:clamp(20rem,40%,56rem)]">
-      <ResourceBrowser from="/app/agent">
+      <ResourceBrowser from="/app/agent" toolbar={<KnowledgeWorkspaceHeader />}>
         <div
           ref={chat}
           className={cn(

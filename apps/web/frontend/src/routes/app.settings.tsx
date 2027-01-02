@@ -105,16 +105,7 @@ function SettingsMenu({ narrow }: { narrow: boolean }) {
             Menu
           </Link>
         ) : (
-          <WorkspaceBack>
-            <Link
-              className={buttonVariants({ variant: 'ghost', className: 'w-fit' })}
-              to="/app/pages"
-              replace
-            >
-              <ArrowLeft aria-hidden="true" />
-              Back to Pages
-            </Link>
-          </WorkspaceBack>
+          <WorkspaceBack onFallback={() => void navigate({ to: '/app/pages', replace: true })} />
         )}
         <strong className="px-2 font-semibold text-xl tracking-tight">Settings</strong>
       </div>

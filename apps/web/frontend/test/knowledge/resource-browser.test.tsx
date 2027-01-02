@@ -757,13 +757,16 @@ test('Agent replaces a live resource link with the inline link as Markdown strea
     await user.click(screen.getByRole('link', { name: 'Owner' }));
     await screen.findByRole('heading', { name: 'Owner' });
     expectCurrentDestination('Entities');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: /back/i }));
     await screen.findByRole('heading', { name: 'Launch plan' });
     expectCurrentDestination('Pages');
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: /back/i }));
     expectCurrentDestination('Agent');
     expect(await screen.findByDisplayValue('Another idea')).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Knowledge page preview' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /back/i }));
+    expect(screen.queryByRole('complementary', { name: 'Knowledge page preview' })).toBeNull();
+    expect(screen.getByDisplayValue('Another idea')).toBeTruthy();
   } finally {
     app.dispose();
   }
@@ -858,7 +861,7 @@ test('narrow Agent links open detail directly and return to the same draft', asy
     await user.click(screen.getByRole('link', { name: 'See notes' }));
     expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
     expect(screen.queryByRole('complementary', { name: /preview/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByDisplayValue('Keep writing')).toBeTruthy();
     expect(app.router.state.location.search.resource).toBeUndefined();
   } finally {
@@ -1055,7 +1058,7 @@ test('narrow screens open expanded detail directly and restore browsing on retur
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Launch plan' })).toBeTruthy();
     expect(screen.queryByRole('searchbox')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('searchbox', { name: 'Search pages' })).toBeTruthy();
     expect(app.router.state.location.pathname).toBe('/app/pages');
     expect(app.router.state.location.search.resource).toBeUndefined();
@@ -1115,16 +1118,16 @@ test('Back crosses tabs and direct details, then stops at the original tab', asy
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('searchbox', { name: 'Search assets' });
     expectCurrentDestination('Assets');
-    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('searchbox', { name: 'Search pages' });
     expect(app.router.state.location.search.interval).toBe('without');
-    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   } finally {
     app.dispose();
   }
 });
 
-test('the sidebar retains the last 20 steps across repeated visits to the same tabs', async () => {
+test('Back retains the last 20 steps across repeated visits to the same tabs', async () => {
   const app = await renderResourceBrowser();
   const user = userEvent.setup();
   try {
@@ -1135,10 +1138,10 @@ test('the sidebar retains the last 20 steps across repeated visits to the same t
       await user.click(nav.getByRole('link', { name: step % 2 ? 'Assets' : 'Pages' }));
     }
     for (let step = limit; step > 0; step--) {
-      await user.click(screen.getByRole('button', { name: 'Go back' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
       expectCurrentDestination(step % 2 ? 'Assets' : 'Pages');
     }
-    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   } finally {
     app.dispose();
   }
@@ -1170,9 +1173,9 @@ test('direct expanded links fall back to browsing without a Back loop', async ()
   const user = userEvent.setup();
   try {
     await user.click(screen.getByRole('button', { name: 'Open sidebar' }));
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('complementary', { name: 'Knowledge page preview' });
-    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   } finally {
     app.dispose();
   }
@@ -1369,7 +1372,7 @@ for (const { link, kind, id, destination } of [
       await user.click(screen.getByRole('button', { name: 'Back' }));
       await waitFor(() => expect(app.router.state.location.href).toBe(original));
       expectCurrentDestination('Pages');
-      await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
       expect(
         await screen.findByRole('complementary', { name: 'Knowledge page preview' }),
       ).toBeTruthy();
@@ -1446,7 +1449,7 @@ for (const collection of ['pages', 'entities', 'assets'] as const) {
       await user.click(screen.getByRole('button', { name: 'Expand' }));
       expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
       expect(screen.queryByRole('tablist', { name: 'Visibility' })).toBeNull();
-      await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
       await user.click(await screen.findByRole('button', { name: `Filter ${collection}` }));
       expect(await screen.findByRole('tab', { name: 'Public', selected: true })).toBeTruthy();
       await user.keyboard('{Escape}');
@@ -1457,7 +1460,7 @@ for (const collection of ['pages', 'entities', 'assets'] as const) {
       });
       app.router.history.forward();
       expect(await screen.findByRole('region', { name: 'Expanded resource' })).toBeTruthy();
-      await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+      await user.click(screen.getByRole('button', { name: 'Back' }));
       await user.click(await screen.findByRole('button', { name: `Filter ${collection}` }));
       await user.click(
         within(screen.getByRole('tablist', { name: 'Visibility' })).getByRole('tab', {
@@ -1654,7 +1657,7 @@ test('unpublished revision tag opens revisions from the collection and restores 
     );
     expect(app.router.state.location.pathname).toBe('/app/pages');
     expect(await screen.findByRole('tab', { name: 'Revisions', selected: true })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('link', { name: 'Unpublished revisions' })).toBeTruthy();
     await user.click(screen.getByRole('link', { name: 'Launch plan Launch overview' }));
     expect(
@@ -1832,7 +1835,7 @@ test('collections preserve description search and table sorting from preview thr
       q: 'launches',
       sort: { property: 'deadline', direction: 'asc' },
     });
-    await user.click(detail.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(detail.getByRole('button', { name: 'Back' }));
     const restored = within(
       await screen.findByRole('complementary', { name: 'Collection preview' }),
     );
@@ -1902,7 +1905,7 @@ test('narrow screens open a collection directly on its full page', async () => {
     await screen.findByRole('table', { name: 'Projects' });
     expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
     expect(app.router.state.location.pathname).toBe('/app/collections/projects');
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByDisplayValue('launches')).toBeTruthy();
     expect(screen.queryByRole('complementary', { name: 'Collection preview' })).toBeNull();
   } finally {
@@ -1977,7 +1980,7 @@ test('expanding a collection member highlights its section and Back restores the
     expectCurrentDestination('Collections');
     await user.click(within(preview).getByRole('button', { name: 'Expand' }));
     expectCurrentDestination('Pages');
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('complementary', { name: 'Knowledge page preview' });
     expect(screen.getByRole('table', { name: 'Projects' })).toBeTruthy();
     expectCurrentDestination('Collections');

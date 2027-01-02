@@ -29,32 +29,35 @@ export function WorkspaceHistory({ children }: { children: ReactNode }) {
   return <PreviousLocation value={paths.at(-2)}>{children}</PreviousLocation>;
 }
 
-export function useWorkspaceBack() {
+export function WorkspaceBack({ onFallback }: { onFallback?: () => void }) {
   const previous = useContext(PreviousLocation);
   const { history } = useRouter();
-  if (!previous) {
-    return;
+  if (!previous && !onFallback) {
+    return null;
   }
-  return {
-    previous,
-    goBack() {
-      const delta = previous.state.__TSR_index - history.location.state.__TSR_index;
-      if (delta < 0) {
-        history.go(delta);
-      }
-    },
-  };
-}
 
-export function WorkspaceBack({ children }: { children: ReactNode }) {
-  const back = useWorkspaceBack();
-  if (!back) {
-    return children;
+  function goBack() {
+    if (!previous) {
+      onFallback?.();
+      return;
+    }
+    const delta = previous.state.__TSR_index - history.location.state.__TSR_index;
+    if (delta < 0) {
+      history.go(delta);
+    }
   }
+
   return (
-    <Button type="button" className="w-fit" variant="ghost" size="sm" onClick={back.goBack}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-lg"
+      className="size-10 shrink-0 [&_svg]:size-5"
+      aria-label="Back"
+      title="Back"
+      onClick={goBack}
+    >
       <ArrowLeft aria-hidden="true" />
-      Back
     </Button>
   );
 }

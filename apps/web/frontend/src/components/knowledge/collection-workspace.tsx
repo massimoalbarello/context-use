@@ -1,19 +1,18 @@
 import { buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import type { KnowledgeCollection } from '../../lib/knowledge-navigation';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { InfiniteScrollTrigger } from './infinite-scroll-trigger';
 import { KnowledgeSidebar } from './knowledge-sidebar';
-import { KnowledgeWorkspace, useKnowledgeWorkspace } from './knowledge-workspace';
+import { KnowledgeWorkspace } from './knowledge-workspace';
 import { KnowledgeWorkspaceDetail } from './knowledge-workspace-detail';
 import { KnowledgeWorkspaceHeader } from './knowledge-workspace-header';
 import { ResourceBrowser } from './resource-browser';
 import { ResourceNavigation } from './resource-navigation';
 import { ResourceScrollArea } from './resource-scroll-area';
-import { WorkspaceBack } from './workspace-history';
 
 export function CollectionToolbar({
   title,
@@ -24,17 +23,8 @@ export function CollectionToolbar({
   search: ReactNode;
   children?: ReactNode;
 }) {
-  const { collapsed } = useKnowledgeWorkspace();
   return (
-    <KnowledgeWorkspaceHeader className="lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr]">
-      <h1
-        className={cn(
-          'shrink-0 whitespace-nowrap font-semibold text-lg tracking-tight max-[360px]:text-base sm:text-2xl',
-          collapsed && 'pl-14',
-        )}
-      >
-        {title}
-      </h1>
+    <KnowledgeWorkspaceHeader title={title}>
       <div className="mx-auto flex min-w-0 max-w-md flex-1 lg:w-full">{search}</div>
       {children && (
         <div className="flex shrink-0 items-center justify-end gap-2 max-[360px]:gap-1">
@@ -113,32 +103,27 @@ export function CollectionWorkspace({
   const navigate = useNavigate({ from: `/app/${collection}` });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isDetailRoute = pathname.replace(/\/$/, '') !== `/app/${collection}`;
-  const { collapsed } = useKnowledgeWorkspace();
   return (
     <KnowledgeWorkspace>
       <KnowledgeSidebar profile={profile} />
       <KnowledgeWorkspaceDetail>
         {isDetailRoute ? (
           <>
-            <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-              <WorkspaceBack>
-                <Link
-                  replace
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                  to={`/app/${collection}`}
-                  search={(previous) => ({
+            <KnowledgeWorkspaceHeader
+              onFallback={() =>
+                void navigate({
+                  to: `/app/${collection}`,
+                  replace: true,
+                  search: (previous) => ({
                     ...previous,
                     resource: undefined,
                     resourceId: undefined,
                     expanded: undefined,
                     view: undefined,
-                  })}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  Back to {title.toLowerCase()}
-                </Link>
-              </WorkspaceBack>
-            </KnowledgeWorkspaceHeader>
+                  }),
+                })
+              }
+            />
             <ResourceNavigation
               value={{
                 onSelect: (selection) => {
