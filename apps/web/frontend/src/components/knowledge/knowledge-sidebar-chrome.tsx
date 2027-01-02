@@ -1,13 +1,29 @@
 import { Button, buttonVariants } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
 import { ContextUseBrand } from '@repo/ui/context-use-brand';
-import { Link } from '@tanstack/react-router';
+import { createLink, Link } from '@tanstack/react-router';
 import { Menu, Settings } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { desktop } from '../../lib/desktop';
 import type { KnowledgeProfile } from '../../queries/profile';
 import { SignOutButton } from '../auth/sign-out-button';
 import { EntityAvatar } from '../entities/entity-link';
 import { useKnowledgeWorkspace } from './knowledge-workspace';
+
+// The route still belongs to the source tab while a linked resource fills the workspace.
+export const DestinationLink = createLink(function Destination({
+  current,
+  ...props
+}: ComponentProps<'a'> & { current?: boolean }) {
+  const active = current ?? props['aria-current'] === 'page';
+  return (
+    <a
+      {...props}
+      aria-current={active ? 'page' : undefined}
+      data-status={active ? 'active' : undefined}
+    />
+  );
+});
 
 export function KnowledgeSidebarHeader() {
   const { collapsed, toggleSidebar } = useKnowledgeWorkspace();

@@ -1,22 +1,13 @@
-import { Button } from '@repo/ui/button';
 import { cn } from '@repo/ui/class-names';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useRef } from 'react';
-import { useNarrowWorkspace } from '../../lib/hooks/use-narrow-workspace';
-import {
-  type ResourceSearch,
-  type ResourceSelection,
-  resourceSearch,
-  selectedResource,
-} from '../../lib/resource-selection';
+import type { ResourceSearch, ResourceSelection } from '../../lib/resource-selection';
 import { AssetDetail } from '../assets/asset-detail';
 import { EntityDetail } from '../entities/entity-detail';
 import { KnowledgePageDetail } from '../pages/page-detail';
 import { RecordDetail } from '../records/record-detail';
-import { useKnowledgeWorkspace } from './knowledge-workspace';
 import { KnowledgeWorkspaceHeader } from './knowledge-workspace-header';
-import { ResourceNavigation } from './resource-navigation';
+import { ResourceNavigation, useResourceSelection } from './resource-navigation';
 import { ResourcePreviewPanel } from './resource-preview-panel';
 import { ResourceScrollArea } from './resource-scroll-area';
 
@@ -24,14 +15,7 @@ function focusExpandedResource(element: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-export function ExpandedResource({
-  children,
-  onBack,
-}: {
-  children: ReactNode;
-  onBack: () => void;
-}) {
-  const { collapsed } = useKnowledgeWorkspace();
+export function ExpandedResource({ children }: { children: ReactNode }) {
   return (
     <section
       className="absolute inset-0 flex min-h-0 flex-col overflow-clip"
@@ -39,12 +23,7 @@ export function ExpandedResource({
       tabIndex={-1}
       ref={focusExpandedResource}
     >
-      <KnowledgeWorkspaceHeader className={cn(collapsed && 'pl-14')}>
-        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft aria-hidden="true" />
-          Back to browsing
-        </Button>
-      </KnowledgeWorkspaceHeader>
+      <KnowledgeWorkspaceHeader />
       <ResourceScrollArea>{children}</ResourceScrollArea>
     </section>
   );
@@ -65,10 +44,7 @@ export function ResourceBrowser({
     | '/app/assets'
     | '/app/records';
 }) {
-  const narrow = useNarrowWorkspace();
-  const search = useSearch({ strict: false });
-  const state = resourceSearch(search);
-  const selection = selectedResource(state);
+  const { narrow, state, selection, expanded } = useResourceSelection();
   const navigate = useNavigate({ from });
   const browsing = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -101,23 +77,13 @@ export function ResourceBrowser({
         view: undefined,
       }),
       hash: '',
+      replace: expanded,
       resetScroll: false,
     }).then(() =>
       (origin.current?.isConnected ? origin.current : browsing.current)?.focus({
         preventScroll: true,
       }),
     );
-  }
-  function backToBrowsing() {
-    if (narrow) {
-      close();
-      return;
-    }
-    void navigate({
-      search: (previous) => ({ ...previous, expanded: undefined }),
-      hash: '',
-      resetScroll: false,
-    });
   }
   function changeView({
     view,
@@ -128,7 +94,6 @@ export function ResourceBrowser({
   }) {
     void navigate({ search: (previous) => ({ ...previous, view }), hash, resetScroll: false });
   }
-  const expanded = Boolean(selection && (state.expanded || narrow));
   return (
     <ResourceNavigation value={{ selection, onSelect: select }}>
       <div className="flex size-full min-h-0 flex-col overflow-clip">
@@ -146,10 +111,7 @@ export function ResourceBrowser({
           </div>
           {selection &&
             (expanded ? (
-              <ExpandedResource
-                key={`${selection.kind}:${selection.readableId}`}
-                onBack={backToBrowsing}
-              >
+              <ExpandedResource key={`${selection.kind}:${selection.readableId}`}>
                 {selection.kind === 'entity' && (
                   <EntityDetail id={selection.readableId} onArchived={close} />
                 )}

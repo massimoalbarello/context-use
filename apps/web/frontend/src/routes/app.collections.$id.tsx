@@ -8,7 +8,6 @@ import { ExpandedResource, ResourceBrowser } from '../components/knowledge/resou
 import { ResourceDetailHeading } from '../components/knowledge/resource-detail-heading';
 import { ResourceName } from '../components/knowledge/resource-name';
 import { PrivateBadge } from '../components/publications/publication-appearance';
-import { isNarrowWorkspace } from '../lib/hooks/use-narrow-workspace';
 import { type ResourceSearch, resourceSearch } from '../lib/resource-selection';
 import { collectionQueryOptions } from '../queries/collections';
 
@@ -23,19 +22,12 @@ export const Route = createFileRoute('/app/collections/$id')({
 function CollectionDetail() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
-  const listSearch = { q: search.q };
   const query = CollectionQuerySchema.parse(search);
   const navigate = Route.useNavigate();
   const collection = useQuery(collectionQueryOptions(id));
-  function backToBrowsing() {
-    void navigate({
-      to: '/app/collections',
-      search: isNarrowWorkspace() ? listSearch : { ...listSearch, preview: id, ...query },
-    });
-  }
   return (
     <ResourceBrowser from="/app/collections/$id">
-      <ExpandedResource onBack={backToBrowsing}>
+      <ExpandedResource>
         <DetailShell className="grid-cols-1">
           {collection.data && (
             <DetailHeader>
@@ -54,9 +46,7 @@ function CollectionDetail() {
             id={id}
             collection={collection}
             query={query}
-            onChange={(next) =>
-              void navigate({ search: { ...next, ...listSearch }, replace: true })
-            }
+            onChange={(next) => void navigate({ search: { ...next, q: search.q }, replace: true })}
           />
         </DetailShell>
       </ExpandedResource>

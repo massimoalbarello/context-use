@@ -152,7 +152,7 @@ test('entity filters survive navigation, self stays a person, and other types ca
       false,
     );
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.click(screen.getByRole('button', { name: 'Back to browsing' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     await user.click(screen.getByRole('button', { name: 'Close preview' }));
     await user.click(screen.getByRole('link', { name: /zoe Person Research colleague/ }));
     await waitFor(() => expect(router.state.location.search.resourceId).toBe('zoe'));

@@ -7,6 +7,7 @@ import { InfiniteScrollTrigger } from '../components/knowledge/infinite-scroll-t
 import { KnowledgeSidebar } from '../components/knowledge/knowledge-sidebar';
 import { KnowledgeWorkspace } from '../components/knowledge/knowledge-workspace';
 import { KnowledgeWorkspaceDetail } from '../components/knowledge/knowledge-workspace-detail';
+import { KnowledgeWorkspaceHeader } from '../components/knowledge/knowledge-workspace-header';
 import { Badge } from '../components/ui/badge';
 import {
   Select,
@@ -215,6 +216,7 @@ function HistoryRoute() {
     <KnowledgeWorkspace>
       <KnowledgeSidebar profile={profile} />
       <KnowledgeWorkspaceDetail>
+        <KnowledgeWorkspaceHeader overlay />
         <div
           className="min-h-0 flex-1 overflow-y-auto px-5 pt-20 pb-10 md:px-10"
           data-collection-scroll

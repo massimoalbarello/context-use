@@ -6,7 +6,7 @@ function subscribe(onChange: () => void) {
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 }
-export function isNarrowWorkspace() {
+function isNarrowWorkspace() {
   return window.matchMedia(NARROW_WORKSPACE_QUERY).matches;
 }
 export function useNarrowWorkspace() {
